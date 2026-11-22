@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.11.22
+
+- **Changes get the checks that can catch what they'd break,** not the
+  heaviest ones by default. Before checking a change, gamegen says what it
+  could break and runs the checks that reach that code: adding save slots
+  or a settings screen to a big game replays a few levels, not the whole
+  game again. Changes that can alter how the game plays still replay every
+  level. Before a check that will take a long time, gamegen says how long
+  and why first. (#52)
+
 ## v2026.11.21
 
 - **`--saves`: save slots.** Several saved games side by side, with a Load

@@ -40,22 +40,34 @@ starting one; if the game isn't finished yet, suggest `--continue`. Then:
 3. Make only the assets the change needs (and if the game has an art sheet,
    update it once they're accepted: art-sheet.md). Each change gets its own budget:
    `--budget` if given now, otherwise the default $20.
-4. Build it, play-test what changed, and prove nothing else broke the way
-   that fits what it touched (say in the report which proof each change
-   got; a new level gets its solution recorded):
+4. Build it, play-test what changed, and prove nothing else broke with the
+   checks that can catch what it could break. First, for each change, say
+   what it could break and which checks actually run that code (search for
+   what calls it). Then pick its proof by what it can alter, not by what
+   it's called (say in the report which proof each change got, and why; a
+   new level gets its solution recorded):
 
-   | What changed | Proof |
+   | What it can alter | Proof |
    |---|---|
    | Sound only | Play it where it's triggered; check volume and mute. No replays. |
    | Art only | Every scene that draws it (search the code and data for its file name), at every size. No replays. |
    | Text or menus | The screens that show it, with the text scanner, at every size; click their buttons like a person. |
+   | Code around play, not in it: saving and loading, settings, screens, helpers play doesn't use | The feature's own play-test, plus the replays that pass through the changed code (often only a few, such as one that saves and loads). |
    | Rules within one level or room | Replay the solutions that pass through it. |
-   | Anything shared: movement, routes, items, saves, progression, the engine | Replay every level's solution, and the whole-game run if the game has one. |
+   | How the whole game plays: movement, routes, items, progression, the world, the engine's update | Replay every level's solution, and the whole-game run if the game has one. |
 
-   A change that fits more than one row gets each row's proof; when unsure,
-   take the lower row. Art whose size or hitbox changes, or a sound
-   something waits on (a cutscene, a rhythm), is a rules change too. A
-   change to saves also checks that a save from before it still loads.
+   A change that fits more than one row gets each row's proof. A change
+   "to saves" that changes what's saved or restored, or a "settings" change
+   that alters play (difficulty, speed), goes in the row for what it
+   alters. Take the last row only when the change can alter play or
+   progression and you can't tell how far. Art whose size or hitbox
+   changes, or a sound something waits on (a cutscene, a rhythm), is a
+   rules change too. A change to saves also checks that a save from before
+   it still loads.
+
+   Before a run that will take long (every replay and the whole-game run
+   can take hours on a big game), say how long and why in an update first,
+   so the person can weigh in or stop it.
 
    With several changes, the targeted checks follow each one, and the
    replays (when any change needs them) run once at the end, plus right
