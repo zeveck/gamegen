@@ -19,6 +19,11 @@ const market = json('.claude-plugin/marketplace.json');
 const skill = read('skills/gamegen/SKILL.md');
 const readme = read('README.md');
 const REFS = 'skills/gamegen/references';
+// Every reference file, with the guides for kinds of game as genres/<name>.md.
+const refFiles = () => [
+  ...readdirSync(join(ROOT, REFS)).filter((f) => f.endsWith('.md')),
+  ...readdirSync(join(ROOT, REFS, 'genres')).filter((f) => f.endsWith('.md')).map((f) => `genres/${f}`),
+];
 
 const COMPANIONS = ['imagegen2', 'anim8gen', 'audiogen', 'nanogen', 'meshgen'];
 // The options, as SKILL.md's flag table defines them.
@@ -348,9 +353,9 @@ test('prepare-env: leaves ~/.env alone', (t) => {
 });
 
 test('every reference file the skill names exists, and none is orphaned', () => {
-  const files = readdirSync(join(ROOT, REFS)).filter((f) => f.endsWith('.md'));
+  const files = refFiles();
   const all = [skill, ...files.map((f) => read(`${REFS}/${f}`))].join('\n');
-  for (const [, name] of skill.matchAll(/references\/([a-z-]+\.md)/g)) {
+  for (const [, name] of skill.matchAll(/references\/([a-z-]+(?:\/[a-z-]+)?\.md)/g)) {
     assert.ok(files.includes(name), `${name} exists`);
   }
   for (const f of files) assert.ok(all.includes(f), `${f} is referenced`);
@@ -359,7 +364,7 @@ test('every reference file the skill names exists, and none is orphaned', () => 
 test('agents reading a reference file learn where the skill folder is', () => {
   // Claude Code fills in the placeholder only in SKILL.md, so SKILL.md must
   // say what it means in the reference files, as a path it fills in.
-  const refs = readdirSync(join(ROOT, REFS)).filter((f) => read(`${REFS}/${f}`).includes('${CLAUDE_SKILL_DIR}'));
+  const refs = refFiles().filter((f) => read(`${REFS}/${f}`).includes('${CLAUDE_SKILL_DIR}'));
   assert.ok(refs.length, 'some reference file uses the placeholder');
   assert.match(skill, /`CLAUDE_SKILL_DIR` placeholder[\s\S]{0,120}this skill's folder, `\$\{CLAUDE_SKILL_DIR\}`/);
   assert.match(skill, /give it to any agent you hand a reference file to/);
@@ -368,7 +373,7 @@ test('agents reading a reference file learn where the skill folder is', () => {
 test('every script is used by the skill, a reference file or another script', () => {
   const dir = 'skills/gamegen/scripts';
   const scripts = readdirSync(join(ROOT, dir));
-  const refs = readdirSync(join(ROOT, REFS)).map((f) => read(`${REFS}/${f}`));
+  const refs = refFiles().map((f) => read(`${REFS}/${f}`));
   for (const f of scripts) {
     const others = scripts.filter((o) => o !== f).map((o) => read(`${dir}/${o}`));
     assert.ok([skill, ...refs, ...others].some((text) => text.includes(f)), `${f} is used`);
@@ -387,9 +392,22 @@ test('3D guidance stays in 3d.md, so 2D games never load it', () => {
   assert.match(skill, /Never read it\s+for\s+a 2D game/);
   // No other reference file a game reads carries 3D detail. (help.md is only
   // shown for /gamegen help, so it can describe --3d for people.)
-  for (const f of readdirSync(join(ROOT, REFS)).filter((f) => !['3d.md', 'help.md'].includes(f))) {
+  for (const f of refFiles().filter((f) => !['3d.md', 'help.md'].includes(f))) {
     assert.doesNotMatch(read(`${REFS}/${f}`), /three\.js|GLTFLoader|AnimationMixer|MESHY_API_KEY/, f);
   }
+});
+
+test('guides for kinds of game: gated by the design, each says what it is for', () => {
+  const dir = `${REFS}/genres`;
+  const guides = readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.md'));
+  assert.ok(guides.includes('adventure.md'));
+  assert.match(skill, /`Kinds:`/);
+  assert.match(skill, /references\/genres\/adventure\.md`, for adventure games and RPGs/);
+  assert.match(read(`${REFS}/design-template.md`), /^- Kinds: /m);
+  for (const f of guides) {
+    assert.match(read(`${dir}/${f}`), /^For: .+/m, `${f} says which kinds it's for`);
+  }
+  assert.match(read(`${dir}/adventure.md`), /^For: adventure games and RPGs/m);
 });
 
 test('packaging: the desktop app and Steam templates are complete', () => {

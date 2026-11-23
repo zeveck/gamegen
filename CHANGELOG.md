@@ -4,6 +4,20 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.11.23
+
+- **Guides for some kinds of game.** A design now says what kinds of game
+  it is (a platformer, a puzzle game, an adventure, an RPG, or a mix), and
+  gamegen reads any guide it has for those kinds while designing, building
+  and testing, and on later changes. Guides hold only lessons learned from
+  real games, so there are few of them, and they grow as games teach
+  something new. (#54)
+- **The first one, for adventure games and RPGs:** puzzles and quests that
+  a player can break by doing things in the wrong order, with no sign
+  anything is wrong. Each design now says how every puzzle can be broken
+  and what the player gets then (a reset they can see, an undo, or the
+  game saying so), and the play-test tries those wrong orders on purpose.
+
 ## v2026.11.22
 
 - **Changes get the checks that can catch what they'd break,** not the

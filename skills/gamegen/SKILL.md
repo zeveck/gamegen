@@ -355,6 +355,16 @@ in your first update, so they can correct it.
 - **large:** a full game with a world or story to work through; an hour or
   more. Say in that first update that it takes longer and costs more.
 
+**Guides for some kinds of game.** The design's settings name the kinds of
+game it is (`Kinds:`, such as platformer, puzzle, adventure, RPG; a mix
+lists each; for an older design without it, judge from the design).
+`references/genres/` has guides for a few kinds, each saying at its top
+which kinds it's for: read every one that matches, now and whenever you
+work on the game later (`--continue`, `--change`, `--fix`, `--bugcheck`),
+and give it to the agents that review, build and play-test it, as its top
+says. Most kinds have no guide; then nothing changes. The first is
+`references/genres/adventure.md`, for adventure games and RPGs.
+
 ## Phase 3 — Design review
 
 Run up to `--rounds` rounds (default 2) of review and refinement. Each round:

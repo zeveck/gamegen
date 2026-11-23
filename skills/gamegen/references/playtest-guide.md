@@ -281,6 +281,8 @@ can be wasted, fall into the pits. Then check the game can still go on, by
 playing. The rule is "No soft-locks" in review-roles.md. If the game has a tool that
 proves levels can be finished, have it also prove the reverse: every place
 the player can reach can still get to an exit, a checkpoint or the goal.
+A guide for the game's kind (`references/genres/`, see SKILL.md) can add
+ways to play it wrong; play those too.
 
 ## The first load
 
