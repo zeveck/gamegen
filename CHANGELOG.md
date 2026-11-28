@@ -4,6 +4,36 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.11.28
+
+- **`--walkthrough`: a page that walks through your whole game.** gamegen
+  plays the finished game through once more and writes it up as it goes:
+  lots of screenshots, what's happening and what you do next, and the
+  story, with what the characters say. Everything in it comes from really
+  playing the game, never from the plan, so you can review the whole game,
+  and how a full run plays out, without playing it all. It goes on your
+  plans page, linked from the game's card, or on claude.ai. (#57)
+- **`--report` files an issue in your game's own repo,** ready for
+  `--fix`, and replaces `--report-issue`. To report a problem with gamegen
+  itself, name its repo first: `--report zeveck/gamegen <what happened>`.
+  It asks before filing anywhere public. (#55)
+- **Publishing deploys on the first try.** The website workflow now uploads
+  and deploys in two steps, as GitHub's own does, so deploys stop failing
+  now and then with "No artifacts named github-pages". Updating a published
+  game brings in the new workflow. (#53)
+- **The art sheet fits a phone:** no sideways scrolling, and the section
+  menu no longer hides the heading you jump to. (#56)
+- **Fixes:**
+  - An art sheet, shared design or walkthrough goes on your plans page only
+    after you've said yes to it, and gamegen now says who can see each page.
+  - A game put on GitHub early with `--repo` no longer gets failed-deploy
+    emails before it's published.
+  - In games with `--controls`, a player's changed keys and buttons are kept
+    when the game uses one button for two things (such as A for Jump and
+    Talk); before, they were lost on every reload.
+  - `--art-sheet` or `--walkthrough` with `--change` makes the page if the
+    game doesn't have one yet.
+
 ## v2026.11.23
 
 - **Guides for some kinds of game.** A design now says what kinds of game
