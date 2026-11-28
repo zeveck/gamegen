@@ -250,14 +250,16 @@ def main():
     if problems:
         fail("\n".join(problems))
 
+    # The menu stays one row (it scrolls sideways if it must), so the 64px scroll margin
+    # always clears it; grid columns shrink to fit a phone.
     css = f"""{font_css}
 *{{box-sizing:border-box}}body{{margin:0;background:{bg};color:{fg};font:16px/1.5 {family}}}
 img{{max-width:100%;height:auto;display:block}}a{{color:{accent}}}
 .hero{{position:relative}}.hero img{{width:100%;height:auto}}
 .hero div{{padding:24px 5vw}}h1{{margin:0 0 8px;font-size:clamp(28px,5vw,48px)}}
-nav{{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 5vw;background:{bg}ee;border-bottom:1px solid {accent}55}}
-main{{padding:0 5vw 64px}}section{{padding-top:32px;scroll-margin-top:48px}}h2{{color:{accent};margin:0 0 6px}}.lede{{opacity:.8;margin:0 0 16px;max-width:70ch}}
-.grid{{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(var(--w),1fr))}}
+nav{{position:sticky;top:0;z-index:1;display:flex;gap:18px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;padding:10px 5vw;background:{bg}ee;border-bottom:1px solid {accent}55}}
+main{{padding:0 5vw 64px}}section{{padding-top:32px;scroll-margin-top:64px}}h2{{color:{accent};margin:0 0 6px}}.lede{{opacity:.8;margin:0 0 16px;max-width:70ch}}
+.grid{{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(var(--w),100%),1fr))}}
 .cards{{--w:180px}}.gallery{{--w:240px}}.wide{{--w:420px}}
 figure{{margin:0;background:#ffffff0d;border-radius:10px;overflow:hidden}}figure.mark{{outline:3px solid {accent}}}
 figcaption{{padding:8px 10px}}figcaption b,figcaption span{{display:block}}figcaption span{{opacity:.85;font-size:14px}}

@@ -874,6 +874,9 @@ test('art-sheet.py builds the page from a manifest, and lists missing files', { 
   assert.ok(!page.includes('<script'), 'colour values never become markup');
   assert.ok(!page.includes('url(https'), 'a swatch is only ever a colour');
   assert.match(page, /background:#112233ee/, 'short colours are expanded');
+  assert.match(page, /minmax\(min\(var\(--w\),100%\),1fr\)/, 'grid columns shrink to fit a phone (#56)');
+  assert.match(page, /nav\{[^}]*white-space:nowrap[^}]*\}/, 'the menu stays one row, so the scroll margin clears it (#56)');
+  assert.doesNotMatch(page, /nav\{[^}]*flex-wrap:wrap/, 'the menu never wraps under its scroll margin (#56)');
   assert.match(page, /<h1>Test &lt;Game&gt;: The Art<\/h1>/, 'text is escaped');
   assert.match(page, /<img src="img\/bg\.jpg" alt="A field" width="1400" height="700">/, 'the key art is resized');
   assert.match(page, /img\/f0-2\.gif|img\/f0\.gif/, 'frames become an animation');
