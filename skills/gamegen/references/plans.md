@@ -101,7 +101,10 @@ updated, not a second one. Never change the gallery's own page.
 With the plans page on for a game, `--share-design page`, `--art-sheet` and
 `--walkthrough` make their pages here instead of on claude.ai, in
 `<plans folder>/<game-slug>/design/`, `.../art/` and `.../walkthrough/`, and
-its card links them. (`--share-design doc` is still a Claude Doc: that's where people
+its card links them. "On for a game" means `design/STATUS.md` says "Plans
+page: yes". If it hasn't been asked yet, ask the question in "Asking first"
+now, before anything goes up, naming the page too ("…and its art sheet");
+on "no", the page goes to claude.ai as usual. (`--share-design doc` is still a Claude Doc: that's where people
 comment.) Their pictures and sound link to the game's own files wherever
 someone can reach them, so nothing big is copied:
 

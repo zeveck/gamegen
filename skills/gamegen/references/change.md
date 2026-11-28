@@ -41,7 +41,8 @@ starting one; if the game isn't finished yet, suggest `--continue`. Then:
    update it once they're accepted: art-sheet.md). If it has a walkthrough
    ("Walkthrough:" in `design/STATUS.md`) and the change alters what a
    player sees on the way through, update its chapters once the change is
-   play-tested (walkthrough.md). Each change gets its own budget:
+   play-tested (walkthrough.md). With `--art-sheet` or `--walkthrough` and
+   none made yet, make it once the change is play-tested. Each change gets its own budget:
    `--budget` if given now, otherwise the default $20.
 4. Build it, play-test what changed, and prove nothing else broke with the
    checks that can catch what it could break. First, for each change, say

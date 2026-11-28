@@ -562,7 +562,9 @@ through once more and make the walkthrough page that follows that run
    `references/web-target.md`, so publishing is just a push and a switch. If
    the game folder is inside a git repository, put it at that repository's
    root, unless the repository already has a Pages site or workflow that
-   gamegen didn't add: then skip it and say so. If the game folder is that
+   gamegen didn't add: then skip it and say so. Skip it too for a game
+   put on GitHub early with `--repo` and not yet published: pushes there
+   would start a deploy with no site to go to, and publishing adds it. If the game folder is that
    repository's root, say that publishing will ask before switching that
    site over to the game; if it's a subfolder, say the site is left alone and
    the game gets its own repo when published. If it isn't in a repository,

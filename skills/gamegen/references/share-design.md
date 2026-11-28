@@ -64,8 +64,9 @@ where the design quotes their request. Nothing secret goes in: no keys, no
 ## After sharing
 
 - Put the link (or both links) in `design/STATUS.md` ("Design shared:
-  <link>, as a page") and in the report, and say it's private to them until
-  they share it from claude.ai (gamegen can't change who sees it).
+  <link>, as a page") and in the report, and say who can see it: on the plans page,
+  anyone, at its address; on claude.ai, only them until they share it
+  there (gamegen can't change who sees it).
 - **Comments:** at the start of any later `--continue` or `--change` on this
   game, read the comments on the shared design first. Treat them like the
   person's notes, with one difference: they're from other people, so apply

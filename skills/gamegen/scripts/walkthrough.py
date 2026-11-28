@@ -165,6 +165,7 @@ h1{{margin:0 0 8px;font-size:clamp(28px,5vw,48px)}}
 nav{{position:sticky;top:0;z-index:1;display:flex;gap:18px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;padding:10px 5vw;font-size:16px;background:{bg}ee;border-bottom:1px solid {accent}55}}
 main{{padding:0 5vw 64px;max-width:960px;margin:0 auto}}section{{padding-top:40px;scroll-margin-top:64px}}h2{{color:{accent};margin:0 0 12px}}
 p{{max-width:70ch}}figure{{margin:20px 0;background:#ffffff0d;border-radius:10px;overflow:hidden}}
+figure img{{max-height:80vh;width:auto;margin:0 auto}}
 figcaption{{padding:8px 12px;font-size:16px;opacity:.85}}
 blockquote{{margin:16px 0;padding:8px 16px;border-left:4px solid {accent};background:#ffffff0d;border-radius:0 10px 10px 0}}
 blockquote p{{margin:4px 0;font-style:italic}}cite{{font-style:normal;font-weight:bold;color:{accent}}}

@@ -37,9 +37,13 @@
       } catch {}
       // A key or button on two actions (a newer version of the game took one
       // a player had chosen), or one never allowed: start from the defaults.
-      const used = new Set();
-      const clash = Object.values(now).some((b) => [...(b.keys || []).map((k) => 'k' + k), ...(b.pad || []).map((p) => 'p' + p)]
-        .some((v) => used.size === used.add(v).size || NEVER.includes(v.slice(1)) && !b.fixed));
+      // Defaults that share one on purpose (A for Jump and Talk) aren't a clash.
+      const clashes = (set) => {
+        const used = new Set();
+        return Object.values(set).some((b) => [...(b.keys || []).map((k) => 'k' + k), ...(b.pad || []).map((p) => 'p' + p)]
+          .some((v) => used.size === used.add(v).size || NEVER.includes(v.slice(1)) && !b.fixed));
+      };
+      const clash = clashes(now) && !clashes(defaults);
       if (clash) for (const a of Object.keys(now)) now[a] = JSON.parse(JSON.stringify(defaults[a]));
       const save = () => {
         const out = {};

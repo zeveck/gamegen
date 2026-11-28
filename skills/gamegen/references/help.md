@@ -301,8 +301,9 @@ on claude.ai, private to you until you share it.
 
 **A page showing everything made for your game:** the characters, places,
 animations, models, colours, music and sounds, all in one place, as soon as
-the art is ready. It's a page on claude.ai, private to you until you share
-it, so it's easy to show the look to others.
+the art is ready, so it's easy to show the look to others. It goes on your
+plans page (`GAMEGEN_PLANS`), linked from the game's card, or otherwise on
+claude.ai, private to you until you share it.
 
 ```
 /gamegen a cozy farming game under the sea --art-sheet
@@ -342,7 +343,9 @@ out prices.
 /gamegen a rabbit adventure across storybook worlds --plan-only --share-design both
 ```
 
-The link is private to you until you share it from claude.ai. When you
+A page goes on your plans page (`GAMEGEN_PLANS`), if you have one, for
+anyone to see; on claude.ai, the link is private to you until you share
+it there. When you
 continue (`/gamegen --continue`), gamegen reads the comments first, uses
 what fits (it tells you which it took and which it didn't), and keeps the
 shared design up to date. Your own words always win over a reviewer's.

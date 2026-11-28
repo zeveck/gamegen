@@ -1057,6 +1057,12 @@ test('--controls: players change keys and buttons; menus can never be locked out
   // Saved choices that now clash with the game's own (a newer version took the key) give way to the defaults.
   store.set('g-controls', JSON.stringify({ fire: { keys: ['KeyP'], pad: [2] } }));
   assert.deepEqual(load().keys('fire'), ['KeyX']);
+  // Defaults that share a button on purpose (A for Jump and Talk) keep a player's choices.
+  store.clear();
+  const shared = () => { vm.runInNewContext(read('skills/gamegen/templates/web/controls.js'), page);
+    return page.window.gameControls.setup({ key: 's', actions: { jump: { keys: ['Space'], pad: [0] }, talk: { keys: ['KeyE'], pad: [0] }, fire: { keys: ['KeyX'], pad: [2] } } }); };
+  assert.equal(shared().bindKey('fire', 0, 'KeyC'), null);
+  assert.deepEqual(shared().keys('fire'), ['KeyC']);
   assert.deepEqual([c.label('Space'), c.label('KeyZ'), c.label('ArrowUp')], ['Space', 'Z', '↑']);
   assert.match(read(`${REFS}/controls.md`), /\*\*The game's default\s+controls stay exactly as they are:\*\*/);
 });

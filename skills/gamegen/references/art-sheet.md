@@ -56,6 +56,7 @@ send the first batch replacing all of them, and the rest added to it. The
 folder can be rebuilt from the manifest at any time.
 
 Put the link in `design/STATUS.md` ("Art sheet: <link>") and in the report,
-and say it's private to them until they share it from claude.ai (gamegen
-can't change who sees it). With no artifact tools, say how to open the page
+and say who can see it: on the plans page, anyone, at its address; on
+claude.ai, only them until they share it there (gamegen can't change who
+sees it). With no artifact tools, say how to open the page
 locally instead. Never stop the run over it.
