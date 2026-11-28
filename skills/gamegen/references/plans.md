@@ -89,7 +89,7 @@ there is one), name, one line, status, and its links: **Plan** (the game
 repo's `design/` folder, or
 `https://github.com/<gallery repo>/tree/main/<plans folder>/<game-slug>`;
 GitHub shows the README and lets anyone download the files, however the
-gallery site is built), **Design** and **Art** when it has those pages
+gallery site is built), **Design**, **Art** and **Walkthrough** when it has those pages
 (below, or their claude.ai links if they're shared there), and **Play**
 once it's published. Check each link whenever the card is updated (a
 `--publish` without `--making-of` takes `design/` out of a game repo not
@@ -98,10 +98,10 @@ updated, not a second one. Never change the gallery's own page.
 
 ## Design and art pages
 
-With the plans page on for a game, `--share-design page` and `--art-sheet`
-make their pages here instead of on claude.ai, in
-`<plans folder>/<game-slug>/design/` and `.../art/`, and its card links
-them. (`--share-design doc` is still a Claude Doc: that's where people
+With the plans page on for a game, `--share-design page`, `--art-sheet` and
+`--walkthrough` make their pages here instead of on claude.ai, in
+`<plans folder>/<game-slug>/design/`, `.../art/` and `.../walkthrough/`, and
+its card links them. (`--share-design doc` is still a Claude Doc: that's where people
 comment.) Their pictures and sound link to the game's own files wherever
 someone can reach them, so nothing big is copied:
 
@@ -117,7 +117,10 @@ as usual, and copy its folder here. The design page's mock pictures are its
 web-sized copies, not the full-size originals in `design/mockups/`: linked
 from the repo when it's public, otherwise copied. When a game
 is published later, rebuild its pages to use its site and remove the
-copies.
+copies. The walkthrough is the exception: its screenshots aren't the
+game's files, so its page is always copied here as the script built it,
+`index.html`, `img/` and `fonts/` only (never `shots/` or the `.json`
+files), and kept when the game is published.
 
 If the gallery is a Jekyll site (it has a `_config.yml`), add
 `<plans folder>/*/` to its `exclude:` list once, so the plan files are left

@@ -912,6 +912,62 @@ test('art-sheet.py builds the page from a manifest, and lists missing files', { 
   assert.match(linked('links'), /<a href="https:\/\/g\.example\/audio\/keep\.mp3"[^>]*>Listen ↗<\/a>/, 'a private repo gets links, not players');
 });
 
+test('--walkthrough follows one real run of the finished game, linked from the plans card (#57)', () => {
+  const ref = read(`${REFS}/walkthrough.md`);
+  assert.match(skill, /\*\*With `--walkthrough`\*\*, once the polish is done, play the finished game\s+through once more/);
+  assert.match(skill, /`--walkthrough` on its own, on a finished game, plays it\s+through/);
+  assert.match(skill.match(/^allowed-tools: (.*)$/m)[1], /scripts\/walkthrough\.py \*/);
+  assert.match(ref, /actually playing the built game through\s+in one run/);
+  assert.match(ref, /Never the design on paper, mock pictures,\s+or what the game is supposed to do/);
+  assert.match(ref, /\*\*The story, when there is one:\*\*/);
+  assert.match(ref, /Write for people, not for agents: friendly, plain and non-technical/);
+  assert.match(read(`${REFS}/plans.md`), /\*\*Design\*\*, \*\*Art\*\* and \*\*Walkthrough\*\*/);
+  assert.match(read('skills/gamegen/templates/plans.html'), /<a href="WALKTHROUGH_URL">Walkthrough<\/a>/);
+  assert.match(read(`${REFS}/plans.md`), /`index\.html`, `img\/` and `fonts\/` only \(never `shots\/` or the `\.json`\s+files\)/, 'never the full-size originals');
+  assert.match(read(`${REFS}/change.md`), /"Walkthrough:" in `design\/STATUS\.md`/, 'a change keeps it up to date');
+  // Advanced, not in the short help.
+  const help = read(`${REFS}/help.md`);
+  assert.doesNotMatch(help.split(/^## Overview$/m)[1].split(/^## /m)[0], /--walkthrough/);
+  assert.doesNotMatch(skill.match(/^argument-hint: "(.*)"$/m)[1], /--walkthrough/);
+});
+
+test('walkthrough.py builds the page from a manifest, and lists missing files', { skip: spawnSync('python3', ['-c', 'import PIL']).status !== 0 && 'no Pillow' }, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gg-walk-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = join(ROOT, 'skills/gamegen/scripts/walkthrough.py');
+  const shots = join(dir, '.gamegen/walkthrough/shots');
+  mkdirSync(shots, { recursive: true });
+  spawnSync('python3', ['-c', "from PIL import Image\nImage.new('RGB',(2560,1440),'green').save('01-title.png')\nImage.new('RGBA',(800,600),'red').save('02-pond.png')"], { cwd: shots });
+  const manifest = join(dir, '.gamegen/walkthrough/manifest.json');
+  writeFileSync(manifest, JSON.stringify({ title: 'Test <Game>: Walkthrough', intro: 'One run.\n\nIt gives the story away.',
+    colors: { accent: 'red}</style><script>alert(1)</script>' }, hero: { file: '.gamegen/walkthrough/shots/01-title.png', alt: 'The title' },
+    chapters: [{ title: 'The pond', blocks: [{ text: 'You hop <in>.' }, { shot: '.gamegen/walkthrough/shots/02-pond.png', caption: 'The first pad', alt: 'A frog on a pad' },
+      { say: 'Hop quickly!', who: 'Old Toad' }] }, { title: 'The end', blocks: [{ text: 'You win.' }] }] }));
+  const r = spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const page = readFileSync(join(dir, '.gamegen/walkthrough/index.html'), 'utf8');
+  assert.ok(!page.includes('<script'), 'colour values never become markup');
+  assert.match(page, /<h1>Test &lt;Game&gt;: Walkthrough<\/h1><p>One run\.<\/p><p>It gives the story away\.<\/p>/);
+  assert.match(page, /<img src="img\/01-title\.jpg" alt="The title" width="1280" height="720">/, 'screenshots are web-sized');
+  assert.match(page, /<a href="#ch1">1\. The pond<\/a><a href="#ch2">2\. The end<\/a>/);
+  assert.match(page, /<p>You hop &lt;in&gt;\.<\/p>/);
+  assert.match(page, /<img src="img\/02-pond\.jpg" alt="A frog on a pad"[^>]*><figcaption>The first pad<\/figcaption>/);
+  assert.match(page, /<blockquote><cite>Old Toad<\/cite><p>Hop quickly!<\/p><\/blockquote>/);
+  assert.match(page, /nav\{[^}]*white-space:nowrap/);
+  const batches = JSON.parse(readFileSync(join(dir, '.gamegen/walkthrough/batches.json'), 'utf8')).flat();
+  assert.equal(batches[0], 'index.html');
+  assert.ok(!batches.some((f) => f.startsWith('shots/') || f.endsWith('.json')), 'only the page and its copies are published');
+  assert.ok(existsSync(join(shots, '02-pond.png')), 'the original screenshots stay');
+  writeFileSync(manifest, JSON.stringify({ chapters: [{ title: 'X', blocks: [{ shot: 'nope.png' }] }] }));
+  const bad = spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /these files don't exist:\s+nope\.png/);
+  mkdirSync(join(dir, 'game'), { recursive: true });
+  writeFileSync(join(dir, 'game/manifest.json'), JSON.stringify({ chapters: [] }));
+  const wrong = spawnSync('python3', [script, 'game/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.match(wrong.stderr, /must be in a \.gamegen folder/);
+});
+
 test('the Pages workflow stamps the service worker template', { skip: process.platform === 'darwin' && 'the workflow uses GNU sed' }, (t) => {
   // Run the workflow's "Stamp service worker" step on a copy of the template.
   const yml = read('skills/gamegen/templates/web/pages.yml');

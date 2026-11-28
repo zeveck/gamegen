@@ -7,7 +7,7 @@ description: >-
   web game for desktop and phones unless asked otherwise), play-tests every
   part of it, and reports when it's ready to play.
 argument-hint: "<your game idea> [--scope small|medium|large] [--3d] | --change <what> | --continue | --fix | --publish | help"
-allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(playwright-cli *)"
+allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(playwright-cli *)"
 ---
 
 # /gamegen — make a game from a description
@@ -139,6 +139,7 @@ value) is the game description. Flags and defaults:
 | `--share-design` | `page`, `doc` or `both`: share the reviewed design for comments (`references/share-design.md`) | off (`page` alone) |
 | `--mockups` | with `--share-design`: dollars for mock pictures, out of `--budget`; `0` for none | `5` |
 | `--art-sheet` | a page showing all the game's art and audio, once it's ready (`references/art-sheet.md`) | off |
+| `--walkthrough` | a page that follows one real full run of the finished game, with screenshots, explanations and its story (`references/walkthrough.md`) | off |
 | `--continue` | pick up an unfinished game (`references/change.md`) | off |
 | `--change` | change a finished game: the words after it say what, or GitHub issues (`#12`) (`references/change.md`) | off |
 | `--fix` | fix a finished game's GitHub issues: `#12 #15`, or `all` open ones, each sized to the issue (`references/change.md`) | off |
@@ -201,7 +202,7 @@ such as `hoard-hopper`). Never overwrite someone's files: an existing
 `design/GAME_DESIGN.md`, when `--continue` wasn't given) means a new folder.
 Say which folder you chose in your first update.
 
-**Finding an existing game** (for `--continue`, `--change`, `--fix`, `--publish`, `--plans`, `--repo`, `--bugcheck` and `--report`): use `--out`
+**Finding an existing game** (for `--continue`, `--change`, `--fix`, `--publish`, `--plans`, `--repo`, `--bugcheck`, `--report`, `--art-sheet` and `--walkthrough`): use `--out`
 if given. Otherwise the current folder, if it holds a game (a
 `design/STATUS.md`). Otherwise the game folders directly below it: if there's
 one, use it; if there are several, use the one changed most recently and say
@@ -240,6 +241,10 @@ on a finished game is a change: add it (or, for `--feedback hidden` or
 **The art sheet.** `--art-sheet` on its own, on a finished game, makes (or
 updates) the page showing all its art: follow `references/art-sheet.md`, and
 do nothing else.
+
+**The walkthrough.** `--walkthrough` on its own, on a finished game, plays it
+through and makes (or updates) a page that follows that run: follow
+`references/walkthrough.md`, and do nothing else.
 
 **Checking for bugs.** `--bugcheck` on its own checks a finished game with
 fresh reviewers and reports what's worth fixing: follow
@@ -532,6 +537,11 @@ Fix everything it finds, then scan and screenshot those screens again at
 every size, and replay every level's solution if anything in play changed.
 A fix can break something else, so re-check the whole screen, not just the
 fixed spot.
+
+**With `--walkthrough`**, once the polish is done, play the finished game
+through once more and make the walkthrough page that follows that run
+(`references/walkthrough.md`). If one was made before (its link is in
+`design/STATUS.md`), update that one instead.
 
 ## Phase 9 — Wrap up
 

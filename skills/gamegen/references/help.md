@@ -83,6 +83,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--share-design [page\|doc\|both]` | Share the design, with mock pictures, so others can weigh in |
 | `--mockups <dollars>` | With `--share-design`: how much to spend on mock pictures (default: 5) |
 | `--art-sheet` | A page showing all the game's art, animation and music, to see and share |
+| `--walkthrough` | A page that walks through a full run of the game, with screenshots and its story |
 | `--gallery <repo>` or `none` | With `--publish`: add the game to a gallery of your games |
 | `--making-of` | Show in the README how the game was made |
 | `--plans` or `--plans none` | Put this game's plan on your plans page (`GAMEGEN_PLANS`), or leave it off |
@@ -276,6 +277,25 @@ synthesized in code.
 In each round, a player, a builder and an art-and-sound director each read the
 design and point out problems, and the design gets fixed. More rounds mean
 more polish before anything gets made, and take a bit longer.
+
+## --walkthrough
+
+**A page that walks through your whole game,** start to finish, so you can
+review it, and see how a full run plays out, without playing it all.
+gamegen plays the finished game through once and writes it up as it goes:
+lots of screenshots, what's happening and what you do next, and the story,
+if it has one, with what the characters say. Everything in it comes from
+really playing the game, never from the plan, and it gives the whole story
+away.
+
+```
+/gamegen a detective story on a night train --walkthrough
+/gamegen --walkthrough
+```
+
+Run it on its own to make one for a game you've already made. It goes on
+your plans page (`GAMEGEN_PLANS`), linked from the game's card, or otherwise
+on claude.ai, private to you until you share it.
 
 ## --art-sheet
 

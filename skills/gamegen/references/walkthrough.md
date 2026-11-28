@@ -1,0 +1,93 @@
+# The walkthrough (`--walkthrough`)
+
+`--walkthrough` makes a page that follows one full run of the game, start to
+finish, with plenty of screenshots and plain explanations, so the person can
+review the whole game, and how a run of it plays out, without playing it
+all. If the game has a story, the page tells it too.
+
+Make it once the game is finished: at the end of Phase 8, after the polish
+pass, so every screenshot shows the game as it ships. Given on its own on a
+finished game, make it now and do nothing else (no setup check: nothing is
+generated). After a `--change` or `--fix` that changes what a player sees on
+the way through, update the chapters it touches.
+
+## Real play, never guesses
+
+Everything on the page comes from actually playing the built game through
+in one run, from New Game to the end: real screenshots of the real game,
+describing what really happened. Never the design on paper, mock pictures,
+or what the game is supposed to do. Use the level solutions recorded in the
+play-test to get through, but take the pictures and notes as the run goes.
+
+- **Serve the game** as the play-test does (playtest-guide.md) and open it
+  in a fresh `playwright-cli` session at a desktop size (a phone size for a
+  phones-only game), with no debug views or test hooks showing on screen.
+- **Say how long it will take** before starting, as playtest-guide.md says
+  for long runs.
+- **Take a screenshot** (`playwright-cli screenshot`) of every screen and at
+  every moment that matters: the title, how to play, each level or area as
+  you arrive, each new character, item or idea, each puzzle and how it's
+  solved, each boss, story scenes and choices, a loss if there is one, and
+  the ending. Save them in `.gamegen/walkthrough/shots/`, numbered in order.
+  Look at each one: a picture that shows nothing (a fade, a loading screen),
+  or not what the text will say, is retaken.
+- **Write it down as you go:** what you did, what happened, the lines
+  characters say (word for word, from the screen), and anything surprising.
+- **If the run can't go on** (a level can't be finished, the game freezes),
+  that's a bug: fix it as the play-test would, and play that part again. If
+  it truly can't be fixed now, the page says plainly where the run stopped.
+- For a target that can't be run here (other-targets.md), say there can be
+  no walkthrough until it can be played, and stop.
+
+## Writing it
+
+Write for people, not for agents: friendly, plain and non-technical, like a
+good player's guide. A friend who has never seen the game should be able to
+follow the whole run just by reading.
+
+- **Chapters** follow the game: a short intro, then one chapter per level,
+  area or act, in the order played, and the ending.
+- **Every chapter** says what's happening, what the player sees and does
+  next and why, and how it leads to the next part. Every screenshot gets a
+  caption saying what it shows, and alt text.
+- **The story, when there is one:** who the characters are, what happens and
+  why it matters, the key lines of dialogue (quoted as the game shows them),
+  choices and what they changed, and how it ends. The page gives the whole
+  story away; the intro says so.
+- **Never:** file names, code, test or build talk ("the replay", "the
+  solver", "debug"), prices, tool names, or anything secret.
+
+## Building it
+
+`scripts/walkthrough.py` does the work: it makes web-sized copies of the
+screenshots, copies the font, and writes the page in the game's colours,
+with a menu of chapters. It never changes the game's own files. Its opening
+comment shows the manifest's format.
+
+1. **Write `.gamegen/walkthrough/manifest.json`:** the title ("<Game>:
+   Walkthrough"), the intro, the game's font and three colours, the title
+   screen's screenshot at the top, and the chapters, each a list of blocks
+   (`text`, `shot` with `caption` and `alt`, and `say` with `who` for a
+   line of dialogue).
+2. **Run** `python3 "${CLAUDE_SKILL_DIR}/scripts/walkthrough.py" .gamegen/walkthrough/manifest.json`
+   from the project folder. It stops and lists any file that's missing.
+3. **Look at it:** serve `.gamegen/walkthrough`, screenshot it at desktop
+   and phone sizes, and read it through once as the person will: does it
+   follow a real run, in order, and make sense to someone who hasn't played?
+
+Change the page only through the manifest (or, for something the script
+gets wrong, the script): a rebuild writes `index.html` afresh. The shots
+and the manifest stay in `.gamegen/walkthrough/`, outside the game's repo.
+
+## Publishing it
+
+With the plans page on for the game (`GAMEGEN_PLANS`), it goes there, and
+the game's card links it: "Design and art pages" in plans.md. Otherwise, on
+claude.ai, as the art sheet is published (art-sheet.md, "Publishing it"):
+the folder's `index.html`, `img/` and `fonts/` as an artifact titled
+"<Game>: Walkthrough", in the batches the script lists, republished to the
+same artifact later.
+
+Put the link in `design/STATUS.md` ("Walkthrough: <link>") and in the
+report, and say who can see it. With neither, say how to open the page
+locally instead. Never stop the run over it.
