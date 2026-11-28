@@ -15,11 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  # Upload and deploy are separate jobs, as in GitHub's own Pages workflows:
+  # in one job, the deploy sometimes looks for the upload before GitHub has
+  # registered it ("No artifacts named github-pages").
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       # Only the game folder is published. Stamp the service worker with this
@@ -34,5 +34,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: GAME_DIR
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

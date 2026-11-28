@@ -929,6 +929,21 @@ test('the Pages workflow stamps the service worker template', { skip: process.pl
   assert.match(read(`${REFS}/web-target.md`), /templates\/web\/sw\.js[\s\S]*templates\/web\/pages\.yml/);
 });
 
+test('the Pages workflow uploads and deploys in separate jobs, and a failed deploy gets a fresh run (#53)', () => {
+  const yml = read('skills/gamegen/templates/web/pages.yml');
+  const jobs = yml.slice(yml.indexOf('\njobs:'));
+  const build = jobs.match(/\n  build:\n([\s\S]*?)(?=\n  \w+:\n|$)/)[1];
+  const deploy = jobs.match(/\n  deploy:\n([\s\S]*?)(?=\n  \w+:\n|$)/)[1];
+  assert.match(build, /upload-pages-artifact/);
+  assert.doesNotMatch(build, /deploy-pages/);
+  assert.match(deploy, /needs: build/);
+  assert.match(deploy, /deploy-pages/);
+  assert.match(deploy, /environment:/);
+  const pub = read(`${REFS}/publish.md`);
+  assert.match(pub, /never `gh run rerun --failed`/);
+  assert.match(pub, /older one, which uploads and deploys in a single job, replace it/);
+});
+
 test('--fix sorts issues first, and every change gets the proof that fits it (#41, #43)', () => {
   const ref = read(`${REFS}/change.md`);
   assert.match(ref, /^## Fixing GitHub issues \(`--fix`\)$/m);

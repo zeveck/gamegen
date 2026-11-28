@@ -300,7 +300,13 @@ correction: adjust, show the line again, and ask again.
 4. `git push -u origin main` (or `github`), then wait for the deploy of that
    commit. Its run can take a few seconds to appear, so look for it a few times:
    `gh run list --workflow pages.yml --commit "$(git rev-parse HEAD)" --json databaseId --jq '.[0].databaseId'`,
-   then `gh run watch <id> --exit-status`.
+   then `gh run watch <id> --exit-status`. If it fails with "No artifacts
+   named github-pages" (GitHub sometimes hadn't registered the upload yet),
+   start a fresh run with `gh workflow run pages.yml` and watch that one
+   (`gh run list --workflow pages.yml --event workflow_dispatch --limit 1`,
+   once a new id shows up);
+   never `gh run rerun --failed`, which uploads the game a second time and
+   fails again.
 5. For a custom address: `publish.sh https <account>/<repo>`, with the Bash
    tool's timeout set to 600000 (it waits up to 9 minutes for GitHub's
    certificate). If GitHub hasn't started one after a couple of minutes, it
@@ -410,7 +416,10 @@ changes, and the credit only if it's changed or was never confirmed.
 Then:
 
 1. Get the repository ready as in step 3 (with the new address, if it moved),
-   including the check before committing.
+   including the check before committing. If its `pages.yml` is gamegen's
+   older one, which uploads and deploys in a single job, replace it with the
+   current template (same `GAME_DIR`), so its deploys stop failing now and
+   then.
 2. If it moved: add its DNS record first if the confirmation said so
    (step 4.2), then `publish.sh pages <owner>/<repo> <host>`, with the Bash
    tool's timeout set to 600000 (step 4.3).
