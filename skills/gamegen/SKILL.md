@@ -150,7 +150,7 @@ value) is the game description. Flags and defaults:
 | `--bugcheck` | check a finished game for bugs worth fixing; report first, change nothing (`references/bugcheck.md`) | off |
 | `--repo` | `public`, `private` or a repo name (`<name>`, `<owner>/<name>`): put a game on GitHub now, before it's finished, with no website yet; with a game idea, at the end of the design (`references/repo.md`) | off |
 | `--plans` | on its own: put this game's plan on the plans page that `GAMEGEN_PLANS` keeps; `none`: leave it off (`references/plans.md`) | on when `GAMEGEN_PLANS` is set |
-| `--report-issue` | file an issue about gamegen itself: the words after it say what happened (`references/report-issue.md`) | off |
+| `--report` | file a GitHub issue: optionally a repo (`<owner>/<name>`), then the words saying what's wrong; in the game's own repo unless one is named, `zeveck/gamegen` for gamegen itself (`references/report.md`) | off |
 | `--finish` | a folder or repo of a game they started: finish it, in a copy (`references/finish-or-remake.md`) | off |
 | `--remake` | a folder or repo of a game they started: make it again, keeping their assets and ideas | off |
 | `--in-place` | with `--finish`: work in the original, on a new branch | off: a copy |
@@ -201,7 +201,7 @@ such as `hoard-hopper`). Never overwrite someone's files: an existing
 `design/GAME_DESIGN.md`, when `--continue` wasn't given) means a new folder.
 Say which folder you chose in your first update.
 
-**Finding an existing game** (for `--continue`, `--change`, `--fix`, `--publish`, `--plans`, `--repo`, `--bugcheck` and `--report-issue`): use `--out`
+**Finding an existing game** (for `--continue`, `--change`, `--fix`, `--publish`, `--plans`, `--repo`, `--bugcheck` and `--report`): use `--out`
 if given. Otherwise the current folder, if it holds a game (a
 `design/STATUS.md`). Otherwise the game folders directly below it: if there's
 one, use it; if there are several, use the one changed most recently and say
@@ -259,11 +259,12 @@ name) puts the game on GitHub as it is: follow `references/repo.md`, and do
 nothing else. With a game idea (or `--plan-only`), make the game as usual
 and follow it at the end of the design, before any build.
 
-**Reporting a problem with gamegen.** `--report-issue <what happened>`
-files an issue about gamegen itself: everything after the flag is the
-report, not a game description, so no 3D question, setup check or new game
-folder. Other options given with it are only context for the report. Follow
-`references/report-issue.md`, and do nothing else.
+**Filing an issue.** `--report [<repo>] <what's wrong>` files a GitHub
+issue, in the game's own repo unless another is named (`--report
+zeveck/gamegen …` for a problem with gamegen itself): everything after the
+flag is the report, not a game description, so no 3D question, setup check
+or new game folder. Other options given with it are only context for the
+report. Follow `references/report.md`, and do nothing else.
 
 **Packaging.** `--package` on its own (with `steam`, `windows` or `linux`)
 turns the finished game into desktop apps: follow `references/package.md`,

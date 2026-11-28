@@ -74,7 +74,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--rounds <1 to 4>` | Rounds of design review (default: 2) |
 | `--no-confirm` | Don't stop to ask for approvals (publishing, a finish or remake plan) |
 | `--out <folder>` | Where to put the game |
-| `--report-issue <what happened>` | Tell gamegen's makers about a problem with gamegen itself |
+| `--report [<repo>] <what's wrong>` | File a GitHub issue about a problem, in your game's repo or one you name |
 
 **Sharing and showing**
 
@@ -100,17 +100,27 @@ idea ("for phones", "keep it tiny", "in Godot").
 
 `/gamegen help <option>` explains one, for example `/gamegen help gamepad`.
 
-## --report-issue
+## --report
 
-**Tell gamegen's makers about a problem with gamegen itself,** not with your
-game: something that went wrong in a run, or could work better. gamegen
-writes it up with what happened, what you expected, and its version and
-settings (never your keys), checks it hasn't been reported already, and
-shows it to you before filing it on GitHub.
+**File a GitHub issue about a problem you've spotted,** in your game's own
+repo, ready for `/gamegen --fix #12`. gamegen writes it up with what
+happens, how to see it and what you expected (never your keys), checks it
+hasn't been reported already, and, if the repo is public, shows it to you
+before filing it.
 
 ```
-/gamegen --report-issue the play-test said every level passed, but level 3 can't be finished
+/gamegen --report the jump button does nothing on the last level
 ```
+
+**To tell gamegen's makers about a problem with gamegen itself,** name its
+repo first; it adds gamegen's version and settings:
+
+```
+/gamegen --report zeveck/gamegen the play-test said every level passed, but level 3 can't be finished
+```
+
+A game needs a repo on GitHub before issues can be filed there:
+`/gamegen --repo` makes one.
 
 ## --platform
 

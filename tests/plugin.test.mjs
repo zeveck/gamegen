@@ -953,12 +953,20 @@ test('--fix sorts issues first, and every change gets the proof that fits it (#4
   assert.match(ref, /play-test what changed, and prove nothing else broke/);
 });
 
-test('--report-issue files a self-contained issue, asking first (#45)', () => {
-  const ref = read(`${REFS}/report-issue.md`);
-  assert.match(skill, /Follow\s+`references\/report-issue\.md`, and do nothing else/);
+test('--report files a self-contained issue in the game\'s repo or one named, asking first when public (#45, #55)', () => {
+  const ref = read(`${REFS}/report.md`);
+  assert.ok(!existsSync(join(ROOT, REFS, 'report-issue.md')), '--report-issue is gone, with no alias');
+  assert.doesNotMatch(skill + readme + read(`${REFS}/help.md`), /--report-issue/);
+  assert.match(skill, /Follow `references\/report\.md`, and do nothing else/);
+  assert.match(ref, /a repo only when it\s+has a `\/`/, 'a description is never taken for a repo');
+  assert.match(ref, /`--report zeveck\/gamegen <what happened>`/);
+  assert.match(ref, /needs a repo on GitHub before\s+issues can be filed there/);
+  assert.match(ref, /Don't make one unless they ask/);
   assert.match(ref, /Never\s+point to work that only exists on this machine/);
-  assert.match(ref, /\*\*Show it to the person and ask before filing,\*\* even with\s+`--no-confirm`/);
-  assert.match(ref, /no `\.env` values\s+or keys, no names or emails/);
+  assert.match(ref, /\*\*A public repo\*\*[^*]*ask before filing, even with `--no-confirm`/);
+  assert.match(ref, /\*\*A private repo of their own\*\*[^*]*file it straight away/);
+  assert.match(ref, /no `\.env` values or keys, no names or emails/);
+  assert.match(ref, /`\/gamegen --fix #<n>`/);
 });
 
 test('--controls: players change keys and buttons; menus can never be locked out (#40)', () => {
