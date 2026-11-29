@@ -31,6 +31,21 @@ play-test to get through, but take the pictures and notes as the run goes.
   the ending. Save them in `.gamegen/walkthrough/shots/`, numbered in order.
   Look at each one: a picture that shows nothing (a fade, a loading screen),
   or not what the text will say, is retaken.
+- **Let a script play and watch:** for anything longer than a few
+  screens, play it with a script that presses keys the way the recorded
+  solutions do, and takes a picture whenever something changes (a new
+  area, level or wave, a battle starting, a power-up, a banner) and every
+  few seconds in between, logging the game's state with each picture (where
+  you are, health, level, score). The log is what the text is written
+  from.
+- **Every line of dialogue:** catch each one just before the key press that
+  dismisses it, once it has finished appearing, with a picture: the run
+  moves too fast to catch them by looking every so often.
+- **Slow down for the big moments:** a route that hurries through a boss's
+  last turns, a choice, or the credits leaves no picture of them. Wait at
+  those, so the page shows them rather than describing them.
+- **Wait for counters to finish:** a score or tally that counts up shows
+  the wrong number until it stops; take the picture after.
 - **Write it down as you go:** what you did, what happened, the lines
   characters say (word for word, from the screen), and anything surprising.
 - **If the run can't go on** (a level can't be finished, the game freezes),
@@ -54,6 +69,9 @@ follow the whole run just by reading.
   why it matters, the key lines of dialogue (quoted as the game shows them),
   choices and what they changed, and how it ends. The page gives the whole
   story away; the intro says so.
+- **Check every fact** against the screenshots and the game's own settings
+  and design before it goes in (how tough a monster is, when a power is
+  learned, what a menu offers): a guess that reads well is still a guess.
 - **Never:** file names, code, test or build talk ("the replay", "the
   solver", "debug"), prices, tool names, or anything secret.
 
