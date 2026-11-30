@@ -4,6 +4,22 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.11.30
+
+- **Better walkthroughs, from making eleven real ones.** `--walkthrough` now:
+  - plays the whole game from New Game, never jumping ahead, because a
+    whole run finds bugs that shortcuts hide;
+  - catches every line of dialogue, choice, pop-up and ending card at the
+    right moment, and waits for scores to finish counting;
+  - shows one mistake on purpose, so you see how the game handles getting
+    stuck, and shows ideas the run wouldn't otherwise use;
+  - tells lost fights honestly and retries them as a player would;
+  - keeps long runs safe: they pause and wait when stuck instead of
+    ending, and get checked on;
+  - checks every fact on the page against the pictures and the game;
+  - files a bug that stops the run, fixes it if the fix is sure, and goes
+    on.
+
 ## v2026.11.28
 
 - **`--walkthrough`: a page that walks through your whole game.** gamegen

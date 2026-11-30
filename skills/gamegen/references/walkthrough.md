@@ -18,6 +18,10 @@ in one run, from New Game to the end: real screenshots of the real game,
 describing what really happened. Never the design on paper, mock pictures,
 or what the game is supposed to do. Use the level solutions recorded in the
 play-test to get through, but take the pictures and notes as the run goes.
+Never skip ahead (jumping to a level or a boss, giving items): a whole run
+from New Game finds bugs that shortcuts hide, such as a boss that can't be
+hit once the screen has scrolled. (Going on from where the run stopped,
+after fixing a bug or losing a fight, isn't skipping.)
 
 - **Serve the game** as the play-test does (playtest-guide.md) and open it
   in a fresh `playwright-cli` session at a desktop size (a phone size for a
@@ -37,20 +41,49 @@ play-test to get through, but take the pictures and notes as the run goes.
   area, level or wave, a battle starting, a power-up, a banner) and every
   few seconds in between, logging the game's state with each picture (where
   you are, health, level, score). The log is what the text is written
-  from.
+  from. In a turn-based game, not a picture per move: each level's start,
+  each new idea, a tricky moment and the end card. Before the whole run,
+  try the script for a minute and look at its pictures.
+- **A long run** (more than a few minutes) follows "Long runs" in
+  playtest-guide.md, and when it gets stuck it pauses (taking no pictures)
+  and waits to be told what to do, rather than ending: a long run lost to
+  one stuck step is hours lost.
+- **If the script controls the game's clock** (Playwright's `page.clock`),
+  keep it paused between steps, so taking a picture doesn't use up play
+  time. A paused clock also holds timed pop-ups on screen, so move it on a
+  moment after one. Taking pictures can change how a game with chance in
+  it plays out, so write the page from the run that took the pictures,
+  never from a practice run.
 - **Every line of dialogue:** catch each one just before the key press that
   dismisses it, once it has finished appearing, with a picture: the run
-  moves too fast to catch them by looking every so often.
+  moves too fast to catch them by looking every so often. A choice gets its
+  own step: the press that finishes the text must never pick an answer.
+- **Anything on screen briefly:** catch a pop-up right after the action
+  that causes it, something that fades in once the fade ends, and anything
+  the route clicks past ("Continue", the ending cards) before the click.
+  When the run is over, check the pictures against the log for gaps before
+  writing.
 - **Slow down for the big moments:** a route that hurries through a boss's
   last turns, a choice, or the credits leaves no picture of them. Wait at
   those, so the page shows them rather than describing them.
 - **Wait for counters to finish:** a score or tally that counts up shows
   the wrong number until it stops; take the picture after.
+- **Show a mistake once:** a run on perfect solutions never shows what
+  happens when you get stuck or pick wrong. Make one wrong move on purpose
+  (a short extra visit is fine), and say so on the page. Likewise, if the
+  route never uses some of the game's ideas, show them with a harmless real
+  action and say so. After the ending, play one round of any bonus or
+  endless mode, and say on the page that it shows only that round.
+- **A lost fight** is part of the run: retry it as a player would, and the
+  page tells it. Recover between fights where the game lets you, as a
+  player would.
 - **Write it down as you go:** what you did, what happened, the lines
   characters say (word for word, from the screen), and anything surprising.
 - **If the run can't go on** (a level can't be finished, the game freezes),
-  that's a bug: fix it as the play-test would, and play that part again. If
-  it truly can't be fixed now, the page says plainly where the run stopped.
+  that's a bug: confirm it in the code, file it as report.md says if the
+  game has a repo, fix it if you're sure of the fix (with the checks
+  change.md asks for), and go on from where the run stopped. If it can't be fixed now,
+  the page says plainly where the run stopped.
 - For a target that can't be run here (other-targets.md), say there can be
   no walkthrough until it can be played, and stop.
 
