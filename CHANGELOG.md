@@ -4,6 +4,17 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.3
+
+- **A Play now button on every walkthrough.** The walkthrough page now has
+  a Play now button just under the title screen, where it's in view on a
+  phone straight away, and another at the end. Publishing a game adds it to
+  a walkthrough made before the game was online, or moves it when the
+  game's address changes.
+- **A clearer start to the walkthrough.** The title screen at the top is
+  now a framed picture beside the intro, instead of a full-width banner
+  that looked like the game itself.
+
 ## v2026.11.30
 
 - **Better walkthroughs, from making eleven real ones.** `--walkthrough` now:

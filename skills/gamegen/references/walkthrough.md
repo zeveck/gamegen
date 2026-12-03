@@ -116,8 +116,11 @@ with a menu of chapters. It never changes the game's own files. Its opening
 comment shows the manifest's format.
 
 1. **Write `.gamegen/walkthrough/manifest.json`:** the title ("<Game>:
-   Walkthrough"), the intro, the game's font and three colours, the title
-   screen's screenshot at the top, and the chapters, each a list of blocks
+   Walkthrough"), the intro, the game's address as `play` (it puts a
+   **Play now** button under the title screen and at the end), the game's font and
+   three colours, the title screen's screenshot (shown framed beside the
+   intro), and the
+   chapters, each a list of blocks
    (`text`, `shot` with `caption` and `alt`, and `say` with `who` for a
    line of dialogue).
 2. **Run** `python3 "${CLAUDE_SKILL_DIR}/scripts/walkthrough.py" .gamegen/walkthrough/manifest.json`
@@ -138,6 +141,10 @@ claude.ai, as the art sheet is published (art-sheet.md, "Publishing it"):
 the folder's `index.html`, `img/` and `fonts/` as an artifact titled
 "<Game>: Walkthrough", in the batches the script lists, republished to the
 same artifact later.
+
+Every published game's walkthrough has its Play now button: the address is
+the game's canonical link in `game/index.html`. A game that isn't published
+yet goes without one, and publishing adds it (publish.md, step 4).
 
 Put the link in `design/STATUS.md` ("Walkthrough: <link>") and in the
 report, and say who can see it. With neither, say how to open the page

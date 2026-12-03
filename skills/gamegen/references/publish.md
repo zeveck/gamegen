@@ -327,6 +327,10 @@ correction: adjust, show the line again, and ask again.
    (credits, settings) and close them. Something that only breaks
    online (a file name's case, a missing file, a path) shows up here. If
    anything's wrong, fix it, push again and check again before reporting.
+8. **The walkthrough's Play now button.** If the game has a walkthrough
+   (`Walkthrough:` in `design/STATUS.md`) whose manifest has no `play`, or
+   an old address, set `play` to the address, rebuild the page and publish
+   it again where it is (walkthrough.md, "Building it" and "Publishing it").
 
 ## 5. Add it to the gallery
 
@@ -428,7 +432,7 @@ Then:
 4. Push, and wait for that commit's deploy (step 4.4).
 5. If it's on a custom address and HTTPS isn't required yet:
    `publish.sh https <owner>/<repo>` (step 4.5).
-6. Check the live page and look at the live game (steps 4.6 and 4.7).
+6. Check the live page and look at the live game (steps 4.6 and 4.7), then the walkthrough's Play now button (step 4.8).
 7. If it moved, the title, tagline or social card changed, or
    `design/STATUS.md` says the gallery is waiting for HTTPS, update its entry
    in the gallery, or add it if it isn't there (step 5). If it was never in

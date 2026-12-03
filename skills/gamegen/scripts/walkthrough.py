@@ -13,9 +13,11 @@ Manifest:
 {
   "title": "Bloom Hop: Walkthrough",
   "intro": "One full run of the game, start to finish. ...",
+  "play": "https://bloomhop.example.com/",     (the game's address: a Play now button)
   "font": "game/fonts/Fredoka.woff2",                          (optional)
   "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"},
-  "hero": {"file": ".gamegen/walkthrough/shots/title.png", "alt": "..."},  (optional)
+  "hero": {"file": ".gamegen/walkthrough/shots/title.png", "alt": "...",
+           "caption": "The title screen"},                    (optional; beside the intro)
   "chapters": [
     {"title": "The first pond", "blocks": [
       {"text": "Paragraphs of plain text.\\n\\nA blank line starts a new one."},
@@ -119,14 +121,22 @@ def main():
             missing.append(m["font"])
 
     title = m.get("title", "Walkthrough")
+    play = m.get("play") or ""
+    if play and not re.match(r"^https?://[^\s\"'<>]+$", str(play)):
+        fail(f'"play" must be the game\'s web address (https://...), not {play!r}')
+    button = f'<p class="play"><a href="{e(play)}">Play now</a></p>' if play else ""
     body, nav, chapters = [], [], []
     hero = m.get("hero")
-    head = ""
+    head, under_title = "", button
     if hero:
         src, w, h = picture(hero.get("file"))
         if src:
-            head = f'<img src="{e(src)}" alt="{e(hero.get("alt", ""))}" width="{w}" height="{h}">'
-    body.append(f'<header class="hero">{head}<div><h1>{e(title)}</h1>{paragraphs(m.get("intro", ""))}</div></header>')
+            # A framed picture beside the intro, not a full-width banner: a
+            # title screen that fills the page looks like the game itself.
+            head = (f'<figure><img src="{e(src)}" alt="{e(hero.get("alt", ""))}" width="{w}" height="{h}">'
+                    f'<figcaption>{e(hero.get("caption") or "The title screen")}</figcaption></figure>')
+            head, under_title = f'<div class="shot">{head}{button}</div>', ""  # Play now under the picture
+    body.append(f'<header class="hero">{head}<div><h1>{e(title)}</h1>{under_title}{paragraphs(m.get("intro", ""))}</div></header>')
 
     for n, ch in enumerate(m.get("chapters", []), 1):
         sid = f"ch{n}"
@@ -160,8 +170,10 @@ def main():
     css = f"""{font_css}
 *{{box-sizing:border-box}}body{{margin:0;background:{bg};color:{fg};font:18px/1.6 {family}}}
 img{{max-width:100%;height:auto;display:block}}a{{color:{accent}}}
-.hero img{{width:100%;height:auto}}.hero div{{padding:24px 5vw;max-width:80ch}}
-h1{{margin:0 0 8px;font-size:clamp(28px,5vw,48px)}}
+.hero{{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start;padding:32px 5vw 24px;max-width:1500px;margin:0 auto}}
+.hero:not(:has(figure)){{display:block;max-width:none}}.hero figure{{margin:0}}.hero img{{width:auto;max-height:80vh;margin:0 auto}}.hero div{{max-width:80ch}}.shot .play{{text-align:center;margin:16px 0 0}}
+@media (max-width:820px){{.hero{{grid-template-columns:1fr;gap:16px;padding-top:20px}}}}
+h1{{margin:0 0 12px;font-size:clamp(28px,5vw,48px);line-height:1.1}}
 nav{{position:sticky;top:0;z-index:1;display:flex;gap:18px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;padding:10px 5vw;font-size:16px;background:{bg}ee;border-bottom:1px solid {accent}55}}
 main{{padding:0 5vw 64px;max-width:960px;margin:0 auto}}section{{padding-top:40px;scroll-margin-top:64px}}h2{{color:{accent};margin:0 0 12px}}
 p{{max-width:70ch}}figure{{margin:20px 0;background:#ffffff0d;border-radius:10px;overflow:hidden}}
@@ -169,12 +181,14 @@ figure img{{max-height:80vh;width:auto;margin:0 auto}}
 figcaption{{padding:8px 12px;font-size:16px;opacity:.85}}
 blockquote{{margin:16px 0;padding:8px 16px;border-left:4px solid {accent};background:#ffffff0d;border-radius:0 10px 10px 0}}
 blockquote p{{margin:4px 0;font-style:italic}}cite{{font-style:normal;font-weight:bold;color:{accent}}}
-a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
+a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}
+.play a{{display:inline-block;padding:12px 28px;border-radius:999px;background:{accent};color:{bg};font-weight:bold;font-size:20px;text-decoration:none}}
+main>.play{{margin-top:48px;text-align:center;max-width:none}}"""
     page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{e(title)}</title><style>{css}</style></head><body>'
             + "".join(body) + f'<nav aria-label="Chapters">{"".join(nav)}</nav><main>'
-            + "".join(chapters) + "</main></body></html>")
+            + "".join(chapters) + button + "</main></body></html>")
     with open(os.path.join(out, "index.html"), "w") as f:
         f.write(page)
 
@@ -183,6 +197,8 @@ a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
     files.insert(0, "index.html")
     total = sum(os.path.getsize(os.path.join(out, f)) for f in files)
     shots = sum(1 for f in files if f.startswith("img"))
+    if not play:
+        print('walkthrough: no "play" address, so no Play now button: add it once the game is published')
     print(f"walkthrough: {out}/index.html, {len(chapters)} chapters, {shots} pictures, {total / 1e6:.1f} MB")
     # Batches that fit one publish each, index.html in the first.
     batches, cur, size = [], [], 0

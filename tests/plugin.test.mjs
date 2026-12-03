@@ -939,7 +939,7 @@ test('walkthrough.py builds the page from a manifest, and lists missing files', 
   mkdirSync(shots, { recursive: true });
   spawnSync('python3', ['-c', "from PIL import Image\nImage.new('RGB',(2560,1440),'green').save('01-title.png')\nImage.new('RGBA',(800,600),'red').save('02-pond.png')"], { cwd: shots });
   const manifest = join(dir, '.gamegen/walkthrough/manifest.json');
-  writeFileSync(manifest, JSON.stringify({ title: 'Test <Game>: Walkthrough', intro: 'One run.\n\nIt gives the story away.',
+  writeFileSync(manifest, JSON.stringify({ title: 'Test <Game>: Walkthrough', intro: 'One run.\n\nIt gives the story away.', play: 'https://game.example.com/?a=1&b=2',
     colors: { accent: 'red}</style><script>alert(1)</script>' }, hero: { file: '.gamegen/walkthrough/shots/01-title.png', alt: 'The title' },
     chapters: [{ title: 'The pond', blocks: [{ text: 'You hop <in>.' }, { shot: '.gamegen/walkthrough/shots/02-pond.png', caption: 'The first pad', alt: 'A frog on a pad' },
       { say: 'Hop quickly!', who: 'Old Toad' }] }, { title: 'The end', blocks: [{ text: 'You win.' }] }] }));
@@ -948,6 +948,8 @@ test('walkthrough.py builds the page from a manifest, and lists missing files', 
   const page = readFileSync(join(dir, '.gamegen/walkthrough/index.html'), 'utf8');
   assert.ok(!page.includes('<script'), 'colour values never become markup');
   assert.match(page, /<h1>Test &lt;Game&gt;: Walkthrough<\/h1><p>One run\.<\/p><p>It gives the story away\.<\/p>/);
+  assert.match(page, /<div class="shot"><figure><img src="img\/01-title\.jpg"[^>]*><figcaption>The title screen<\/figcaption><\/figure><p class="play"><a href="https:\/\/game\.example\.com\/\?a=1&amp;b=2">Play now<\/a><\/p><\/div>/, 'Play now under the title screen, in the first screen on a phone');
+  assert.match(page, /<p class="play"><a [^>]*>Play now<\/a><\/p><\/main>/, 'a Play now button at the end too');
   assert.match(page, /<img src="img\/01-title\.jpg" alt="The title" width="1280" height="720">/, 'screenshots are web-sized');
   assert.match(page, /<a href="#ch1">1\. The pond<\/a><a href="#ch2">2\. The end<\/a>/);
   assert.match(page, /<p>You hop &lt;in&gt;\.<\/p>/);
@@ -958,6 +960,11 @@ test('walkthrough.py builds the page from a manifest, and lists missing files', 
   assert.equal(batches[0], 'index.html');
   assert.ok(!batches.some((f) => f.startsWith('shots/') || f.endsWith('.json')), 'only the page and its copies are published');
   assert.ok(existsSync(join(shots, '02-pond.png')), 'the original screenshots stay');
+  writeFileSync(manifest, JSON.stringify({ play: 'javascript:alert(1)', chapters: [] }));
+  const badPlay = spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.match(badPlay.stderr, /"play" must be the game's web address/);
+  writeFileSync(manifest, JSON.stringify({ chapters: [] }));
+  assert.match(spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' }).stdout, /no "play" address/);
   writeFileSync(manifest, JSON.stringify({ chapters: [{ title: 'X', blocks: [{ shot: 'nope.png' }] }] }));
   const bad = spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' });
   assert.notEqual(bad.status, 0);
