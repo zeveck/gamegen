@@ -4,6 +4,20 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4.5
+
+- **Trailers have all the game's sound now,** including sounds a game makes
+  in code (like House Cricket's chirps): the recording captures everything
+  the game plays, at the levels it plays them, in step with the picture.
+- **Trailers that sell the game:** they open on play, not a menu; show what
+  playing is like rather than explaining how it works; keep words on screen
+  short, with no full stops; and lead with the character or moment that
+  shows best.
+- **The trailers page** carries your site's own name and logo, as your
+  gallery shows them.
+- Trailers never clip: the sound peaks at -1 dB, and is encoded at a higher
+  quality.
+
 ## v2026.12.4.4
 
 - **Trailers, from making the first real one:**

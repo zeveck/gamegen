@@ -1610,6 +1610,15 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   assert.match(probe, /aac,48000/, "Steam's trailer format");
   const loud = spawnSync('ffmpeg', ['-v', 'info', '-ss', '0.2', '-t', '0.8', '-i', join(dir, 'media/trailer.mp4'), '-vn', '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   assert.ok(Number(loud.match(/mean_volume: (-?[\d.]+)/)[1]) > -40, 'the hop is heard where the game played it');
+  // A clip whose sound was recorded whole (the offline engine): it's used as it is.
+  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=4500:duration=1.5', '-ac', '2', '-ar', '48000', join(clip, 'audio.wav')]);
+  writeFileSync(join(clip, 'clip.json'), JSON.stringify({ fps: 30, frames: 45, sounds: [], codeSounds: 0, audio: 'audio.wav' }));
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ out: 'media/whole.mp4', parts: [{ clip: '.gamegen/video/clips/01' }] }));
+  const whole = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(whole.status, 0, whole.stderr);
+  assert.match(whole.stdout, /recorded sound in 1 of them/);
+  const chirp = spawnSync('ffmpeg', ['-v', 'info', '-ss', '0.5', '-t', '0.5', '-i', join(dir, 'media/whole.mp4'), '-vn', '-af', 'highpass=f=4000,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  assert.ok(Number(chirp.match(/max_volume: (-?[\d.]+)/)[1]) > -35, 'the recorded sound, made in code or not, is in the video');
   // The trailer's page: the video, Play now and the walkthrough link, escaped.
   mkdirSync(join(dir, '.gamegen/trailer'), { recursive: true });
   writeFileSync(join(dir, '.gamegen/trailer/page.json'), JSON.stringify({ title: 'Test <Game>', about: 'Hop & bloom.', video: 'media/trailer.mp4',
@@ -1629,6 +1638,13 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   const tp = readFileSync(join(dir, 'trailers/index.html'), 'utf8');
   assert.match(tp, /<a class="watch" href="\.\.\/plans\/a\/trailer\/" data-video="\.\.\/plans\/a\/trailer\/trailer\.mp4" aria-label="Watch the A &lt;b&gt; trailer">/);
   assert.match(tp, /<a class="play" href="https:\/\/a\.example\.com\/">Play now<\/a>/);
+  assert.match(tp, /<header><h1>Rich&#x27;s trailers<\/h1><\/header>/);
+  writeFileSync(join(dir, 'trailers/trailers.json'), JSON.stringify({ title: 'Site: trailers', brand: { header: '<h1 class="logo"><img src="/logo.png" alt="">Site</h1>', css: '.logo{gap:8px}' },
+    games: [{ title: 'A', video: 'a.mp4' }] }));
+  spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'trailers', 'trailers/trailers.json'], { cwd: dir });
+  const branded = readFileSync(join(dir, 'trailers/index.html'), 'utf8');
+  assert.match(branded, /<header><h1 class="logo"><img src="\/logo\.png" alt="">Site<\/h1><\/header>/, "headed as the site heads its own gallery");
+  assert.match(branded, /<title>Site: trailers<\/title>/);
   writeFileSync(join(dir, 'trailers/trailers.json'), JSON.stringify({ games: [{ title: 'X', video: 'javascript:alert(1)' }] }));
   assert.notEqual(spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'trailers', 'trailers/trailers.json'], { cwd: dir }).status, 0);
   writeFileSync(join(dir, '.gamegen/trailer/page.json'), JSON.stringify({ video: 'media/trailer.mp4', play: 'javascript:alert(1)' }));

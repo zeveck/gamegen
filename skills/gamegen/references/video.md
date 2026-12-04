@@ -36,12 +36,23 @@ as the latest moment it uses.
 About 30 to 60 seconds, wide (1920 x 1080), meant to make someone want to
 play, without spoiling it:
 
-- **Real play within the first two or three seconds**, then the main idea,
-  clear and quick, the look and feel, and a few different moments for
-  variety. One moment of tension that cuts away before it resolves. It ends
+- **Sell the feeling, not the system:** what playing it is like (its
+  heroes, its world, its best moments), never an explanation of how a
+  mechanic works: a trailer can't teach one, and the page and the
+  description have room for that. When one idea makes the game special,
+  show it happening on screen, cause and then effect.
+- **Open on motion,** real play within the first two or three seconds (not
+  a still card or menu), then the main idea, the look and feel, and a few
+  different moments for variety. Lead with the hero or start that shows
+  best in a few seconds: the biggest personality, the clearest moves, the
+  best lines. One moment of tension that cuts away before it resolves. It ends
   on the game's share picture (`game/social-card.jpg`) with nothing added:
   no "play free", no address (the trailer's page has Play now), unless
   the notes after `--trailer` ask for words there.
+- **Cards are short and few,** for someone who's never seen the game: a
+  hook or a feeling, never the game's own name for a mechanic. No full
+  stops, and commas only where the sense needs them ("The only way out is
+  down").
 - **Long enough to take in:** every moment stays on screen at least about
   2.5 s, and story panels, cards and other words long enough to read
   (about a second for every three words, at least 2 s). Where the route
@@ -83,6 +94,9 @@ recording never changes the run, and it logs every sound the game starts
   game's own fixed steps): freeze it and step it inside `clip.run`, so many
   steps a frame, rather than leaving it on the clock alone, or the route
   drifts.
+- **A game played by a bot that reacts to the screen** (no fixed route):
+  record the whole run continuously in chunks and choose the moments
+  afterwards from its log, rather than replaying to each one.
 - **Before each clip,** after playing ahead to it, let about 3 s pass with
   the game frozen (`advance`): playing ahead starts many sounds at once,
   and they'd pile into the clip's start.
@@ -90,12 +104,21 @@ recording never changes the run, and it logs every sound the game starts
   1920 x 1080 pictures of the layout the game was tested at; vertical is
   720 x 1280, square 720 x 720, for a game that plays at that shape.
 - **Sound on:** sound needs a first press or click on the title screen;
-  make it before recording. Leave the game's sound and music settings on.
+  make it before recording. The recorder hands the game an offline audio
+  engine, so everything its Web Audio makes is recorded with each clip
+  (`audio.wav`), sounds made in code included. With a music track under
+  the whole trailer, turn the game's own music setting off before
+  recording (its sound effects on), so the two don't clash; a game with no
+  separate music setting gets no music track, and keeps its own music.
+  `prepare(page, { audioMinutes })` sets how much play the engine holds,
+  from the first sound to the last clip (15 minutes unless told; about 12
+  MB a minute): more for a long play to the first moment.
 - **Play with real input**, pressed between frames (the `run` callback),
   paced as a person would play: not so fast it's a blur.
 - **Look at each clip:** a contact sheet of every 15th frame, and check
-  each clip.json lists sounds. A sound the game makes in code (not from a
-  file) can't be mixed: video.py counts them, and the report mentions it.
+  each clip has its `audio.wav` (or, for a game the offline engine can't
+  run, sounds in clip.json; sounds it makes in code then can't be mixed:
+  video.py counts them, and the report says so).
 - In a 3D game each frame can take a few seconds without a graphics card
   (playing to a moment too, not just recording): a minute of video can take
   an hour or two. Say so when it starts, keep 3D clips short, and run a long
@@ -116,8 +139,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" .gamegen/video/<name>.json
 from the project folder. It lists any missing file, says how many sounds
 went in and anything left out, and warns past 50 MB (GitHub refuses files
 over 100 MB: make it shorter rather than leave it out of the repo). A
-trailer of a busy 3D game can pass 32 MB, too big to publish to claude.ai:
-there, make it shorter.
+trailer of busy, detailed art (3D or pixel) can pass 32 MB, too big to
+publish to claude.ai: there, make it shorter.
 
 **Watch it before calling it done:** pull out a frame every few seconds
 (`ffmpeg -ss <t> -i <video> -frames:v 1 <picture>`) and look at them, and
@@ -153,8 +176,10 @@ with Play now. `trailers/trailers.json` lists them, newest first (video.py's
 `trailers()` shows the format; its links point at each game's trailer page
 on the plans page, so nothing is copied); rebuild it with
 `python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" trailers trailers/trailers.json`,
-title it "<their name>'s trailers" (as the gallery is named), and commit it
-with the trailer's page. Nothing links to it unless the person asks (the
+and commit it with the trailer's page. Head it as the site heads its own
+gallery page: copy that page's heading (its name and logo), the fonts it
+loads and the heading's style into `brand`, with no line of words under it.
+A gallery gamegen made has a plain title: use that. Nothing links to it unless the person asks (the
 gallery's own page is theirs to change): give its address in the report.
 
 ## Afterwards

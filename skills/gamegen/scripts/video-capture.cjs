@@ -17,12 +17,16 @@
 // however slow the machine, and taking pictures never changes the run. CSS
 // animations run on real time, so a CSS fade looks quicker in the video.
 //
-// Sound: a headless browser plays nothing that can be recorded, so the page
-// keeps a log instead: every audio file the game starts (Web Audio buffers and
-// <audio> elements), when in game time, from where in the file, how loud
-// (the gains on its way to the speakers), looping or not, and when it stops.
-// Sounds made in code (oscillators, buffers filled by hand) can't be mixed
-// from a file: they're counted, as codeSounds.
+// Sound: a headless browser plays nothing that can be recorded. So the game
+// is handed an offline audio engine (OfflineAudioContext) where it asks for
+// an AudioContext, moved on in step with the clock: everything the game's
+// Web Audio makes (files, sounds made in code, fades, its own volumes) is
+// captured as it would sound, and each clip gets its own audio.wav. The
+// game can't tell: it gets a context that says it's running. <audio>
+// elements, and any game the offline engine won't run for, fall back to a
+// log: every audio file the game starts, when in game time, from where in
+// the file, how loud and looping, which video.py mixes from the files
+// (sounds made in code then can't be heard: they're counted, as codeSounds).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,6 +34,7 @@ const path = require('path');
 const HOOK = String.raw`(() => {
   if (window.__video) return;
   const log = [], nodes = [], codeSounds = { n: 0 };
+  const masters = new WeakSet(); // the offline engine's stand-in for the speakers
   const bufUrl = new WeakMap(), audioUrl = new WeakMap(), edges = new WeakMap(), elemNode = new WeakMap(), target = new WeakMap();
   window.__video = { log, codeSounds };
   const now = () => performance.now();
@@ -84,7 +89,7 @@ const HOOK = String.raw`(() => {
   }
   const level = (p) => (target.has(p) ? target.get(p).v : p.value);
   const gainTo = (node, seen = new Set()) => {
-    if (node instanceof AudioDestinationNode) return 1;
+    if (node instanceof AudioDestinationNode || masters.has(node)) return 1;
     if (seen.has(node) || seen.size > 40) return 0;
     seen.add(node);
     let best = 0;
@@ -94,6 +99,7 @@ const HOOK = String.raw`(() => {
   };
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, duration) {
+    if (isOffline(this.context)) return start.apply(this, arguments);
     const url = this.buffer && audioUrl.get(this.buffer);
     if (!url) { codeSounds.n++; return start.apply(this, arguments); }
     const e = { id: log.length, url, at: now(), delay: Math.max(0, when ? when - this.context.currentTime : 0), offset, duration: duration ?? null,
@@ -112,7 +118,7 @@ const HOOK = String.raw`(() => {
   };
   if (window.OscillatorNode) {
     const os = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function () { codeSounds.n++; return os.apply(this, arguments); };
+    OscillatorNode.prototype.start = function () { if (!isOffline(this.context)) codeSounds.n++; return os.apply(this, arguments); };
   }
   // <audio> elements.
   const playing = new Map();
@@ -136,13 +142,114 @@ const HOOK = String.raw`(() => {
     }
     return play.apply(this, arguments);
   };
+  // The offline engine, handed to the game for its AudioContext. A tap at
+  // the end of its graph sends each 128-sample block out while a clip
+  // records; audioTo() renders it up to the game's clock, a frame at a time.
+  const RealCtx = window.AudioContext || window.webkitAudioContext;
+  const RATE = 48000, MINUTES = window.__videoAudioMinutes || 15;
+  let clipT0 = null; // game time the recording clip started, while one is
+  const offline = [];
+  const TAP = "class T extends AudioWorkletProcessor{process(i){const a=i[0];const l=a&&a[0]?a[0].slice():null;"
+    + "this.port.postMessage({f:currentFrame,l,r:a&&a[1]?a[1].slice():l});return true}}registerProcessor('gg-tap',T)";
+  if (RealCtx && window.OfflineAudioContext && window.AudioWorkletNode && !window.__videoLogOnly) {
+    const oSuspend = OfflineAudioContext.prototype.suspend, oResume = OfflineAudioContext.prototype.resume;
+    const Shim = function (opts) {
+      let ctx;
+      try { ctx = new OfflineAudioContext({ numberOfChannels: 1, length: Math.round(RATE * 60 * MINUTES), sampleRate: RATE }); }
+      catch (err) { return new RealCtx(opts); }
+      const o = { ctx, t0: now(), rendered: 0, started: false, last: -1, rec: null, want: null, res: null };
+      const realDest = ctx.destination, master = ctx.createGain();
+      masters.add(master);
+      Object.defineProperty(ctx, 'destination', { value: master });
+      Object.defineProperty(master, 'maxChannelCount', { value: 2 });
+      Object.defineProperty(ctx, 'state', { get: () => 'running' });
+      Object.assign(ctx, { resume: () => Promise.resolve(), suspend: () => Promise.resolve(), close: () => Promise.resolve(),
+        baseLatency: 0, outputLatency: 0, onstatechange: null,
+        getOutputTimestamp: () => ({ contextTime: ctx.currentTime, performanceTime: now() }),
+        // An <audio> element still plays from its file (logged, mixed by
+        // video.py): its stand-in node carries the game's volume for it.
+        createMediaElementSource: (el) => { const g = ctx.createGain(); elemNode.set(el, g); return g; },
+        createMediaStreamDestination: () => ctx.createGain() });
+      o.ready = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: 'application/javascript' }))).then(() => {
+        const tap = new AudioWorkletNode(ctx, 'gg-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+          channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
+        tap.port.onmessage = (e) => {
+          o.last = e.data.f;
+          if (o.rec) o.rec.push(e.data);
+          if (o.want !== null && e.data.f + 128 >= o.want) { o.want = null; o.res(); }
+        };
+        connect.call(master, tap); connect.call(tap, realDest);
+      });
+      // Made during a clip (a game that starts its sound on the first
+      // press): it joins the recording, from the moment it was made.
+      if (clipT0 !== null) { o.rec = []; o.from = 0; o.shift = Math.round(((o.t0 - clipT0) / 1000) * RATE); }
+      offline.push(o);
+      return ctx;
+    };
+    Shim.prototype = RealCtx.prototype;
+    window.AudioContext = Shim;
+    if (window.webkitAudioContext) window.webkitAudioContext = Shim;
+  }
+  const isOffline = (c) => offline.some((o) => o.ctx === c);
+  window.__video.offline = () => offline.length;
+  window.__video.audioTo = async () => {
+    for (const o of offline) {
+      await o.ready;
+      const want = Math.min((now() - o.t0) / 1000, o.ctx.length / RATE - 0.05);
+      const q = Math.floor((want * RATE) / 128) * 128 / RATE;
+      if (q <= o.rendered) continue;
+      const p = oSuspendOf(o.ctx, q);
+      if (!o.started) { o.started = true; o.ctx.startRendering().catch(() => {}); } else OfflineAudioContext.prototype.resume.call(o.ctx);
+      await p;
+      o.rendered = q;
+    }
+  };
+  const oSuspendOf = (c, t) => OfflineAudioContext.prototype.suspend.call(c, t);
+  window.__video.recStart = () => {
+    clipT0 = now();
+    for (const o of offline) { o.rec = []; o.from = Math.round(o.rendered * RATE); o.shift = 0; }
+  };
+  // The clip's sound, as 16-bit stereo WAV data in base64 (all the game's
+  // contexts mixed), or null when there's no offline engine.
+  window.__video.recEnd = async () => {
+    clipT0 = null;
+    if (!offline.length) return null;
+    let len = 0;
+    for (const o of offline) {
+      o.to = Math.round(o.rendered * RATE);
+      if (o.last + 128 < o.to) await new Promise((res) => { o.want = o.to; o.res = res; });
+      len = Math.max(len, o.to - o.from + (o.shift || 0));
+    }
+    const mix = new Float32Array(len * 2);
+    for (const o of offline) {
+      for (const b of o.rec || []) {
+        if (!b.l) continue;
+        for (let k = 0; k < b.l.length; k++) {
+          const i = b.f + k - o.from + (o.shift || 0);
+          if (i < 0 || i >= len) continue;
+          mix[i * 2] += b.l[k]; mix[i * 2 + 1] += b.r[k];
+        }
+      }
+      o.rec = null;
+    }
+    const pcm = new Int16Array(mix.length);
+    for (let i = 0; i < mix.length; i++) pcm[i] = Math.max(-1, Math.min(1, mix[i])) * 32767;
+    const bytes = new Uint8Array(pcm.buffer);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return { rate: RATE, frames: len, data: btoa(bin) };
+  };
   // A sound that started before its gain was connected: look again.
   window.__video.settle = () => { for (const [e, n] of nodes) if (e.gain === 0 && edges.has(n)) e.gain = gainTo(n); };
 })();`;
 
 const FPS = 30;
 
-async function prepare(page) {
+// audioMinutes: how much play the offline audio engine can hold, from the
+// game's first sound to the end of the last clip (it keeps that much audio
+// in memory: about 12 MB a minute). logOnly: the file log only.
+async function prepare(page, { audioMinutes = 15, logOnly = false } = {}) {
+  await page.addInitScript(`window.__videoAudioMinutes = ${Number(audioMinutes) || 15}; window.__videoLogOnly = ${!!logOnly};`);
   await page.addInitScript(HOOK);
   const t = Date.now(); // today, so saves and dates on screen look right
   await page.clock.install({ time: t });
@@ -156,13 +263,18 @@ async function advance(page, seconds, onFrame) {
   for (let i = 0; i < frames; i++) {
     if (onFrame) await onFrame(i, i / FPS);
     await page.clock.runFor(Math.round(((i + 1) * 1000) / FPS) - Math.round((i * 1000) / FPS));
+    await audioTo(page);
   }
 }
+
+// Renders the offline audio up to the game's clock.
+const audioTo = (page) => page.evaluate(() => window.__video && window.__video.audioTo());
 
 async function start(page, dir, { quality = 90 } = {}) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const [t0, code0] = await page.evaluate(() => [performance.now(), window.__video ? window.__video.codeSounds.n : 0]);
+  await audioTo(page);
+  const [t0, code0] = await page.evaluate(() => { window.__video?.recStart(); return [performance.now(), window.__video ? window.__video.codeSounds.n : 0]; });
   let frame = 0;
   const shot = async () => {
     await page.screenshot({ path: path.join(dir, String(frame).padStart(6, '0') + '.jpg'), type: 'jpeg', quality });
@@ -176,6 +288,7 @@ async function start(page, dir, { quality = 90 } = {}) {
         if (onFrame) await onFrame(frame, frame / FPS);
         await shot();
         await page.clock.runFor(Math.round((frame * 1000) / FPS) - Math.round(((frame - 1) * 1000) / FPS));
+        await audioTo(page);
       }
     },
     // Writes clip.json: the frames, and the sounds heard during the clip
@@ -192,7 +305,21 @@ async function start(page, dir, { quality = 90 } = {}) {
           stop: e.end === null ? null : (e.end - t0) / 1000, loop: e.loop, loopStart: e.loopStart || 0, loopEnd: e.loopEnd || 0,
           rate: e.rate || 1, gain: e.gain }));
       const size = await page.evaluate(() => [Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)]);
+      const wav = await page.evaluate(() => window.__video && window.__video.recEnd());
       const info = { fps: FPS, frames: frame, seconds: frame / FPS, size, sounds, codeSounds: codeSounds - code0 };
+      if (wav && wav.frames < (frame / FPS) * wav.rate - 256) {
+        throw new Error("the clip's sound ran out: raise prepare(page, { audioMinutes })");
+      }
+      if (wav) {
+        const data = Buffer.from(wav.data, 'base64');
+        const head = Buffer.alloc(44);
+        head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8);
+        head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22); head.writeUInt32LE(wav.rate, 24);
+        head.writeUInt32LE(wav.rate * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34);
+        head.write('data', 36); head.writeUInt32LE(data.length, 40);
+        fs.writeFileSync(path.join(dir, 'audio.wav'), Buffer.concat([head, data]));
+        info.audio = 'audio.wav';
+      }
       fs.writeFileSync(path.join(dir, 'clip.json'), JSON.stringify(info, null, 1));
       return info;
     },

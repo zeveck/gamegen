@@ -22,8 +22,9 @@ Manifest:
   "font": "game/fonts/Fredoka.ttf",      (optional, for the cards)
   "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"},
   "music": {"file": "game/audio/theme.mp3", "volume": 0.8},   (optional: one track under it all;
-                                          the clips' own music (sounds 20 s or longer) is then left
-                                          out, their sounds kept)
+                                          the clips' own logged music (sounds 20 s or longer) is
+                                          then left out; a clip's recorded audio.wav is kept whole,
+                                          so record with the game's music setting off)
   "fade": 0.3,                           (seconds, through black, between parts; 0 for cuts)
   "parts": [
     {"clip": ".gamegen/video/clips/01-pond", "from": 0.5, "to": 6},
@@ -200,8 +201,12 @@ def trailers():
     will use them (relative to it, or full addresses).
 
     {
-      "title": "Rich's trailers",
-      "about": "Games to play in your browser: watch a trailer, then play.",   (optional)
+      "title": "Synaptic Noise: trailers",     (the browser tab's title)
+      "brand": {                               (optional: the site's own heading, copied as it is
+        "head": "<link href=... rel=stylesheet>",   from the gallery's page, its fonts and style;
+        "css": ".logo { ... }",                     without it, the title is the heading)
+        "header": "<h1 class=\"logo\"><img src=\"/logo.png\" alt=\"\">...</h1>"
+      },
       "games": [
         {"title": "Bloom Hop", "about": "Hop every pad...", "video": "../plans/bloom-hop/trailer/trailer.mp4",
          "poster": "../plans/bloom-hop/trailer/poster.jpg", "page": "../plans/bloom-hop/trailer/",
@@ -234,9 +239,14 @@ def trailers():
                      f'aria-label="Watch the {t} trailer">{poster}<span class="btn" aria-hidden="true"></span></a>'
                      f'<div class="info"><h2>{t}</h2>{about}{play}</div></article>')
     title = m.get("title") or "Trailers"
+    brand = m.get("brand") or {}
+    # The site's own heading, copied from its gallery page (the person's own
+    # markup, so it goes in as it is); otherwise the title.
+    heading = brand.get("header") or f"<h1>{e(title)}</h1>" + (f"<p>{e(m['about'])}</p>" if m.get("about") else "")
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta property="og:title" content="{e(title)}">
+{brand.get("head", "")}
 <style>
 :root {{ --bg: #14161f; --panel: #1f2230; --text: #f2f2f5; --muted: #a9adbd; --accent: #ffb238; }}
 * {{ box-sizing: border-box; }}
@@ -257,9 +267,10 @@ main {{ padding-bottom: 48px; display: grid; gap: 28px; grid-template-columns: r
 .info {{ padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
 .game h2 {{ margin: 0; font-size: 21px; }}
 .game p {{ margin: 0; color: var(--muted); flex: 1; }}
+{brand.get("css", "")}
 .play {{ align-self: flex-start; margin-top: 6px; padding: 8px 20px; border-radius: 999px; background: var(--accent); color: #1a1205; font-weight: 700; text-decoration: none; }}
 </style></head><body>
-<header><h1>{e(title)}</h1>{f"<p>{e(m['about'])}</p>" if m.get("about") else ""}</header>
+<header>{heading}</header>
 <main>{"".join(cards)}</main>
 <script>
 // A click plays the trailer right there, in place of its still; one at a time.
@@ -405,6 +416,7 @@ def main():
         n = 0  # frames written so far
         events = []  # (file, start s in the video, offset s into the file, duration s, loop, rate, gain)
         code_sounds = 0
+        recorded = 0  # clips with their sound recorded whole
         bounds = []  # (first frame, frame count) per part, for the fades
 
         def put(img_or_path, count=1):
@@ -443,6 +455,13 @@ def main():
                     put(src)
                 lo, hi = a / FPS, b / FPS
                 code_sounds += info.get("codeSounds", 0)
+                if info.get("audio"):  # everything the game's Web Audio made, recorded with the clip
+                    wav = os.path.join(d, info["audio"])
+                    if os.path.isfile(wav):
+                        events.append((wav, start_frame / FPS, lo, hi - lo, False, 1, 1.0))
+                        recorded += 1
+                    else:
+                        missing.append(wav)
                 for s in info.get("sounds", []):
                     begin, stop = s["start"], s["stop"] if s.get("stop") is not None else hi
                     if s.get("duration"):
@@ -502,17 +521,18 @@ def main():
 
         seconds = n / FPS
         mix = os.path.join(work, "mix.wav")
-        mix_audio(events, music, seconds, fade, mix, work)
+        mix_audio(events, music, seconds, fade, mix, work)  # held to -1 dB: 256k AAC stays under 0 dB
 
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", os.path.join(frames_dir, "%06d.jpg"), "-i", mix,
              "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={bg},scale=out_range=tv,format=yuv420p",
              "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-r", str(FPS),
-             "-c:a", "aac", "-b:a", "192k", "-ar", str(RATE), "-ac", "2", "-shortest", "-movflags", "+faststart", out])
+             "-c:a", "aac", "-b:a", "256k", "-ar", str(RATE), "-ac", "2", "-shortest", "-movflags", "+faststart", out])
         loud = run(["ffmpeg", "-v", "info", "-i", out, "-af", "volumedetect", "-vn", "-f", "null", "-"]).stderr
         peak = re.search(r"max_volume: (-?[\d.]+) dB", loud)
         size = os.path.getsize(out) / 1e6
-        print(f"video: {out}, {seconds:.1f} s, {W}x{H}, {len(parts)} parts, {len(events)} sounds"
+        print(f"video: {out}, {seconds:.1f} s, {W}x{H}, {len(parts)} parts, "
+              + (f"recorded sound in {recorded} of them, " if recorded else "") + f"{len(events) - recorded} sounds"
               + (" plus music" if music else "") + f", {size:.1f} MB"
               + (f", loudest {peak.group(1)} dB" if peak else ""))
         if not events and not music:
@@ -529,11 +549,13 @@ def main():
 
 def mix_audio(events, music, seconds, fade, dest, work, batch=120):
     """Mixes the sounds (and the music) into one 48 kHz stereo WAV, `seconds` long."""
-    def chain(i, label, off, dur, loop, rate, gain, at):
+    def chain(i, label, path, dur, loop, rate, gain, at):
         f = [f"[{i}:a]aformat=sample_fmts=fltp:sample_rates={RATE}:channel_layouts=stereo"]
         if rate != 1:
             f.append(f"asetrate={RATE * rate:.0f},aresample={RATE}")
         f.append(f"atrim=duration={dur:.3f},asetpts=PTS-STARTPTS")
+        if path.endswith("audio.wav") and dur > 0.2:  # a clip's whole sound: no click at the cut
+            f.append(f"afade=t=in:d=0.05,afade=t=out:st={dur - 0.06:.3f}:d=0.06")
         f.append(f"volume={gain:.4f}")
         if at > 0:
             ms = round(at * 1000)
@@ -546,7 +568,7 @@ def mix_audio(events, music, seconds, fade, dest, work, batch=120):
             if loop:
                 args += ["-stream_loop", "-1"]
             args += ["-ss", f"{off:.3f}", "-i", path]
-            filters.append(chain(i, f"s{i}", off, dur, loop, rate, gain, at))
+            filters.append(chain(i, f"s{i}", path, dur, loop, rate, gain, at))
             labels.append(f"[s{i}]")
         k = len(items)
         if music_item:
@@ -560,7 +582,7 @@ def mix_audio(events, music, seconds, fade, dest, work, batch=120):
         args += ["-f", "lavfi", "-t", f"{seconds:.3f}", "-i", f"anullsrc=r={RATE}:cl=stereo"]
         labels.append(f"[{k}:a]")
         filters.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=longest,atrim=duration={seconds:.3f},"
-                       "alimiter=limit=0.95[out]")
+                       "alimiter=limit=0.89:level=0[out]")
         args += ["-filter_complex", ";".join(filters), "-map", "[out]", "-ar", str(RATE), "-ac", "2", out_path]
         run(args)
 
