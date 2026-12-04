@@ -260,7 +260,9 @@ def trailers():
         "  main.style.visibility = 'hidden'; setTimeout(show, 1500);\n"
         f"  fetch({json.dumps(shared.get('from') or '/')}).then((r) => r.text()).then((h) => {{\n"
         "    const newest = dailyOrder.titles(new DOMParser().parseFromString(h, 'text/html'));\n"
-        "    dailyOrder.arrange(main, main.children, (c) => c.querySelector('h2').textContent.trim(), newest);\n"
+        "    // Again whenever the site's own scripts change the order (a star, say).\n"
+        "    window.arrangeGames = () => dailyOrder.arrange(main, main.querySelectorAll('.game'), (c) => c.querySelector('h2').textContent.trim(), newest);\n"
+        "    arrangeGames();\n"
         "  }).catch(() => {}).finally(show); }\n</script>\n")
     # The site's own heading, copied from its gallery page (the person's own
     # markup, so it goes in as it is); otherwise the title.

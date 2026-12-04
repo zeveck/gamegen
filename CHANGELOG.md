@@ -4,6 +4,11 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4.7
+
+- The trailers page re-sorts when your site's own scripts change the order
+  (a star that keeps a game at the top, say).
+
 ## v2026.12.4.6
 
 - **The trailers page fits your site.** It copies your gallery's own
