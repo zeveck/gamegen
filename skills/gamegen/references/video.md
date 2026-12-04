@@ -102,7 +102,9 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" .gamegen/video/<name>.json
 
 from the project folder. It lists any missing file, says how many sounds
 went in and anything left out, and warns past 50 MB (GitHub refuses files
-over 100 MB: make it shorter rather than leave it out of the repo).
+over 100 MB: make it shorter rather than leave it out of the repo). A
+trailer of a busy 3D game can pass 32 MB, too big to publish to claude.ai:
+there, make it shorter.
 
 **Watch it before calling it done:** pull out a frame every few seconds
 (`ffmpeg -ss <t> -i <video> -frames:v 1 <picture>`) and look at them, and
@@ -110,11 +112,43 @@ check the sound's level along it (`ffmpeg -ss <t> -t 2 -i <video> -af
 volumedetect -vn -f null -`: a stretch of play near -91 dB is silent). Fix
 and rebuild until it's right.
 
+## The trailer's page
+
+A trailer gets a page of its own, to watch it on and to link to: the video,
+large, with the game's name, a line about it, the Play now button (once the
+game is published) and a link to the walkthrough if there is one. Pull a
+still from about a third of the way in for `media/trailer.jpg`, write
+`.gamegen/trailer/page.json` (video.py's `page()` shows the format: the
+game's font and colours, as on the walkthrough) and build it:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" page .gamegen/trailer/page.json
+```
+
+Look at it at desktop and phone sizes. With the plans page on for the game,
+it goes there, in `<plans folder>/<game-slug>/trailer/` (its `index.html`,
+the mp4, `poster.jpg` and `fonts/`), and the game's card links it
+(plans.md). Otherwise, on claude.ai, as the walkthrough is published
+(walkthrough.md, "Publishing it"), titled "<Game>: Trailer". A `--video`
+gets no page: it's a file to use.
+
+**The trailers page.** When the trailer's page goes on the plans page, the
+game is also added to (or updated on) `trailers/` at the root of the same
+site's repo: a page of every trailer, each a still that plays it in place,
+with Play now. `trailers/trailers.json` lists them, newest first (video.py's
+`trailers()` shows the format; its links point at each game's trailer page
+on the plans page, so nothing is copied); rebuild it with
+`python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" trailers trailers/trailers.json`,
+title it "<their name>'s trailers" (as the gallery is named), and commit it
+with the trailer's page. Nothing links to it unless the person asks (the
+gallery's own page is theirs to change): give its address in the report.
+
 ## Afterwards
 
-Put it in `design/STATUS.md` ("Trailer: media/trailer.mp4", or "Video:
-…"). The README can show it: a link under the screenshots ("Watch the
-trailer"). With `--package steam` (or a Steam build already made), say it's
+Put it in `design/STATUS.md` ("Trailer: media/trailer.mp4, page: <link>",
+or "Video: …"). When its page is on the plans page (public), the README
+shows it at the top: `[![Watch the trailer](media/trailer.jpg)](<page>)`,
+just under the first screenshot. With `--package steam` (or a Steam build already made), say it's
 ready to upload as the store page's trailer: Steam takes this format as it
 is (1920 x 1080, 30 fps, H.264 and AAC at 48 kHz).
 

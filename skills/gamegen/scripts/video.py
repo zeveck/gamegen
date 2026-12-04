@@ -3,6 +3,8 @@
 
     python3 video.py check            is ffmpeg here? (says how to get it if not)
     python3 video.py <manifest.json>  build the mp4 the manifest describes
+    python3 video.py page <page.json> build the trailer's web page (see page())
+    python3 video.py trailers <trailers.json>   the page of every trailer (see trailers())
 
 Run from the project folder; paths in the manifest are relative to it. The
 clips come from video-capture.cjs: a folder of frames (000000.jpg, ...) and
@@ -83,9 +85,209 @@ def length_of(path, cache={}):
     return cache[path]
 
 
+def page():
+    """The trailer's own page: the video, large, with the game's name, a line
+    about it, Play now, and a link to the walkthrough. Written next to
+    page.json (in a .gamegen folder): index.html, the video, its poster
+    picture and the fonts. Paths are relative to the project folder.
+
+    {
+      "title": "Bloom Hop",
+      "about": "Hop every pad, eat every fly, make the pond bloom.",
+      "video": "media/trailer.mp4",
+      "poster": "media/trailer.jpg",          (optional: a frame a third of the way in otherwise)
+      "play": "https://bloomhop.example.com/", (optional: the Play now button)
+      "walkthrough": "../walkthrough/",        (optional)
+      "font": "game/fonts/Fredoka.ttf",        (optional: headings and buttons)
+      "body_font": "game/fonts/Nunito.ttf",    (optional: the line about it)
+      "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"}
+    }
+    """
+    import html
+    if len(sys.argv) != 3:
+        fail("usage: video.py page <page.json>")
+    try:
+        with open(sys.argv[2]) as f:
+            m = json.load(f)
+    except (OSError, ValueError) as e:
+        fail(f"can't read {sys.argv[2]}: {e}")
+    out = os.path.dirname(os.path.abspath(sys.argv[2]))
+    if "/.gamegen/" not in out.replace(os.sep, "/") + "/":
+        fail(f"page.json must be in a .gamegen folder (such as .gamegen/trailer/), not {out}")
+    video = m.get("video") or ""
+    missing = [p for p in (video, m.get("poster"), m.get("font"), m.get("body_font")) if p and not os.path.isfile(p)]
+    if not video:
+        missing.append("(no video)")
+    if missing:
+        fail("these files don't exist:\n  " + "\n  ".join(missing))
+    for key in ("play", "walkthrough"):
+        v = m.get(key)
+        if v and not re.match(r"^(https?://|\.\./|/)[^\s\"'<>]*$", str(v)):
+            fail(f'"{key}" must be a web address or a path like ../walkthrough/, not {v!r}')
+    for name in os.listdir(out):
+        if name in ("index.html", "fonts") or name.endswith((".mp4", ".jpg")):
+            p = os.path.join(out, name)
+            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    vname = os.path.basename(video)
+    shutil.copyfile(video, os.path.join(out, vname))
+    if m.get("poster"):
+        shutil.copyfile(m["poster"], os.path.join(out, "poster.jpg"))
+    else:
+        if not have_ffmpeg():
+            print(INSTALL)
+            sys.exit(1)
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{length_of(video) / 3:.2f}", "-i", video, "-frames:v", "1", "-q:v", "3",
+             os.path.join(out, "poster.jpg")])
+    w, h = 1920, 1080
+    if have_ffmpeg():
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", video],
+                           capture_output=True, text=True).stdout.strip().split(",")
+        if len(r) == 2 and all(x.isdigit() for x in r):
+            w, h = int(r[0]), int(r[1])
+    e = html.escape
+    c = m.get("colors", {})
+    bg, fg, accent = colour(c.get("bg"), "#15171c"), colour(c.get("text"), "#f2efe8"), colour(c.get("accent"), "#e0a030")
+    os.makedirs(os.path.join(out, "fonts"), exist_ok=True)
+    font_css, head, body = "", "system-ui, sans-serif", "system-ui, sans-serif"
+    for key, face in (("font", "Game"), ("body_font", "GameText")):
+        if m.get(key):
+            dest = os.path.basename(m[key]).lower()
+            shutil.copyfile(m[key], os.path.join(out, "fonts", dest))
+            font_css += f"@font-face{{font-family:{face};src:url(fonts/{e(dest)})}}"
+            if key == "font":
+                head = f"{face}, {head}"
+            else:
+                body = f"{face}, {body}"
+    title = m.get("title") or "Trailer"
+    links = ""
+    if m.get("play"):
+        links += f'<a class="play" href="{e(m["play"])}">Play now</a>'
+    if m.get("walkthrough"):
+        links += f'<a class="more" href="{e(m["walkthrough"])}">Read the walkthrough</a>'
+    tall = h > w
+    css = f"""{font_css}
+*{{box-sizing:border-box}}body{{margin:0;background:{bg};color:{fg};font:18px/1.6 {body}}}
+main{{max-width:{"min(560px,calc(42vh + 10vw))" if tall else "min(1280px,calc(118vh + 10vw))"};margin:0 auto;padding:clamp(16px,4vw,48px) 5vw 64px}}
+h1{{font-family:{head};margin:0 0 8px;font-size:clamp(28px,5vw,48px);line-height:1.1}}
+p{{margin:0 0 20px;max-width:70ch}}
+video{{display:block;width:100%;height:auto;border-radius:12px;background:#000}}
+.links{{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-top:24px}}
+.play{{display:inline-block;padding:12px 28px;border-radius:999px;background:{accent};color:{bg};font:bold 20px {head};text-decoration:none}}
+.more{{color:{accent};font-family:{head}}}
+a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
+    about = f"<p>{e(m['about'])}</p>" if m.get("about") else ""
+    doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+           f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+           f'<title>{e(title)}: Trailer</title><style>{css}</style></head><body><main>'
+           f'<h1>{e(title)}</h1>{about}'
+           f'<video controls playsinline preload="metadata" poster="poster.jpg" width="{w}" height="{h}">'
+           f'<source src="{e(vname)}" type="video/mp4"></video>'
+           + (f'<div class="links">{links}</div>' if links else "") + "</main></body></html>")
+    with open(os.path.join(out, "index.html"), "w") as f:
+        f.write(doc)
+    size = sum(os.path.getsize(os.path.join(d, n)) for d, _, ns in os.walk(out) for n in ns if n != "page.json") / 1e6
+    print(f"video: {out}/index.html, with {vname} and its poster, {size:.1f} MB")
+
+
+def trailers():
+    """A page of every game's trailer, on the gallery's site: a still for
+    each, which plays the trailer right there when clicked (or opens its
+    page without JavaScript), with Play now. Written as index.html next to
+    trailers.json, which lists them, newest first; links are as the page
+    will use them (relative to it, or full addresses).
+
+    {
+      "title": "Rich's trailers",
+      "about": "Games to play in your browser: watch a trailer, then play.",   (optional)
+      "games": [
+        {"title": "Bloom Hop", "about": "Hop every pad...", "video": "../plans/bloom-hop/trailer/trailer.mp4",
+         "poster": "../plans/bloom-hop/trailer/poster.jpg", "page": "../plans/bloom-hop/trailer/",
+         "play": "https://bloomhop.example.com/"}
+      ]
+    }
+    """
+    import html
+    if len(sys.argv) != 3:
+        fail("usage: video.py trailers <trailers.json>")
+    try:
+        with open(sys.argv[2]) as f:
+            m = json.load(f)
+    except (OSError, ValueError) as e:
+        fail(f"can't read {sys.argv[2]}: {e}")
+    e = html.escape
+    ok = re.compile(r"^(https?://|\.\./|\./|/)?[^\s\"'<>:]*$|^https?://[^\s\"'<>]+$")
+    cards = []
+    for g in m.get("games", []):
+        for key in ("video", "poster", "page", "play"):
+            if g.get(key) and not ok.match(str(g[key])):
+                fail(f'{g.get("title", "a game")}: "{key}" must be a web address or a path, not {g[key]!r}')
+        if not g.get("video") or not g.get("title"):
+            fail(f"each game needs a title and a video: {json.dumps(g)[:80]}")
+        t = e(g["title"])
+        poster = f'<img src="{e(g["poster"])}" alt="" loading="lazy">' if g.get("poster") else ""
+        play = f'<a class="play" href="{e(g["play"])}">Play now</a>' if g.get("play") else ""
+        about = f'<p>{e(g["about"])}</p>' if g.get("about") else ""
+        cards.append(f'<article class="game"><a class="watch" href="{e(g.get("page") or g["video"])}" data-video="{e(g["video"])}" '
+                     f'aria-label="Watch the {t} trailer">{poster}<span class="btn" aria-hidden="true"></span></a>'
+                     f'<div class="info"><h2>{t}</h2>{about}{play}</div></article>')
+    title = m.get("title") or "Trailers"
+    doc = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><meta property="og:title" content="{e(title)}">
+<style>
+:root {{ --bg: #14161f; --panel: #1f2230; --text: #f2f2f5; --muted: #a9adbd; --accent: #ffb238; }}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
+header, main {{ max-width: 1200px; margin: 0 auto; padding: 0 16px; }}
+header {{ padding-top: 48px; padding-bottom: 24px; }}
+h1 {{ margin: 0; font-size: clamp(28px, 5vw, 44px); }}
+header p {{ margin: 8px 0 0; color: var(--muted); }}
+main {{ padding-bottom: 48px; display: grid; gap: 28px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }}
+.game {{ background: var(--panel); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }}
+.watch {{ position: relative; display: block; aspect-ratio: 16 / 9; min-height: 0; overflow: hidden; background: #000; }}
+.watch img, .watch video {{ position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }}
+.btn {{ position: absolute; inset: 0; margin: auto; width: 72px; height: 72px; border-radius: 50%; background: #000a; border: 3px solid #fff; }}
+.btn::after {{ content: ""; position: absolute; left: 28px; top: 20px; border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent #fff; }}
+.watch:hover .btn, .watch:focus-visible .btn {{ background: var(--accent); }}
+.watch:focus-visible, .play:focus-visible {{ outline: 3px solid var(--accent); outline-offset: 3px; }}
+.info {{ padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
+.game h2 {{ margin: 0; font-size: 21px; }}
+.game p {{ margin: 0; color: var(--muted); flex: 1; }}
+.play {{ align-self: flex-start; margin-top: 6px; padding: 8px 20px; border-radius: 999px; background: var(--accent); color: #1a1205; font-weight: 700; text-decoration: none; }}
+</style></head><body>
+<header><h1>{e(title)}</h1>{f"<p>{e(m['about'])}</p>" if m.get("about") else ""}</header>
+<main>{"".join(cards)}</main>
+<script>
+// A click plays the trailer right there, in place of its still; one at a time.
+document.querySelectorAll('.watch').forEach((a) => a.addEventListener('click', (ev) => {{
+  if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return; // a new tab: the trailer's page
+  ev.preventDefault();
+  document.querySelectorAll('.watch video').forEach((v) => v.pause());
+  const v = document.createElement('video');
+  v.src = a.dataset.video; v.controls = true; v.autoplay = true; v.playsInline = true;
+  const img = a.querySelector('img'); if (img) v.poster = img.src;
+  const box = document.createElement('div'); box.className = 'watch'; box.append(v);
+  a.replaceWith(box); v.focus();
+  v.play().catch(() => {{}}); // phones start a video only from the tap itself
+}}));
+</script>
+</body></html>
+"""
+    out = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "index.html")
+    with open(out, "w") as f:
+        f.write(doc)
+    print(f"video: {out}, {len(cards)} trailers")
+
+
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "page":
+        page()
+        return
+    if len(sys.argv) >= 2 and sys.argv[1] == "trailers":
+        trailers()
+        return
     if len(sys.argv) != 2:
-        fail("usage: video.py check | video.py <manifest.json>")
+        fail("usage: video.py check | video.py <manifest.json> | video.py page <page.json>")
     if sys.argv[1] == "check":
         if not have_ffmpeg():
             print(INSTALL)

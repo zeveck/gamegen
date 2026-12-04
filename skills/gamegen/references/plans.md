@@ -89,7 +89,7 @@ there is one), name, one line, status, and its links: **Plan** (the game
 repo's `design/` folder, or
 `https://github.com/<gallery repo>/tree/main/<plans folder>/<game-slug>`;
 GitHub shows the README and lets anyone download the files, however the
-gallery site is built), **Design**, **Art** and **Walkthrough** when it has those pages
+gallery site is built), **Design**, **Art**, **Walkthrough** and **Trailer** when it has those pages
 (below, or their claude.ai links if they're shared there), and **Play**
 once it's published. Check each link whenever the card is updated (a
 `--publish` without `--making-of` takes `design/` out of a game repo not
@@ -98,10 +98,10 @@ updated, not a second one. Never change the gallery's own page.
 
 ## Design and art pages
 
-With the plans page on for a game, `--share-design page`, `--art-sheet` and
-`--walkthrough` make their pages here instead of on claude.ai, in
-`<plans folder>/<game-slug>/design/`, `.../art/` and `.../walkthrough/`, and
-its card links them. "On for a game" means `design/STATUS.md` says "Plans
+With the plans page on for a game, `--share-design page`, `--art-sheet`,
+`--walkthrough` and `--trailer` make their pages here instead of on
+claude.ai, in `<plans folder>/<game-slug>/design/`, `.../art/`,
+`.../walkthrough/` and `.../trailer/`, and its card links them. "On for a game" means `design/STATUS.md` says "Plans
 page: yes". If it hasn't been asked yet, ask the question in "Asking first"
 now, before anything goes up, naming the page too ("…and its art sheet");
 on "no", the page goes to claude.ai as usual. (`--share-design doc` is still a Claude Doc: that's where people
@@ -123,7 +123,9 @@ is published later, rebuild its pages to use its site and remove the
 copies. The walkthrough is the exception: its screenshots aren't the
 game's files, so its page is always copied here as the script built it,
 `index.html`, `img/` and `fonts/` only (never `shots/` or the `.json`
-files), and kept when the game is published.
+files), and kept when the game is published. So is the trailer's page:
+its `index.html`, the mp4, `poster.jpg` and `fonts/`, as video.py built
+it.
 
 If the gallery is a Jekyll site (it has a `_config.yml`), add
 `<plans folder>/*/` to its `exclude:` list once, so the plan files are left

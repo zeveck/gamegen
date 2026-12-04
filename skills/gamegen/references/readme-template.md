@@ -23,6 +23,9 @@ as "(plays with a mouse too)". -->
 
 ![<Title screen>](media/screenshots/title.png)
 
+<!-- With a trailer whose page is on the plans page (video.md), right here:
+[![Watch the trailer](media/trailer.jpg)](<its page>) -->
+
 ## <The levels / The world / The enemies: whatever the game has>
 
 A short tour with screenshots, a line each. A table of two screenshots side by

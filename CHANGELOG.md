@@ -4,6 +4,18 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4.3
+
+- **A page for each trailer, and a page of all of them.** A trailer now
+  gets its own page, with the video, Play now and a link to the
+  walkthrough, linked from the game's card on your plans page. It also
+  joins a trailers page on the same site: a still for each game that plays
+  its trailer right there, with Play now. Nothing links to the trailers
+  page until you choose to. The README shows the trailer's still, linked
+  to its page.
+- **Play now arrives when a game is published,** on its trailer's page as
+  well as its walkthrough.
+
 ## v2026.12.4.2
 
 - **Trailers and videos of your game.** `--trailer` makes a trailer: about
