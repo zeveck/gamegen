@@ -178,8 +178,14 @@ on the plans page, so nothing is copied); rebuild it with
 `python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" trailers trailers/trailers.json`,
 and commit it with the trailer's page. Head it as the site heads its own
 gallery page: copy that page's heading (its name and logo), the fonts it
-loads and the heading's style into `brand`, with no line of words under it.
-A gallery gamegen made has a plain title: use that. Nothing links to it unless the person asks (the
+loads and the heading's style into `brand`, with no line of words under it,
+and check the logo, and the first trailer below it, sit where that page's
+logo and first game do (measure both pages).
+A gallery gamegen made has a plain title: use that. If the gallery
+orders its games by a script of its own (a daily shuffle, say), give the
+trailers page the same order: `"order": {"script": ..., "from": ...}`
+(video.py's `trailers()` shows the format); `"order": "daily"` is a plain
+daily shuffle. Nothing links to it unless the person asks (the
 gallery's own page is theirs to change): give its address in the report.
 
 ## Afterwards

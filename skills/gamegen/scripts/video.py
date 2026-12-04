@@ -205,8 +205,16 @@ def trailers():
       "brand": {                               (optional: the site's own heading, copied as it is
         "head": "<link href=... rel=stylesheet>",   from the gallery's page, its fonts and style;
         "css": ".logo { ... }",                     without it, the title is the heading)
-        "header": "<h1 class=\"logo\"><img src=\"/logo.png\" alt=\"\">...</h1>"
-      },
+        "header": "<h1 class=\"logo\"><img src=\"/logo.png\" alt=\"\">...</h1>",
+        "foot": "<script src=/search.js></script>"   (the site's own scripts that its gallery has too,
+      },                                             such as a search: the cards are article.game)
+      "order": "daily",                        (optional: a shuffle that stays the same all day,
+                                                and changes each day; otherwise as listed)
+      or "order": {"script": "/daily-order.js", "from": "/"}
+                                               (the site's own daily order, shared with its gallery:
+                                                the script defines dailyOrder.arrange(container, cards,
+                                                titleOf, newest) and dailyOrder.titles(doc), and the
+                                                gallery page at "from" lists the games newest first)
       "games": [
         {"title": "Bloom Hop", "about": "Hop every pad...", "video": "../plans/bloom-hop/trailer/trailer.mp4",
          "poster": "../plans/bloom-hop/trailer/poster.jpg", "page": "../plans/bloom-hop/trailer/",
@@ -233,13 +241,27 @@ def trailers():
             fail(f"each game needs a title and a video: {json.dumps(g)[:80]}")
         t = e(g["title"])
         poster = f'<img src="{e(g["poster"])}" alt="" loading="lazy">' if g.get("poster") else ""
-        play = f'<a class="play" href="{e(g["play"])}">Play now</a>' if g.get("play") else ""
+        # Beside a video, "Play now" could mean the trailer.
+        play = f'<a class="play" href="{e(g["play"])}">Play the game</a>' if g.get("play") else ""
         about = f'<p>{e(g["about"])}</p>' if g.get("about") else ""
         cards.append(f'<article class="game"><a class="watch" href="{e(g.get("page") or g["video"])}" data-video="{e(g["video"])}" '
                      f'aria-label="Watch the {t} trailer">{poster}<span class="btn" aria-hidden="true"></span></a>'
                      f'<div class="info"><h2>{t}</h2>{about}{play}</div></article>')
     title = m.get("title") or "Trailers"
     brand = m.get("brand") or {}
+    shared = m.get("order") if isinstance(m.get("order"), dict) else None
+    for key in ("script", "from"):
+        if shared and not ok.match(str(shared.get(key, ""))):
+            fail(f'order: "{key}" must be a path or web address, not {shared.get(key)!r}')
+    shared_js = "" if not shared else (
+        f'<script src="{e(shared["script"])}"></script>\n<script>\n'
+        "// The site's own order for today, shared with its gallery (whose list, newest first, it reads).\n"
+        "{ const main = document.querySelector('main'), show = () => { main.style.visibility = ''; };\n"
+        "  main.style.visibility = 'hidden'; setTimeout(show, 1500);\n"
+        f"  fetch({json.dumps(shared.get('from') or '/')}).then((r) => r.text()).then((h) => {{\n"
+        "    const newest = dailyOrder.titles(new DOMParser().parseFromString(h, 'text/html'));\n"
+        "    dailyOrder.arrange(main, main.children, (c) => c.querySelector('h2').textContent.trim(), newest);\n"
+        "  }).catch(() => {}).finally(show); }\n</script>\n")
     # The site's own heading, copied from its gallery page (the person's own
     # markup, so it goes in as it is); otherwise the title.
     heading = brand.get("header") or f"<h1>{e(title)}</h1>" + (f"<p>{e(m['about'])}</p>" if m.get("about") else "")
@@ -267,12 +289,24 @@ main {{ padding-bottom: 48px; display: grid; gap: 28px; grid-template-columns: r
 .info {{ padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
 .game h2 {{ margin: 0; font-size: 21px; }}
 .game p {{ margin: 0; color: var(--muted); flex: 1; }}
-{brand.get("css", "")}
 .play {{ align-self: flex-start; margin-top: 6px; padding: 8px 20px; border-radius: 999px; background: var(--accent); color: #1a1205; font-weight: 700; text-decoration: none; }}
+{brand.get("css", "")}
 </style></head><body>
 <header>{heading}</header>
 <main>{"".join(cards)}</main>
-<script>
+{shared_js}<script>
+{"" if m.get("order") != "daily" else """// The day's order: a shuffle seeded by today's date (the viewer's own), so
+// it holds all day and changes at midnight. Without scripts: newest first.
+{
+  const d = new Date(), key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  let h = 2166136261;
+  for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rand = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  const main = document.querySelector('main'), cards = [...main.children];
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  main.append(...cards);
+}
+"""}
 // A click plays the trailer right there, in place of its still; one at a time.
 document.querySelectorAll('.watch').forEach((a) => a.addEventListener('click', (ev) => {{
   if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return; // a new tab: the trailer's page
@@ -286,6 +320,7 @@ document.querySelectorAll('.watch').forEach((a) => a.addEventListener('click', (
   v.play().catch(() => {{}}); // phones start a video only from the tap itself
 }}));
 </script>
+{brand.get("foot", "")}
 </body></html>
 """
     out = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "index.html")

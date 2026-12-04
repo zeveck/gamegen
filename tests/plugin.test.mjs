@@ -1637,7 +1637,7 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   assert.equal(tg.status, 0, tg.stderr);
   const tp = readFileSync(join(dir, 'trailers/index.html'), 'utf8');
   assert.match(tp, /<a class="watch" href="\.\.\/plans\/a\/trailer\/" data-video="\.\.\/plans\/a\/trailer\/trailer\.mp4" aria-label="Watch the A &lt;b&gt; trailer">/);
-  assert.match(tp, /<a class="play" href="https:\/\/a\.example\.com\/">Play now<\/a>/);
+  assert.match(tp, /<a class="play" href="https:\/\/a\.example\.com\/">Play the game<\/a>/);
   assert.match(tp, /<header><h1>Rich&#x27;s trailers<\/h1><\/header>/);
   writeFileSync(join(dir, 'trailers/trailers.json'), JSON.stringify({ title: 'Site: trailers', brand: { header: '<h1 class="logo"><img src="/logo.png" alt="">Site</h1>', css: '.logo{gap:8px}' },
     games: [{ title: 'A', video: 'a.mp4' }] }));
@@ -1645,6 +1645,15 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   const branded = readFileSync(join(dir, 'trailers/index.html'), 'utf8');
   assert.match(branded, /<header><h1 class="logo"><img src="\/logo\.png" alt="">Site<\/h1><\/header>/, "headed as the site heads its own gallery");
   assert.match(branded, /<title>Site: trailers<\/title>/);
+  assert.doesNotMatch(branded, /getFullYear/, 'in the listed order unless asked');
+  writeFileSync(join(dir, 'trailers/trailers.json'), JSON.stringify({ order: 'daily', games: [{ title: 'A', video: 'a.mp4' }] }));
+  spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'trailers', 'trailers/trailers.json'], { cwd: dir });
+  assert.match(readFileSync(join(dir, 'trailers/index.html'), 'utf8'), /key = `\$\{d\.getFullYear\(\)\}-/, "a shuffle seeded by the day");
+  writeFileSync(join(dir, 'trailers/trailers.json'), JSON.stringify({ order: { script: '/daily-order.js', from: '/' }, games: [{ title: 'A', video: 'a.mp4' }] }));
+  spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'trailers', 'trailers/trailers.json'], { cwd: dir });
+  const shared = readFileSync(join(dir, 'trailers/index.html'), 'utf8');
+  assert.match(shared, /<script src="\/daily-order\.js"><\/script>/, "the gallery's own order, shared");
+  assert.match(shared, /fetch\("\/"\)/);
   writeFileSync(join(dir, 'trailers/trailers.json'), JSON.stringify({ games: [{ title: 'X', video: 'javascript:alert(1)' }] }));
   assert.notEqual(spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'trailers', 'trailers/trailers.json'], { cwd: dir }).status, 0);
   writeFileSync(join(dir, '.gamegen/trailer/page.json'), JSON.stringify({ video: 'media/trailer.mp4', play: 'javascript:alert(1)' }));
