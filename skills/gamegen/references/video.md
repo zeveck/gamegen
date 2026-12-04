@@ -39,8 +39,14 @@ play, without spoiling it:
 - **Real play within the first two or three seconds**, then the main idea,
   clear and quick, the look and feel, and a few different moments for
   variety. One moment of tension that cuts away before it resolves. It ends
-  on a card with the game's name and where to play it (its address, from
-  the canonical link in `game/index.html`, when it's published).
+  on the game's share picture (`game/social-card.jpg`) with nothing added:
+  no "play free", no address (the trailer's page has Play now), unless
+  the notes after `--trailer` ask for words there.
+- **Long enough to take in:** every moment stays on screen at least about
+  2.5 s, and story panels, cards and other words long enough to read
+  (about a second for every three words, at least 2 s). Where the route
+  rushes past something good (a panel, an escape, a death), linger there
+  with real idle frames, no input, rather than cutting away.
 - **Mostly the first third of the game,** plus at most a few seconds of
   something later, with no context.
 - **Never:** the ending or the last area or level, story twists (or a line
@@ -73,6 +79,13 @@ recording never changes the run, and it logs every sound the game starts
 - **Write the plan first:** the moments, in order, each with why it's
   there and about how long. Then record one clip per moment, each a second
   or two longer than needed (the manifest trims them).
+- **A game played by step count** (a recorded route or bot that counts the
+  game's own fixed steps): freeze it and step it inside `clip.run`, so many
+  steps a frame, rather than leaving it on the clock alone, or the route
+  drifts.
+- **Before each clip,** after playing ahead to it, let about 3 s pass with
+  the game frozen (`advance`): playing ahead starts many sounds at once,
+  and they'd pile into the clip's start.
 - **Size:** a 1280 x 720 viewport with `deviceScaleFactor: 1.5` gives
   1920 x 1080 pictures of the layout the game was tested at; vertical is
   720 x 1280, square 720 x 720, for a game that plays at that shape.
@@ -92,7 +105,7 @@ recording never changes the run, and it logs every sound the game starts
 
 Write `.gamegen/video/<name>.json` (video.py's opening comment shows the
 format): the parts in order (clips with their `from` and `to`, cards, the
-closing card over `game/social-card.jpg`), the game's font and colours, the
+closing `{"image": "game/social-card.jpg"}` with no words), the game's font and colours, the
 music, and `out`: `media/trailer.mp4` for the trailer, or
 `media/video-<short-name>.mp4`. Then:
 
@@ -116,8 +129,9 @@ and rebuild until it's right.
 
 A trailer gets a page of its own, to watch it on and to link to: the video,
 large, with the game's name, a line about it, the Play now button (once the
-game is published) and a link to the walkthrough if there is one. Pull a
-still from about a third of the way in for `media/trailer.jpg`, write
+game is published) and a link to the walkthrough if there is one. Its still
+is the game's share picture (`game/social-card.jpg`), the picture made to
+stand for the game: copy it to `media/trailer.jpg` for the README. Write
 `.gamegen/trailer/page.json` (video.py's `page()` shows the format: the
 game's font and colours, as on the walkthrough) and build it:
 

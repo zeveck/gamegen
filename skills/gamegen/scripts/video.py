@@ -28,7 +28,7 @@ Manifest:
   "parts": [
     {"clip": ".gamegen/video/clips/01-pond", "from": 0.5, "to": 6},
     {"card": "Bloom Hop", "sub": "hop every pad · eat every fly", "seconds": 2.5},
-    {"image": "game/social-card.jpg", "sub": "Play free at bloomhop.example.com", "seconds": 3}
+    {"image": "game/social-card.jpg", "seconds": 3}
   ]
 }
 """
@@ -95,7 +95,7 @@ def page():
       "title": "Bloom Hop",
       "about": "Hop every pad, eat every fly, make the pond bloom.",
       "video": "media/trailer.mp4",
-      "poster": "media/trailer.jpg",          (optional: a frame a third of the way in otherwise)
+      "poster": "game/social-card.jpg",       (optional: the share picture; else a frame a third in)
       "play": "https://bloomhop.example.com/", (optional: the Play now button)
       "walkthrough": "../walkthrough/",        (optional)
       "font": "game/fonts/Fredoka.ttf",        (optional: headings and buttons)
@@ -104,6 +104,7 @@ def page():
     }
     """
     import html
+    from PIL import Image
     if len(sys.argv) != 3:
         fail("usage: video.py page <page.json>")
     try:
@@ -130,8 +131,10 @@ def page():
             shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     vname = os.path.basename(video)
     shutil.copyfile(video, os.path.join(out, vname))
-    if m.get("poster"):
-        shutil.copyfile(m["poster"], os.path.join(out, "poster.jpg"))
+    poster = m.get("poster") or ("game/social-card.jpg" if os.path.isfile("game/social-card.jpg") else None)
+    if poster:
+        with Image.open(poster) as im:
+            im.convert("RGB").save(os.path.join(out, "poster.jpg"), quality=90)
     else:
         if not have_ffmpeg():
             print(INSTALL)
@@ -246,8 +249,9 @@ main {{ padding-bottom: 48px; display: grid; gap: 28px; grid-template-columns: r
 .game {{ background: var(--panel); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }}
 .watch {{ position: relative; display: block; aspect-ratio: 16 / 9; min-height: 0; overflow: hidden; background: #000; }}
 .watch img, .watch video {{ position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }}
+.watch img {{ object-fit: cover; }}
 .btn {{ position: absolute; inset: 0; margin: auto; width: 72px; height: 72px; border-radius: 50%; background: #000a; border: 3px solid #fff; }}
-.btn::after {{ content: ""; position: absolute; left: 28px; top: 20px; border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent #fff; }}
+.btn::after {{ content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-38%, -50%); border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent #fff; }}
 .watch:hover .btn, .watch:focus-visible .btn {{ background: var(--accent); }}
 .watch:focus-visible, .play:focus-visible {{ outline: 3px solid var(--accent); outline-offset: 3px; }}
 .info {{ padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}

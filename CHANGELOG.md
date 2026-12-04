@@ -4,6 +4,17 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4.4
+
+- **Trailers, from making the first real one:**
+  - every moment stays on screen long enough to take in, and words long
+    enough to read;
+  - the trailer ends on the game's share picture, with no "play free" line
+    (ask for words there if you want them);
+  - its still, on its page, the trailers page and the README, is the
+    game's share picture;
+  - the trailers page's play button is centred.
+
 ## v2026.12.4.3
 
 - **A page for each trailer, and a page of all of them.** A trailer now
