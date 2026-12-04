@@ -4,6 +4,23 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4
+
+- **Better walkthroughs, from eight more real ones.** `--walkthrough` now:
+  - lets the game wait while each picture is taken, so pictures never
+    change the run and no moment slips by;
+  - checks before a long run that the player will have what later parts
+    need, and plans long runs in stages, keeping saves and the page as it
+    goes, so an interruption loses nothing;
+  - catches text that changes without a button press, lets fade-ins
+    finish, and shows the extras and secrets a straight run would skip;
+  - sizes the page to the game, so a long game gets more pictures.
+- **Easier to read.** The game's own font is used for headings, the menu
+  and buttons; paragraphs use the game's text font, or a plain one, since
+  pixel and display fonts are hard to read at length.
+- **Updating a walkthrough after a change** redoes only the chapters the
+  change affects, picking the run up from its own save where it can.
+
 ## v2026.12.3
 
 - **A Play now button on every walkthrough.** The walkthrough page now has

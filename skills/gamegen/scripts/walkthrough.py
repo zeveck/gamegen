@@ -14,7 +14,8 @@ Manifest:
   "title": "Bloom Hop: Walkthrough",
   "intro": "One full run of the game, start to finish. ...",
   "play": "https://bloomhop.example.com/",     (the game's address: a Play now button)
-  "font": "game/fonts/Fredoka.woff2",                          (optional)
+  "font": "game/fonts/Fredoka.woff2",       (optional: headings, menu, names, buttons)
+  "body_font": "game/fonts/Nunito.woff2",   (optional: the game's readable text font)
   "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"},
   "hero": {"file": ".gamegen/walkthrough/shots/title.png", "alt": "...",
            "caption": "The title screen"},                    (optional; beside the intro)
@@ -110,15 +111,22 @@ def main():
 
     c = m.get("colors", {})
     bg, fg, accent = colour(c.get("bg"), "#15171c"), colour(c.get("text"), "#f2efe8"), colour(c.get("accent"), "#e0a030")
-    font_css, family = "", "system-ui, sans-serif"
-    if m.get("font"):
-        if os.path.isfile(m["font"]):
-            dest = name_for(m["font"], os.path.splitext(m["font"])[1].lower())
-            shutil.copyfile(m["font"], os.path.join(out, "fonts", dest))
-            font_css = f"@font-face{{font-family:Game;src:url(fonts/{dest})}}"
-            family = "Game, " + family
-        else:
-            missing.append(m["font"])
+    # The game's font for headings, the menu, names and buttons; paragraphs
+    # in a plain font (or the game's own readable one, "body_font"), since a
+    # pixel or display font is hard to read at length.
+    font_css, family, head_font = "", "system-ui, sans-serif", "system-ui, sans-serif"
+    for key, face in (("font", "Game"), ("body_font", "GameText")):
+        if m.get(key):
+            if os.path.isfile(m[key]):
+                dest = name_for(m[key], os.path.splitext(m[key])[1].lower())
+                shutil.copyfile(m[key], os.path.join(out, "fonts", dest))
+                font_css += f"@font-face{{font-family:{face};src:url(fonts/{dest})}}"
+                if key == "font":
+                    head_font = f"{face}, {head_font}"
+                else:
+                    family = f"{face}, {family}"
+            else:
+                missing.append(m[key])
 
     title = m.get("title", "Walkthrough")
     play = m.get("play") or ""
@@ -182,6 +190,7 @@ figcaption{{padding:8px 12px;font-size:16px;opacity:.85}}
 blockquote{{margin:16px 0;padding:8px 16px;border-left:4px solid {accent};background:#ffffff0d;border-radius:0 10px 10px 0}}
 blockquote p{{margin:4px 0;font-style:italic}}cite{{font-style:normal;font-weight:bold;color:{accent}}}
 a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}
+h1,h2,nav,cite,.play a{{font-family:{head_font}}}
 .play a{{display:inline-block;padding:12px 28px;border-radius:999px;background:{accent};color:{bg};font-weight:bold;font-size:20px;text-decoration:none}}
 main>.play{{margin-top:48px;text-align:center;max-width:none}}"""
     page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'

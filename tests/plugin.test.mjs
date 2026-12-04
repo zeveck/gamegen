@@ -925,6 +925,8 @@ test('--walkthrough follows one real run of the finished game, linked from the p
   assert.match(read('skills/gamegen/templates/plans.html'), /<a href="WALKTHROUGH_URL">Walkthrough<\/a>/);
   assert.match(read(`${REFS}/plans.md`), /`index\.html`, `img\/` and `fonts\/` only \(never `shots\/` or the `\.json`\s+files\)/, 'never the full-size originals');
   assert.match(read(`${REFS}/change.md`), /"Walkthrough:" in `design\/STATUS\.md`/, 'a change keeps it up to date');
+  assert.match(ref, /^## Updating it$/m, 'an update redoes only what the change alters');
+  assert.match(ref, /\*\*Size it to the game:\*\*/);
   // Advanced, not in the short help.
   const help = read(`${REFS}/help.md`);
   assert.doesNotMatch(help.split(/^## Overview$/m)[1].split(/^## /m)[0], /--walkthrough/);
@@ -956,6 +958,8 @@ test('walkthrough.py builds the page from a manifest, and lists missing files', 
   assert.match(page, /<img src="img\/02-pond\.jpg" alt="A frog on a pad"[^>]*><figcaption>The first pad<\/figcaption>/);
   assert.match(page, /<blockquote><cite>Old Toad<\/cite><p>Hop quickly!<\/p><\/blockquote>/);
   assert.match(page, /nav\{[^}]*white-space:nowrap/);
+  assert.match(page, /body\{[^}]*font:18px\/1\.6 system-ui/, 'paragraphs in a plain font unless a body_font is given');
+  assert.match(page, /h1,h2,nav,cite,\.play a\{font-family:system-ui, sans-serif\}/, "the game's font for headings, menu, names and buttons");
   const batches = JSON.parse(readFileSync(join(dir, '.gamegen/walkthrough/batches.json'), 'utf8')).flat();
   assert.equal(batches[0], 'index.html');
   assert.ok(!batches.some((f) => f.startsWith('shots/') || f.endsWith('.json')), 'only the page and its copies are published');
