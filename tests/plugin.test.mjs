@@ -1619,6 +1619,12 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   assert.match(whole.stdout, /recorded sound in 1 of them/);
   const chirp = spawnSync('ffmpeg', ['-v', 'info', '-ss', '0.5', '-t', '0.5', '-i', join(dir, 'media/whole.mp4'), '-vn', '-af', 'highpass=f=4000,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   assert.ok(Number(chirp.match(/max_volume: (-?[\d.]+)/)[1]) > -35, 'the recorded sound, made in code or not, is in the video');
+  // A game narrower than the video (game_area): it fills the height, over a blurred copy.
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ out: 'media/narrow.mp4', game_area: [500, 0, 280, 720], parts: [{ clip: '.gamegen/video/clips/01' }] }));
+  const narrow = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(narrow.status, 0, narrow.stderr);
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ game_area: [1, 2], parts: [{ clip: '.gamegen/video/clips/01' }] }));
+  assert.match(spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' }).stderr, /"game_area" must be \[x, y, width, height\]/);
   // The trailer's page: the video, Play now and the walkthrough link, escaped.
   mkdirSync(join(dir, '.gamegen/trailer'), { recursive: true });
   writeFileSync(join(dir, '.gamegen/trailer/page.json'), JSON.stringify({ title: 'Test <Game>', about: 'Hop & bloom.', video: 'media/trailer.mp4',

@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4.8
+
+- **Trailers of tall or busy games look better.** A phone-shaped game in a
+  wide trailer fills the height, with a soft blurred copy of itself filling
+  the sides; a game whose screen is mostly shop and counters can be cropped
+  to where the action is.
+- Trailers run as long as the game has things to show (a fast arcade game
+  says it all in about 30 seconds), and their cards are checked to read
+  well in the game's own font.
+
 ## v2026.12.4.7
 
 - The trailers page re-sorts when your site's own scripts change the order

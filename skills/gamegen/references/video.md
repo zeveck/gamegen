@@ -53,6 +53,10 @@ play, without spoiling it:
   hook or a feeling, never the game's own name for a mechanic. No full
   stops, and commas only where the sense needs them ("The only way out is
   down").
+- **As long as it has things to show:** a fast arcade game says it all in
+  about 30 s; a slower game with more to see can take 60.
+- **Words that read well in the card's font:** a decorative font can draw
+  some words oddly (a ligature): look at each card, and reword if so.
 - **Long enough to take in:** every moment stays on screen at least about
   2.5 s, and story panels, cards and other words long enough to read
   (about a second for every three words, at least 2 s). Where the route
@@ -102,7 +106,12 @@ recording never changes the run, and it logs every sound the game starts
   and they'd pile into the clip's start.
 - **Size:** a 1280 x 720 viewport with `deviceScaleFactor: 1.5` gives
   1920 x 1080 pictures of the layout the game was tested at; vertical is
-  720 x 1280, square 720 x 720, for a game that plays at that shape.
+  720 x 1280, square 720 x 720, for a game that plays at that shape. A
+  game narrower than the video (a portrait game in a wide trailer) leaves
+  most of the frame empty: give the manifest its `game_area`, and video.py
+  fills the sides with a blurred copy of the game. The same crop suits a
+  game whose screen is mostly shop and counters (a clicker): crop to where
+  the action is, with a higher `deviceScaleFactor` to keep it sharp.
 - **Sound on:** sound needs a first press or click on the title screen;
   make it before recording. The recorder hands the game an offline audio
   engine, so everything its Web Audio makes is recorded with each clip

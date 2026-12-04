@@ -26,6 +26,10 @@ Manifest:
                                           then left out; a clip's recorded audio.wav is kept whole,
                                           so record with the game's music setting off)
   "fade": 0.3,                           (seconds, through black, between parts; 0 for cuts)
+  "game_area": [655, 0, 610, 1080],      (optional: where the game is in the clips' frames, for a
+                                          game narrower than the video, such as a portrait game
+                                          in a wide trailer: it fills the height, over a blurred,
+                                          darkened copy of itself)
   "parts": [
     {"clip": ".gamegen/video/clips/01-pond", "from": 0.5, "to": 6},
     {"card": "Bloom Hop", "sub": "hop every pad · eat every fly", "seconds": 2.5},
@@ -456,10 +460,33 @@ def main():
         recorded = 0  # clips with their sound recorded whole
         bounds = []  # (first frame, frame count) per part, for the fades
 
+        area = m.get("game_area")
+        if area and not (isinstance(area, list) and len(area) == 4 and all(isinstance(v, (int, float)) for v in area)):
+            fail('"game_area" must be [x, y, width, height] in the clips\' frames')
+
+        def framed(im):
+            """The game area at full height, over a blurred, darkened copy that fills the rest."""
+            from PIL import ImageFilter, ImageEnhance
+            x, y, w, h = (int(v) for v in area)
+            g = im.convert("RGB").crop((x, y, x + w, y + h))
+            s = H / g.height
+            fg = g.resize((max(1, round(g.width * s)), H), Image.LANCZOS)
+            cover = max(W / g.width, H / g.height)
+            small = g.resize((max(1, round(g.width * cover / 8)), max(1, round(g.height * cover / 8))))
+            back = small.filter(ImageFilter.GaussianBlur(4)).resize((round(g.width * cover), round(g.height * cover)), Image.BILINEAR)
+            back = ImageEnhance.Brightness(back).enhance(0.45)
+            canvas = Image.new("RGB", (W, H))
+            canvas.paste(back, ((W - back.width) // 2, (H - back.height) // 2))
+            canvas.paste(fg, ((W - fg.width) // 2, 0))
+            return canvas
+
         def put(img_or_path, count=1):
             nonlocal n
             first = os.path.join(frames_dir, f"{n:06d}.jpg")
-            if isinstance(img_or_path, str):
+            if isinstance(img_or_path, str) and area:
+                with Image.open(img_or_path) as im:
+                    framed(im).save(first, quality=92)
+            elif isinstance(img_or_path, str):
                 with Image.open(img_or_path) as im:
                     if im.size == (W, H) and im.format == "JPEG":
                         shutil.copyfile(img_or_path, first)
