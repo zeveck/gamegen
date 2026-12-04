@@ -1570,3 +1570,47 @@ fs.writeFileSync(path.join(out, 'productName.txt'), JSON.parse(fs.readFileSync(p
   // The saves folder is named after productName: safe on Windows too.
   assert.equal(readFileSync(join(dir, 'dist/linux/Hades Rises Part 2/productName.txt'), 'utf8'), 'Hades Rises Part 2');
 });
+
+const hasFfmpeg = spawnSync('sh', ['-c', 'command -v ffmpeg && command -v ffprobe']).status === 0;
+test('--trailer and --video: real play, no spoilers, ffmpeg never stops a run (#59)', () => {
+  const ref = read(`${REFS}/video.md`);
+  assert.match(skill, /\*\*With `--trailer` or `--video`\*\*, after that, record the trailer/);
+  assert.match(skill, /`--trailer` or `--video "<description>"` on its own,\s+on a finished game/);
+  assert.match(skill.match(/^allowed-tools: (.*)$/m)[1], /scripts\/video\.py \*/);
+  assert.match(skill, /If ffmpeg is\s+missing, say so in your first update with how to install it; it never stops\s+the run/);
+  assert.match(ref, /never staged, mocked up, or played with cheats/);
+  assert.match(ref, /\*\*Never:\*\* the ending or the last area or level, story twists/);
+  assert.match(ref, /`--video` with no description asks what it should show/);
+  const check = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'check'], { encoding: 'utf8' });
+  if (hasFfmpeg) assert.match(check.stdout, /^video: ok/);
+  else { assert.equal(check.status, 1); assert.match(check.stdout, /brew install ffmpeg/); }
+});
+
+test('video.py makes an mp4 from clips, cards and the sounds the game played', { skip: (!hasFfmpeg && 'no ffmpeg') || (spawnSync('python3', ['-c', 'import PIL']).status !== 0 && 'no Pillow') }, (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gg-video-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const clip = join(dir, '.gamegen/video/clips/01');
+  mkdirSync(clip, { recursive: true });
+  mkdirSync(join(dir, 'game/audio'), { recursive: true });
+  spawnSync('python3', ['-c', "from PIL import Image\nfor i in range(45): Image.new('RGB',(1280,720),(i*5,80,120)).save('%06d.jpg' % i)"], { cwd: clip });
+  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', join(dir, 'game/audio/hop.mp3')]);
+  writeFileSync(join(clip, 'clip.json'), JSON.stringify({ fps: 30, frames: 45, sounds: [
+    { url: 'http://127.0.0.1:8000/audio/hop.mp3', start: 0.2, offset: 0, duration: null, stop: null, loop: false, rate: 1, gain: 0.8 },
+    { url: 'http://127.0.0.1:8000/audio/missing.mp3', start: 0.5, offset: 0, stop: null, loop: false, rate: 1, gain: 1 }], codeSounds: 2 }));
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ out: 'media/trailer.mp4', root: 'game', colors: { bg: '#102030' },
+    parts: [{ clip: '.gamegen/video/clips/01', from: 0, to: 1.2 }, { card: 'Test <Game>', sub: 'Play it', seconds: 1 }] }));
+  const r = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /media\/trailer\.mp4, 2\.2 s, 1920x1080, 2 parts, 1 sounds/);
+  assert.match(r.stdout, /2 sounds the game makes in code/);
+  assert.match(r.stdout, /missing\.mp3/, 'a sound whose file is missing is named');
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,sample_rate', '-of', 'csv=p=0', join(dir, 'media/trailer.mp4')], { encoding: 'utf8' }).stdout;
+  assert.match(probe, /h264,1920,1080/);
+  assert.match(probe, /aac,48000/, "Steam's trailer format");
+  const loud = spawnSync('ffmpeg', ['-v', 'info', '-ss', '0.2', '-t', '0.8', '-i', join(dir, 'media/trailer.mp4'), '-vn', '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  assert.ok(Number(loud.match(/mean_volume: (-?[\d.]+)/)[1]) > -40, 'the hop is heard where the game played it');
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ parts: [{ clip: 'nope' }] }));
+  const bad = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /these files don't exist:\s+nope\/clip\.json/);
+});

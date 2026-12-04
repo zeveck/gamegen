@@ -133,5 +133,8 @@ Make these in `dist/steam/`:
 
 The folders and zips, what was tested (and what couldn't be: the Windows
 build), and for Steam, the checklist's remaining steps in a few lines with
-the guide's link. Say how to rebuild after a change: `/gamegen --change …
+the guide's link. If the game has a trailer ("Trailer:" in
+`design/STATUS.md`), say it's ready to upload as the store page's trailer;
+if not, that `/gamegen --trailer` makes one (Steam doesn't require it, but
+it plays first on the store page). Say how to rebuild after a change: `/gamegen --change …
 --package`.

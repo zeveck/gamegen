@@ -1,0 +1,123 @@
+# Trailers and videos (`--trailer`, `--video`)
+
+`--trailer` makes the game's trailer; `--video "<description>"` makes any
+other short video the person describes ("the opening minute, uncut", "the
+Ember boss fight", "15 seconds, vertical, for TikTok"). Both are an mp4 of
+real play with the game's own sound and music, saved in the game's `media/`.
+`--video` with no description asks what it should show (in plain text) and
+waits.
+
+Make it once the game is finished: at the end of Phase 8, after the polish
+pass and any walkthrough. Given on its own on a finished game, make it now
+and do nothing else. A later `--change` doesn't remake it: if the change
+alters what it shows, the report says so, and that `/gamegen --trailer`
+makes a new one.
+
+## First, ffmpeg
+
+`python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" check`, before anything
+else. If ffmpeg is missing, it prints how to install it: pass that on in
+plain words, skip the video, and carry on with everything else. It never
+stops a run.
+
+## Real play only
+
+Every moment in it is real play of the built game, recorded as it happened:
+never staged, mocked up, or played with cheats, god mode or debug views on
+screen. Editing is only cutting between real moments and adding title
+cards. Get to each moment by playing, as walkthrough.md does: the recorded
+solutions and routes, from New Game, or from the walkthrough run's own
+saves (`.gamegen/walkthrough/saves/`) when there are some; its log and
+pictures show where the good moments are. Play only as far
+as the latest moment it uses.
+
+## What a trailer shows
+
+About 30 to 60 seconds, wide (1920 x 1080), meant to make someone want to
+play, without spoiling it:
+
+- **Real play within the first two or three seconds**, then the main idea,
+  clear and quick, the look and feel, and a few different moments for
+  variety. One moment of tension that cuts away before it resolves. It ends
+  on a card with the game's name and where to play it (its address, from
+  the canonical link in `game/index.html`, when it's published).
+- **Mostly the first third of the game,** plus at most a few seconds of
+  something later, with no context.
+- **Never:** the ending or the last area or level, story twists (or a line
+  that gives one away), secret characters or places, or how a boss is
+  beaten (an entrance is a good tease; cut away before the fight is
+  decided). The design notes (`design/GAME_DESIGN.md`, `design/STATUS.md`)
+  say what's a surprise: mark those off-limits before recording.
+- **Music:** the game's main theme under the whole trailer (`music` in the
+  manifest), so cuts don't chop it; the game's sounds from each moment on
+  top.
+- Short notes after `--trailer` steer it ("more of the boss fights",
+  "vertical"); it's still a trailer.
+
+## What a described video shows
+
+Whatever the description asks: its moments, length (about three minutes at
+most), shape (wide, vertical or square), cut or uncut, with or without
+music under it. When it isn't clear, pick the reading that best fits and
+say which in the report. If it asks for something that gives the game away
+(the ending, a twist), make it, and say so in the report.
+
+## Recording
+
+`scripts/video-capture.cjs` records clips (its opening comment shows how):
+it holds the game's clock and moves it on exactly 1/30 s at a time with a
+picture each step, so the video is smooth however slow the machine and
+recording never changes the run, and it logs every sound the game starts
+(which file, when, how loud, looping), for video.py to mix.
+
+- **Write the plan first:** the moments, in order, each with why it's
+  there and about how long. Then record one clip per moment, each a second
+  or two longer than needed (the manifest trims them).
+- **Size:** a 1280 x 720 viewport with `deviceScaleFactor: 1.5` gives
+  1920 x 1080 pictures of the layout the game was tested at; vertical is
+  720 x 1280, square 720 x 720, for a game that plays at that shape.
+- **Sound on:** sound needs a first press or click on the title screen;
+  make it before recording. Leave the game's sound and music settings on.
+- **Play with real input**, pressed between frames (the `run` callback),
+  paced as a person would play: not so fast it's a blur.
+- **Look at each clip:** a contact sheet of every 15th frame, and check
+  each clip.json lists sounds. A sound the game makes in code (not from a
+  file) can't be mixed: video.py counts them, and the report mentions it.
+- In a 3D game each frame can take a few seconds without a graphics card
+  (playing to a moment too, not just recording): a minute of video can take
+  an hour or two. Say so when it starts, keep 3D clips short, and run a long
+  recording as its own background process (walkthrough.md, "A long run").
+
+## Building it
+
+Write `.gamegen/video/<name>.json` (video.py's opening comment shows the
+format): the parts in order (clips with their `from` and `to`, cards, the
+closing card over `game/social-card.jpg`), the game's font and colours, the
+music, and `out`: `media/trailer.mp4` for the trailer, or
+`media/video-<short-name>.mp4`. Then:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" .gamegen/video/<name>.json
+```
+
+from the project folder. It lists any missing file, says how many sounds
+went in and anything left out, and warns past 50 MB (GitHub refuses files
+over 100 MB: make it shorter rather than leave it out of the repo).
+
+**Watch it before calling it done:** pull out a frame every few seconds
+(`ffmpeg -ss <t> -i <video> -frames:v 1 <picture>`) and look at them, and
+check the sound's level along it (`ffmpeg -ss <t> -t 2 -i <video> -af
+volumedetect -vn -f null -`: a stretch of play near -91 dB is silent). Fix
+and rebuild until it's right.
+
+## Afterwards
+
+Put it in `design/STATUS.md` ("Trailer: media/trailer.mp4", or "Video:
+…"). The README can show it: a link under the screenshots ("Watch the
+trailer"). With `--package steam` (or a Steam build already made), say it's
+ready to upload as the store page's trailer: Steam takes this format as it
+is (1920 x 1080, 30 fps, H.264 and AAC at 48 kHz).
+
+The report: where the file is, how long it is, what it shows, anything it
+gives away, any sounds left out, and for a published game, that the next
+`/gamegen --publish` puts it online with the repo.

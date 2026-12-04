@@ -4,6 +4,17 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.4.2
+
+- **Trailers and videos of your game.** `--trailer` makes a trailer: about
+  30 to 60 seconds of real play with the game's own sound and music, ending
+  on its name and where to play it, without giving away its surprises.
+  `--video "<description>"` makes any other short video you describe (the
+  opening minute, a boss fight, an upright clip for TikTok). Both are an
+  mp4 in the game's `media/` folder, in the format Steam takes for a store
+  page's trailer. They need ffmpeg, a free video tool; gamegen says how to
+  get it, and never stops a run over it.
+
 ## v2026.12.4
 
 - **Better walkthroughs, from eight more real ones.** `--walkthrough` now:

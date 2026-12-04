@@ -41,7 +41,10 @@ starting one; if the game isn't finished yet, suggest `--continue`. Then:
    update it once they're accepted: art-sheet.md). If it has a walkthrough
    ("Walkthrough:" in `design/STATUS.md`) and the change alters what a
    player sees on the way through, update its chapters once the change is
-   play-tested (walkthrough.md). With `--art-sheet` or `--walkthrough` and
+   play-tested (walkthrough.md). If it has a trailer or video ("Trailer:"
+   or "Video:" in `design/STATUS.md`) and the change alters what it shows,
+   the report says so, and that `/gamegen --trailer` makes a new one.
+   With `--art-sheet`, `--walkthrough`, `--trailer` or `--video` and
    none made yet, make it once the change is play-tested. Each change gets its own budget:
    `--budget` if given now, otherwise the default $20.
 4. Build it, play-test what changed, and prove nothing else broke with the

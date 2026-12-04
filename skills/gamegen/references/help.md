@@ -84,6 +84,8 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--mockups <dollars>` | With `--share-design`: how much to spend on mock pictures (default: 5) |
 | `--art-sheet` | A page showing all the game's art, animation and music, to see and share |
 | `--walkthrough` | A page that walks through a full run of the game, with screenshots and its story |
+| `--trailer` | A trailer for your game: a short video of real play, with its sound and music |
+| `--video <description>` | A short video of real play, as you describe it |
 | `--gallery <repo>` or `none` | With `--publish`: add the game to a gallery of your games |
 | `--making-of` | Show in the README how the game was made |
 | `--plans` or `--plans none` | Put this game's plan on your plans page (`GAMEGEN_PLANS`), or leave it off |
@@ -296,6 +298,34 @@ away.
 Run it on its own to make one for a game you've already made. It goes on
 your plans page (`GAMEGEN_PLANS`), linked from the game's card, or otherwise
 on claude.ai, private to you until you share it.
+
+## --trailer
+
+**A trailer for your game,** made from real play with its own sound and
+music: about 30 to 60 seconds of the game at its best, ending on its name
+and where to play it, without giving away its surprises. It's an mp4 in the
+game's `media/` folder, ready for your README, a post, or the trailer on a
+Steam store page. A few words after it steer it.
+
+```
+/gamegen --trailer
+/gamegen --trailer "more of the boss fights"
+```
+
+It needs ffmpeg, a free video tool; if you don't have it, gamegen tells you
+how to get it.
+
+## --video
+
+**Any other short video of real play,** as you describe it: the opening
+minute, uncut; one boss fight; 15 seconds, upright, for TikTok. Like the
+trailer, it has the game's own sound and music, goes in `media/`, and needs
+ffmpeg.
+
+```
+/gamegen --video "the opening minute, uncut"
+/gamegen --video "15 seconds, upright, for TikTok"
+```
 
 ## --art-sheet
 

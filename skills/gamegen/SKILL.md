@@ -7,7 +7,7 @@ description: >-
   web game for desktop and phones unless asked otherwise), play-tests every
   part of it, and reports when it's ready to play.
 argument-hint: "<your game idea> [--scope small|medium|large] [--3d] | --change <what> | --continue | --fix | --publish | help"
-allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(playwright-cli *)"
+allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(playwright-cli *)"
 ---
 
 # /gamegen — make a game from a description
@@ -140,6 +140,8 @@ value) is the game description. Flags and defaults:
 | `--mockups` | with `--share-design`: dollars for mock pictures, out of `--budget`; `0` for none | `5` |
 | `--art-sheet` | a page showing all the game's art and audio, once it's ready (`references/art-sheet.md`) | off |
 | `--walkthrough` | a page that follows one real full run of the finished game, with screenshots, explanations and its story (`references/walkthrough.md`) | off |
+| `--trailer` | the game's trailer: an mp4 of real play with its sound and music, no spoilers; optional notes steer it (`references/video.md`) | off |
+| `--video` | a short video of real play, as the words after it describe (`references/video.md`) | off |
 | `--continue` | pick up an unfinished game (`references/change.md`) | off |
 | `--change` | change a finished game: the words after it say what, or GitHub issues (`#12`) (`references/change.md`) | off |
 | `--fix` | fix a finished game's GitHub issues: `#12 #15`, or `all` open ones, each sized to the issue (`references/change.md`) | off |
@@ -202,7 +204,7 @@ such as `hoard-hopper`). Never overwrite someone's files: an existing
 `design/GAME_DESIGN.md`, when `--continue` wasn't given) means a new folder.
 Say which folder you chose in your first update.
 
-**Finding an existing game** (for `--continue`, `--change`, `--fix`, `--publish`, `--plans`, `--repo`, `--bugcheck`, `--report`, `--art-sheet` and `--walkthrough`): use `--out`
+**Finding an existing game** (for `--continue`, `--change`, `--fix`, `--publish`, `--plans`, `--repo`, `--bugcheck`, `--report`, `--art-sheet`, `--walkthrough`, `--trailer` and `--video`): use `--out`
 if given. Otherwise the current folder, if it holds a game (a
 `design/STATUS.md`). Otherwise the game folders directly below it: if there's
 one, use it; if there are several, use the one changed most recently and say
@@ -245,6 +247,10 @@ do nothing else.
 **The walkthrough.** `--walkthrough` on its own, on a finished game, plays it
 through and makes (or updates) a page that follows that run: follow
 `references/walkthrough.md`, and do nothing else.
+
+**Trailers and videos.** `--trailer` or `--video "<description>"` on its own,
+on a finished game, records it and makes the mp4: follow
+`references/video.md`, and do nothing else.
 
 **Checking for bugs.** `--bugcheck` on its own checks a finished game with
 fresh reviewers and reports what's worth fixing: follow
@@ -291,6 +297,11 @@ missing or refused, stop right there, before any design work or spending, and
 tell the person in plain words: which service, what the check said, and how
 to fix it (`references/setup.md` covers making a `.env` for their keys, and
 when a key isn't needed). Don't quietly fall back to something worse.
+
+With `--trailer` or `--video`, also run
+`python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" check`. If ffmpeg is
+missing, say so in your first update with how to install it; it never stops
+the run (the video is skipped if it's still missing at the end).
 
 Write the ElevenLabs plan it reports (`tier`) in `design/STATUS.md`: only
 the free plan's audio needs a credit (see asset-guide.md), so later steps go
@@ -542,6 +553,9 @@ fixed spot.
 through once more and make the walkthrough page that follows that run
 (`references/walkthrough.md`). If one was made before (its link is in
 `design/STATUS.md`), update that one instead.
+
+**With `--trailer` or `--video`**, after that, record the trailer or the
+video described and make the mp4 (`references/video.md`).
 
 ## Phase 9 — Wrap up
 
