@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.12.4
+
+- In stop-motion games the scenery stays still while the characters
+  shimmer, the way a real set does, so trees and doors no longer pulse
+  (with claygen 2026.12.12.3 or newer).
+
 ## v2026.12.12.3
 
 - Trailers: a clip can have its own `game_area` (or none), so one trailer

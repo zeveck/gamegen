@@ -113,6 +113,13 @@ instead of credits.
   once on each loaded model; `clone()` the result for more copies (they share
   the clay materials). `applyClay` on the level's own shapes too, so the
   world is clay as well.
+- **Boil the puppets, not the set.** The boil (every clay surface shifting
+  a little on each frame) belongs on the characters. A set that boils as
+  much pulses, and its outlines crawl, worst on big pieces like trees and
+  doors. claygen models with no clips boil a quarter as much by themselves;
+  pass `applyClay(root, { still: true })` for any other set dressing, and
+  give scenery made in code `boil: 0.001` (`boil: 0` for flat things lying
+  on others, such as paths and rugs).
 - **Playing clips: stop-motion time, no crossfade.** This replaces 3d.md's
   0.2-second crossfade. One `StopClock({ fps: 12 })`, ticked in the game's
   `update()`. On each new clock frame:
@@ -145,6 +152,7 @@ instead of credits.
 3d.md's `step` and `quiet` work as they are, as long as the `StopClock` is
 ticked in `update()`, not in `render()`. To jump straight to a moment,
 `clock.set(seconds)`. Look at screenshots for clay that reads as plastic
-(missing `applyClay`), clips blending smoothly (a crossfade), a puppet frozen
+(missing `applyClay`), scenery that pulses or crawls between frames (it
+boils like a puppet: compare two frames of a still screen), clips blending smoothly (a crossfade), a puppet frozen
 mid-clip or starting a loop mid-cycle (seeking with the clock's own time),
 and a blur that hides the action.

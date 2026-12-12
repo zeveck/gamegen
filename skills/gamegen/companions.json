@@ -6,6 +6,6 @@
     "anim8gen": { "repo": "zeveck/anim8gen", "path": ".codex/skills", "minimum": null, "needs": "" },
     "audiogen": { "repo": "zeveck/audiogen", "path": "skills", "minimum": null, "needs": "" },
     "meshgen": { "repo": "zeveck/meshgen", "path": "skills", "minimum": "2026.11.2", "needs": "3D games: --dir, --max-credits, credit reporting, and animating.md for creatures" },
-    "claygen": { "repo": "zeveck/claygen", "path": "skills", "minimum": "2026.12.12.2", "needs": "stop-motion games: make with --dir, --height and --draft, claygen.json, the kit with three.js r186 and seekClip (one-shots that hold their last pose), and runtime.md" }
+    "claygen": { "repo": "zeveck/claygen", "path": "skills", "minimum": "2026.12.12.3", "needs": "stop-motion games: make with --dir, --height and --draft, claygen.json, the kit with three.js r186, seekClip (one-shots that hold their last pose) and a set that boils less than the puppets, and runtime.md" }
   }
 }

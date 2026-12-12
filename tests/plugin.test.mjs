@@ -445,7 +445,7 @@ test('stop-motion: clay from claygen, 3D for now, guidance only in stop-motion.m
   // What claygen taught: picture first, no crossfade, seek from the clip's
   // start, the kit, phones.
   for (const s of ['Picture first, always', 'style anchor', 'no crossfade',
-    'LoopOnce', 'clampWhenFinished', 'seekClip(mixer, action, clock.t - since)', 'claygen.cjs kit game/vendor/claygen', 'RightHand', 'clock.set(seconds)',
+    'LoopOnce', 'clampWhenFinished', 'seekClip(mixer, action, clock.t - since)', 'Boil the puppets, not the set', '{ still: true }', 'claygen.cjs kit game/vendor/claygen', 'RightHand', 'clock.set(seconds)',
     'prints: 0', '30,000', '--draft', 'never ask for a Meshy key']) {
     assert.ok(sm.includes(s), `stop-motion.md says ${s}`);
   }
