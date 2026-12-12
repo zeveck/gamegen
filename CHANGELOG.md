@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.12.2
+
+- Stop-motion characters hold their last pose at the end of a one-off move
+  (a fall, a bow) instead of jumping back to the start, with claygen
+  2026.12.12.2 or newer.
+
 ## v2026.12.12
 
 - **Stop-motion games.** `--stop-motion` (or asking for claymation,

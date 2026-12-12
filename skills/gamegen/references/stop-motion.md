@@ -79,9 +79,7 @@ it reads as clay at first glance, matches its picture, stands on the floor
 facing the red arrow at the right height, and every clip moves the way its
 name says. The JSON's `warnings` list is empty. Expect 5 to 6 rounds for a
 character and 3 to 4 for a prop (a detailed one can take 7); the first is
-never the one to keep. claygen 2026.12.12's sheets and renders show one-shot
-clips stuck on their first pose (the same three.js pause as under "Playing
-clips" below), so check one-shots in the game itself, with `clock.set`.
+never the one to keep.
 
 **Triangles:** under 30,000 per character (claygen's `triangles` in the
 JSON); big pieces at detail 40 to 60. A scene stays under about 300,000.
@@ -121,22 +119,14 @@ instead of credits.
   - switch clips there, on the frame boundary, with no crossfade (a
     crossfade blends stepped clips into smooth motion, and the stop-motion
     look is gone);
-  - seek with the time since the clip started, `mixer.setTime(clock.t - since)`,
-    never the clock's own time;
+  - seek with the kit's `seekClip(mixer, action, clock.t - since)`: the time
+    since the clip started, never the clock's own time, and never plain
+    `mixer.setTime` (three.js pauses a finished one-shot, and `setTime` then
+    snaps it back to its first pose for good; `seekClip` holds its last);
   - one-shots (`clip.userData.loop` false: jump, hit, die) play with
-    `THREE.LoopOnce` and `clampWhenFinished`, and hold their last pose only
-    if each seek goes no further than the clip's end and un-pauses the
-    action first. three.js pauses a finished one-shot, and `setTime` then
-    snaps it back to its first pose for good:
+    `THREE.LoopOnce` and `clampWhenFinished`.
 
-    ```js
-    const t = clock.t - since;
-    if (oneShot) { action.paused = false; mixer.setTime(Math.min(t, clip.duration)); }
-    else mixer.setTime(t);
-    ```
-
-  claygen's `references/runtime.md` has the whole loop, but its 2026.12.12
-  version leaves out the one-shot fix above: follow this file. Render every frame:
+  claygen's `references/runtime.md` has the whole loop. Render every frame:
   the character's movement, the input and the camera stay smooth; only the
   puppets' poses and the clay's boil step on twos. Time game events (the
   frame a hit lands) by clip frames (`clip.userData.frames`).
