@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.12.6
+
+- In stop-motion games the scenery doesn't shimmer at all now, only the
+  characters do: even a little made a big tree's outline crawl against a
+  dark wall. Needs claygen 2026.12.12.5 or newer.
+
 ## v2026.12.12.5
 
 - Stop-motion games need claygen 2026.12.12.4 or newer, which keeps

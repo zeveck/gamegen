@@ -112,6 +112,8 @@ test('claygen: the commands, flags and files stop-motion games use', { skip }, (
   // The kit's clock, and the seek that keeps a finished one-shot on its last pose.
   has(readFileSync(join(skillDir, 'kit/clay.js'), 'utf8'), ['export class StopClock', 'export function seekClip(mixer, action, t)',
     'export function applyClay', 'export function claySet', 'still'], 'claygen\'s kit');
+  // The set doesn't boil (claygen#9): stop-motion.md tells games so.
+  assert.match(readFileSync(join(skillDir, 'kit/clay.js'), 'utf8'), /export const STILL_BOIL = 0;/, 'claygen\'s set does not boil');
   // Its three.js is the same revision as meshgen's, so a game that uses both
   // keeps one copy.
   const revision = (file) => readFileSync(file, 'utf8').match(/REVISION\s*=\s*["'](\d+)/)[1];

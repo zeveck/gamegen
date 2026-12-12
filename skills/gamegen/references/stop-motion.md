@@ -116,10 +116,10 @@ instead of credits.
 - **Boil the puppets, not the set.** The boil (every clay surface shifting
   a little on each frame) belongs on the characters. A set that boils as
   much pulses, and its outlines crawl, worst on big pieces like trees and
-  doors. claygen models with no clips boil a quarter as much by themselves;
+  doors. claygen models with no clips don't boil at all by themselves;
   pass `applyClay(root, { still: true })` for any other set dressing, and
-  give scenery made in code `boil: 0.001` (`boil: 0` for flat things lying
-  on others, such as paths and rugs).
+  give scenery made in code `boil: 0`. Even a little boil on the set shows
+  as shimmering outlines, most against a dark background.
 - **Playing clips: stop-motion time, no crossfade.** This replaces 3d.md's
   0.2-second crossfade. One `StopClock({ fps: 12 })`, ticked in the game's
   `update()`. On each new clock frame:
