@@ -131,7 +131,9 @@ instead of credits.
     `mixer.setTime` (three.js pauses a finished one-shot, and `setTime` then
     snaps it back to its first pose for good; `seekClip` holds its last);
   - one-shots (`clip.userData.loop` false: jump, hit, die) play with
-    `THREE.LoopOnce` and `clampWhenFinished`.
+    `THREE.LoopOnce` and `clampWhenFinished`; a one-shot is done when
+    `clock.t - since >= clip.duration` (the mixer's `finished` event fires
+    on every seek past the end, so don't act on it).
 
   claygen's `references/runtime.md` has the whole loop. Render every frame:
   the character's movement, the input and the camera stay smooth; only the

@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.12.5
+
+- Stop-motion games need claygen 2026.12.12.4 or newer, which keeps
+  clay models right when they're set up twice, and keeps remade models in
+  their own folder.
+
 ## v2026.12.12.4
 
 - In stop-motion games the scenery stays still while the characters
