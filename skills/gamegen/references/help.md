@@ -54,6 +54,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--style <description or link>` | The look and feel to aim for |
 | `--scope small`, `medium` or `large` | How big a game (default: sized from your idea) |
 | `--3d` | Make a 3D game |
+| `--stop-motion` | Make a stop-motion game with clay characters |
 | `--budget <dollars>` | The most to spend on art and sound (default: 20) |
 | `--plan-only` | Stop after the design, before spending anything |
 | `--continue` | Build a saved design, or finish an interrupted game |
@@ -566,6 +567,28 @@ API, on a paid plan); gamegen checks it before starting, like the others.
 Characters are made from a picture first, then turned into 3D and animated
 (walking, running, jumping, attacking). 3D models cost more than pictures,
 so a 3D game fits fewer of them in the same budget.
+
+## --stop-motion
+
+**Make a stop-motion game**, with characters and props that look sculpted
+from clay and move like puppets filmed a frame at a time, on a little
+tabletop set with warm studio light:
+
+```
+/gamegen a snail racing across a garden table --stop-motion
+```
+
+Asking for "claymation", "stop-motion" or "clay figures" in your idea works
+too. The clay models are made by claygen, which sculpts them in code, so
+they cost nothing and need no extra key; only the pictures they're sculpted
+from cost a few cents each. Sculpting takes time, though (about a quarter of
+an hour for each character), so a stop-motion game has a small cast.
+
+For now, stop-motion games are 3D (they can still be played side-on, like a
+platformer). If you ask for clay on a flat 2D world, gamegen says so and
+asks what you'd like. Every model is clay, unless you ask for a mix, such as
+"Meshy characters in a clay world": that also uses meshgen, and needs the
+Meshy key that `--3d` games do.
 
 ## --no-confirm
 

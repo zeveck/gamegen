@@ -1,0 +1,160 @@
+# Stop-motion clay games
+
+Read this only for a stop-motion game: one made with `--stop-motion`, or
+whose request asked for claymation, stop-motion or clay figures (see
+SKILL.md). It's always a 3D game too, so 3d.md applies; this file says where
+stop-motion changes it, and wins where the two differ. Give both to the
+design reviewers, the final reviewers and the polish reviewer along with
+their roles.
+
+The models come from **claygen**: characters, creatures and props sculpted
+in code from soft shapes, with lumps, thumb dents and finger marks, posed
+and animated on twos, like puppets shot a frame at a time. Use it through
+its own skill (`/claygen`) and follow its instructions (its SKILL.md,
+`references/modelling.md` and `references/puppets.md`); its
+`references/runtime.md` covers the kit in more detail than this file.
+claygen calls no service: no key, no credits.
+
+**Clay only, unless asked.** Every model in a stop-motion game comes from
+claygen. Use meshgen as well only when the request asks for a mix (say,
+Meshy humanoids in a clay world): then 3d.md's meshgen parts apply to those
+models, the setup check also needs the Meshy key, and the design says
+plainly that the meshgen models won't look like clay. With no meshgen
+models, never ask for a Meshy key.
+
+## Design
+
+3d.md's design section holds, with these changes:
+
+- **What moves how:** every character, creature and prop is a claygen
+  puppet. It isn't limited to humanoids: a snail, a bird or a teapot can
+  have clips (claygen poses rigid parts from pivots). List each model's
+  clips; looping ones (idle, walk, run) and one-shots (jump, hit, die).
+- **Keep the cast small.** The budget here is time, not money. A character
+  takes 5 to 6 rounds of sculpting and checking, about 15 minutes of an
+  agent; a prop 3 to 4 rounds, sometimes up to 7. A small game has two or three characters
+  and a handful of props; levels are built in code from those props plus
+  simple shapes, which `applyClay` turns to clay too.
+- **Camera:** close enough that the characters are big on screen. The
+  sculpting and the stepped moves are the point, and a camera that shows a
+  whole tabletop at once turns the puppets into specks.
+- **The look:** a miniature set. Warm studio light, soft shadows, clay
+  colours (five or six main ones, soft, in one family of warmth), and the
+  lens: a light tilt-shift blur, vignette and grain. Choose a light
+  (`studio`, `morning`, `golden`, `overcast` or `night`) per area.
+- **The asset list** marks each model with tool `claygen`, its height in
+  meters and its clips, and each concept picture with tool `imagegen2`.
+  Held items are separate models.
+
+The Builder reviewer checks the cast is small enough to sculpt well, and
+that every clip the design needs is in the asset list.
+
+## Assets
+
+**Picture first, always.** Before sculpting a model, make a claymation
+concept picture of it with imagegen2, in claygen's style (the prompt is in
+claygen's `references/concepts.md`), and look at it. The picture is what
+makes the sculpts good: proportions, colours and the face come from it. The
+main character's picture is the style anchor: pass it as `--image` for every
+other picture, so the cast matches. Pictures cost a few cents each; record
+them in `design/ASSETS.md` as usual. Remake a picture that's off before
+sculpting from it: a picture costs cents, a round of sculpting costs minutes.
+
+**Sculpting.** Write each model file in the game's `.gamegen/` folder (for
+example `.gamegen/clay/hero.model.js`, with `meta.reference` pointing at its
+picture) and make it with `--dir` pointing at the game's candidates folder:
+
+```bash
+node <claygen skill folder>/claygen.cjs make .gamegen/clay/hero.model.js --height 1.2 \
+  --dir <game>/.gamegen/candidates/models --draft
+```
+
+Use `--draft` while iterating, and make the last round without it. Give each
+`make` a 5-minute time limit. Each model gets a folder with `<name>.glb`,
+`claygen.json`, `preview/sheet.png` and `source/`. Copy only the accepted
+`<name>/<name>.glb` to `game/assets/models/`.
+
+**Look at every preview sheet** and check it against claygen's checklist:
+it reads as clay at first glance, matches its picture, stands on the floor
+facing the red arrow at the right height, and every clip moves the way its
+name says. The JSON's `warnings` list is empty. Expect 5 to 6 rounds for a
+character and 3 to 4 for a prop (a detailed one can take 7); the first is
+never the one to keep. claygen 2026.12.12's sheets and renders show one-shot
+clips stuck on their first pose (the same three.js pause as under "Playing
+clips" below), so check one-shots in the game itself, with `clock.set`.
+
+**Triangles:** under 30,000 per character (claygen's `triangles` in the
+JSON); big pieces at detail 40 to 60. A scene stays under about 300,000.
+
+**Size.** claygen models are small (under a megabyte for a character, with no
+textures), so a stop-motion game loads much faster than a meshgen one.
+
+**Budget:** only the concept pictures, the 2D art (title, icons) and the
+audio cost money. Record each model's sculpting rounds in `design/ASSETS.md`
+instead of credits.
+
+## Building for the web
+
+3d.md's rules hold, with these changes:
+
+- **The kit:** `node <claygen skill folder>/claygen.cjs kit game/vendor/claygen`
+  copies claygen's kit and three.js r186 (with the addons it uses and
+  three's LICENSE, and the kit's `LICENSE-claymation.txt`) into the game.
+  Point the import map at that copy:
+
+  ```html
+  <script type="importmap">
+  { "imports": { "three": "./vendor/claygen/three/three.module.js", "three/addons/": "./vendor/claygen/three/addons/" } }
+  </script>
+  ```
+
+  With meshgen models in the game too, keep one copy of three.js and one
+  import map: the two plugins ship the same revision.
+- **Making it clay:** `claySet` for the lights (hide its backdrop in a game
+  world: `set.backdrop.visible = false`), `setupRenderer`, and `applyClay`
+  once on each loaded model; `clone()` the result for more copies (they share
+  the clay materials). `applyClay` on the level's own shapes too, so the
+  world is clay as well.
+- **Playing clips: stop-motion time, no crossfade.** This replaces 3d.md's
+  0.2-second crossfade. One `StopClock({ fps: 12 })`, ticked in the game's
+  `update()`. On each new clock frame:
+  - switch clips there, on the frame boundary, with no crossfade (a
+    crossfade blends stepped clips into smooth motion, and the stop-motion
+    look is gone);
+  - seek with the time since the clip started, `mixer.setTime(clock.t - since)`,
+    never the clock's own time;
+  - one-shots (`clip.userData.loop` false: jump, hit, die) play with
+    `THREE.LoopOnce` and `clampWhenFinished`, and hold their last pose only
+    if each seek goes no further than the clip's end and un-pauses the
+    action first. three.js pauses a finished one-shot, and `setTime` then
+    snaps it back to its first pose for good:
+
+    ```js
+    const t = clock.t - since;
+    if (oneShot) { action.paused = false; mixer.setTime(Math.min(t, clip.duration)); }
+    else mixer.setTime(t);
+    ```
+
+  claygen's `references/runtime.md` has the whole loop, but its 2026.12.12
+  version leaves out the one-shot fix above: follow this file. Render every frame:
+  the character's movement, the input and the camera stay smooth; only the
+  puppets' poses and the clay's boil step on twos. Time game events (the
+  frame a hit lands) by clip frames (`clip.userData.frames`).
+- **Held items** on the `RightHand` and `LeftHand` nodes, hats on `HeadTop`
+  (the same names as meshgen's rigs). The model is scaled by its root node,
+  so undo that scale on a holder group.
+- **The lens in play:** keep the tilt-shift blur low (`blur` 1 to 1.5) so the
+  player can see what matters, with the vignette and grain on. Use the
+  stronger blur only for the title screen and other still moments.
+- **Phones:** `applyClay(root, { prints: 0 })` (the fingerprints are the
+  costliest part), a pixel ratio of at most 1.5, and one shadow-casting
+  light with a 1024 shadow map.
+
+## Play-testing
+
+3d.md's `step` and `quiet` work as they are, as long as the `StopClock` is
+ticked in `update()`, not in `render()`. To jump straight to a moment,
+`clock.set(seconds)`. Look at screenshots for clay that reads as plastic
+(missing `applyClay`), clips blending smoothly (a crossfade), a puppet frozen
+mid-clip or starting a loop mid-cycle (seeking with the clock's own time),
+and a blur that hides the action.

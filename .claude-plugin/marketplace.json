@@ -9,7 +9,7 @@
     {
       "name": "gamegen",
       "source": "./skills",
-      "description": "/gamegen: describe a game and get a finished, play-tested one: designed, reviewed, illustrated, animated, scored and built. Installs imagegen2, anim8gen, audiogen, nanogen and meshgen with it."
+      "description": "/gamegen: describe a game and get a finished, play-tested one: designed, reviewed, illustrated, animated, scored and built. Installs imagegen2, anim8gen, audiogen, nanogen, meshgen and claygen with it."
     },
     {
       "name": "imagegen2",
@@ -36,6 +36,11 @@
       "name": "meshgen",
       "source": { "source": "git-subdir", "url": "https://github.com/zeveck/meshgen.git", "path": "skills" },
       "description": "3D game models and animated characters with Meshy, for 3D games."
+    },
+    {
+      "name": "claygen",
+      "source": { "source": "git-subdir", "url": "https://github.com/zeveck/claygen.git", "path": "skills" },
+      "description": "Stop-motion clay models and characters, sculpted in code, for stop-motion games. No key needed."
     }
   ]
 }

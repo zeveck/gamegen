@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -80,4 +80,38 @@ test('meshgen: the commands, flags and output 3D games use', { skip }, () => {
   for (const f of ['three.module.js', 'three.core.js', 'LICENSE', 'addons/loaders/GLTFLoader.js', 'addons/utils/SkeletonUtils.js']) {
     assert.ok(existsSync(join(vendor, f)), `meshgen still ships ${f}`);
   }
+});
+
+test('claygen: the commands, flags and files stop-motion games use', { skip }, () => {
+  const skillDir = join(DIR, 'claygen/skills/claygen');
+  const cli = join(skillDir, 'claygen.cjs');
+  has(run(cli, ['--help']), ['make', 'preview', 'kit', '--dir', '--height', '--draft', '--dry-run'], 'claygen');
+  // A dry run of a tiny model file succeeds, without sculpting or a browser.
+  const cwd = mkdtempSync(join(tmpdir(), 'gamegen-claygen-'));
+  try {
+    writeFileSync(join(cwd, 'blob.model.js'), [
+      "export const meta = { name: 'blob' };",
+      'export function build({ sd, piece, root }) {',
+      "  root.part('body').add(piece(sd.sphere(0, 0.5, 0, 0.5), 0xcc9966, { detail: 20 }));",
+      '}',
+      '',
+    ].join('\n'));
+    const r = spawnSync(process.execPath, [cli, 'make', 'blob.model.js', '--dir', 'out', '--dry-run'],
+      { cwd, encoding: 'utf8', timeout: 60000, env: { PATH: process.env.PATH, HOME: cwd } });
+    const dry = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.equal(dry.success, true, r.stdout + r.stderr);
+    assert.equal(dry.name, 'blob');
+    assert.match(dry.glb, /out[\\/]blob[\\/]blob\.glb$/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+  // The kit games copy, its license, and the guide to using it.
+  for (const f of ['kit/clay.js', 'kit/lens.js', 'kit/LICENSE-claymation.txt', 'vendor/three.module.js', 'references/runtime.md']) {
+    assert.ok(existsSync(join(skillDir, f)), `claygen still ships ${f}`);
+  }
+  // Its three.js is the same revision as meshgen's, so a game that uses both
+  // keeps one copy.
+  const revision = (file) => readFileSync(file, 'utf8').match(/REVISION\s*=\s*["'](\d+)/)[1];
+  assert.equal(revision(join(skillDir, 'vendor/three.core.js')),
+    revision(join(DIR, 'meshgen/skills/meshgen/viewer/vendor/three.core.js')));
 });

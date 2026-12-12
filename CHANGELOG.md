@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.12
+
+- **Stop-motion games.** `--stop-motion` (or asking for claymation,
+  stop-motion or clay figures) makes a game whose characters and props look
+  sculpted from clay and move like puppets filmed a frame at a time, on a
+  little tabletop set. The clay models come from claygen, the newest
+  companion plugin, which installs with gamegen: it sculpts them in code, so
+  they need no key and cost nothing (only the pictures they're sculpted
+  from, a few cents each). Stop-motion games are 3D for now.
+
 ## v2026.12.4.8
 
 - **Trailers of tall or busy games look better.** A phone-shaped game in a

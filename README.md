@@ -69,6 +69,7 @@ All optional. Unless you say otherwise, gamegen makes a web game that plays in a
 | `--style <description or link>` | The look and feel to aim for: a description, a game's name, or a link to a game, store page or screenshot. Use it more than once to mix influences. | gamegen picks a look that suits your idea |
 | `--scope small`, `medium` or `large` | How big a game: one strong idea in a few minutes of play, several levels in twenty to thirty minutes, or a full game with a world or story to work through. | sized from your idea |
 | `--3d` | Make a 3D game, with 3D characters and models from meshgen. Saying "3D" in your idea works too; otherwise every game is 2D, and if your idea sounds like 3D without saying so, gamegen asks first. Needs a Meshy key. | off |
+| `--stop-motion` | Make a stop-motion game: characters and props that look sculpted from clay, moving like puppets filmed a frame at a time, from claygen. Saying "claymation", "stop-motion" or "clay figures" works too. Needs no extra key; the clay models cost nothing (only the pictures they're sculpted from, a few cents each). 3D for now. | off |
 | `--budget <dollars>` | The most to spend on generated art and audio. `0` makes a free game with everything drawn in code. | `20` |
 | `--plan-only` | Stop after the design, before spending anything (apart from `--share-design`'s mock pictures), so you can read it and suggest changes. | off |
 | `--continue` | Build a `--plan-only` design, or finish a game that was interrupted. | off |
@@ -200,7 +201,7 @@ In Claude Code:
 /plugin install gamegen --marketplace zeveck/gamegen
 ```
 
-That installs gamegen and the five plugins it uses for art, sound and 3D models. Run `/reload-plugins` (or restart Claude Code), and `/gamegen` is ready.
+That installs gamegen and the six plugins it uses for art, sound, 3D and clay models. Run `/reload-plugins` (or restart Claude Code), and `/gamegen` is ready.
 
 **Had it installed as `gg`?** gamegen's plugin used to be called `gg`. After updating the gamegen marketplace, run the install command above once to switch over; your settings and its plugins carry across.
 
@@ -212,7 +213,7 @@ That installs gamegen and the five plugins it uses for art, sound and 3D models.
 claude plugin uninstall gamegen@gamegen --prune
 ```
 
-Already installed imagegen2, anim8gen, audiogen, nanogen or meshgen on their own? Remove those first, so you don't end up with two copies of each:
+Already installed imagegen2, anim8gen, audiogen, nanogen, meshgen or claygen on their own? Remove those first, so you don't end up with two copies of each:
 
 ```
 /plugin uninstall imagegen2@imagegen2
@@ -233,7 +234,7 @@ ELEVENLABS_API_KEY=...   # audiogen
 MESHY_API_KEY=...        # meshgen, only for 3D games
 ```
 
-The Meshy key is only needed for 3D games (`--3d`). Get it at [meshy.ai](https://www.meshy.ai) under Settings > API; Meshy's API needs a paid plan.
+The Meshy key is only needed for 3D games (`--3d`); stop-motion games (`--stop-motion`) don't need it, since claygen sculpts its clay models without any service. Get it at [meshy.ai](https://www.meshy.ai) under Settings > API; Meshy's API needs a paid plan.
 
 Before it starts, gamegen tries each key with a free request. If one is missing or doesn't work, it stops right away, before spending anything, and tells you how to fix it. No `.env` yet? gamegen makes one for you, with links to where you get each key, and keeps it out of git: just paste your keys in and run your command again.
 
@@ -241,7 +242,7 @@ Don't have all three? Say what to do without one in your description: "no music"
 
 ## What it uses
 
-gamegen does the planning, building and testing itself, and uses companion plugins for the art, sound and 3D models:
+gamegen does the planning, building and testing itself, and uses companion plugins for the art, sound, 3D and clay models:
 
 | Plugin | What it makes |
 |---|---|
@@ -250,6 +251,7 @@ gamegen does the planning, building and testing itself, and uses companion plugi
 | [anim8gen](https://github.com/zeveck/anim8gen) | Character animations: running, jumping, idling, attacking |
 | [audiogen](https://github.com/zeveck/audiogen) | Music and sound effects (ElevenLabs) |
 | [meshgen](https://github.com/zeveck/meshgen) | 3D models and animated 3D characters, for 3D games (Meshy) |
+| [claygen](https://github.com/zeveck/claygen) | Clay models and characters, sculpted in code and animated like stop-motion puppets, for stop-motion games (no key needed) |
 
 ## How it works
 

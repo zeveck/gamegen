@@ -18,6 +18,7 @@ GEMINI_API_KEY=
 ELEVENLABS_API_KEY=
 
 # Optional, for 3D games only: Meshy, for 3D models and characters (meshgen).
+# Stop-motion clay games (claygen) don't need it.
 # Get a key at https://www.meshy.ai under Settings > API (it needs a paid plan).
 MESHY_API_KEY=
 

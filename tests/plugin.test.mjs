@@ -25,7 +25,7 @@ const refFiles = () => [
   ...readdirSync(join(ROOT, REFS, 'genres')).filter((f) => f.endsWith('.md')).map((f) => `genres/${f}`),
 ];
 
-const COMPANIONS = ['imagegen2', 'anim8gen', 'audiogen', 'nanogen', 'meshgen'];
+const COMPANIONS = ['imagegen2', 'anim8gen', 'audiogen', 'nanogen', 'meshgen', 'claygen'];
 // The options, as SKILL.md's flag table defines them.
 const FLAGS = [...skill.matchAll(/^\| `(--[a-z-]+)` \|/gm)].map((m) => m[1]);
 // Where each companion plugin lives, as the marketplace must point at it.
@@ -35,6 +35,7 @@ const SOURCES = {
   audiogen: { url: 'https://github.com/zeveck/audiogen.git', path: 'skills' },
   nanogen: { url: 'https://github.com/zeveck/nanogen.git', path: 'skills' },
   meshgen: { url: 'https://github.com/zeveck/meshgen.git', path: 'skills' },
+  claygen: { url: 'https://github.com/zeveck/claygen.git', path: 'skills' },
 };
 
 test('version is date-based CalVer and matches the first CHANGELOG heading', () => {
@@ -228,6 +229,39 @@ test('setup check: the Meshy key is only looked at for a 3D game', (t) => {
   assert.match(runCheck(dir, { code: '401', args: ['--3d'] }).stdout, /meshy \(meshgen\): failed \(the key was refused/);
 });
 
+test('setup check: a stop-motion game needs no Meshy key, but needs playwright-cli and a new enough Node', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeEnv(dir);
+  const bin = join(dir, '.stub-bin');
+  mkdirSync(bin, { recursive: true });
+  const node = (version) => writeFileSync(join(bin, 'node'),
+    `#!/bin/sh\n[ "$1" = --version ] && { echo v${version}; exit 0; }\n[ "$1" = -e ] && exec ${process.execPath} -e "Object.defineProperty(process.versions,'node',{value:'${version}'});$2"\nexit 0\n`, { mode: 0o755 });
+  const ok = { code: '200', body: '{}' };
+  node('22.1.0');
+  // No playwright-cli on this PATH: only a stop-motion game stops for it.
+  assert.match(runCheck(dir, ok).stdout, /playwright-cli: not installed \(play-testing falls back/);
+  let r = runCheck(dir, { ...ok, args: ['--stop-motion'] });
+  assert.doesNotMatch(r.stdout, /meshy/i);
+  assert.match(r.stdout, /node: ok/);
+  assert.match(r.stdout, /playwright-cli: missing, and claygen needs it/);
+  assert.equal(r.status, 1);
+  // (Whether the whole check passes also depends on this machine's Pillow.)
+  writeFileSync(join(bin, 'playwright-cli'), '#!/bin/sh\n', { mode: 0o755 });
+  r = runCheck(dir, { ...ok, args: ['--stop-motion'] });
+  assert.match(r.stdout, /playwright-cli: ok/);
+  assert.doesNotMatch(r.stdout, /node:.*too old|meshy/i);
+  // claygen needs Node 20.12; other games don't mind.
+  node('20.11.1');
+  assert.match(runCheck(dir, { ...ok, args: ['--stop-motion'] }).stdout, /node: v20\.11\.1 is too old for claygen/);
+  assert.match(runCheck(dir, ok).stdout, /node: ok/);
+  // Mixed with meshgen models: both flags, so the Meshy key is checked too.
+  node('22.1.0');
+  assert.match(runCheck(dir, { ...ok, args: ['--3d', '--stop-motion'] }).stdout, /meshy \(meshgen\): missing MESHY_API_KEY/);
+  assert.match(runCheck(dir, { ...ok, args: ['--stop-motion', '--3d'] }).stdout, /meshy \(meshgen\): missing MESHY_API_KEY/);
+  assert.match(skill.match(/^allowed-tools: (.*)$/m)[1], /check-setup\.sh --stop-motion\)/);
+  assert.match(skill.match(/^allowed-tools: (.*)$/m)[1], /check-setup\.sh --3d --stop-motion\)/);
+});
+
 test('setup check: says which plugins are out of date, and never stops for it', (t) => {
   const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeEnv(dir);
@@ -386,14 +420,38 @@ test('every script is used by the skill, a reference file or another script', ()
 test('3D guidance stays in 3d.md, so 2D games never load it', () => {
   // SKILL.md has only the gate: the flag, when a game is 3D, when to ask,
   // and read 3d.md. (The gate has to be here: it runs before 3d.md is read.)
+  // (The stop-motion gate, which goes with it, adds a few.)
   const lines = skill.split('\n').filter((l) => /3D|3d\.md|meshgen|MESHY|three\.js/.test(l));
-  assert.ok(lines.length <= 20, `SKILL.md has ${lines.length} lines about 3D:\n${lines.join('\n')}`);
+  assert.ok(lines.length <= 24, `SKILL.md has ${lines.length} lines about 3D:\n${lines.join('\n')}`);
   assert.match(skill, /read\s+`references\/3d\.md`/);
   assert.match(skill, /Never read it\s+for\s+a 2D game/);
   // No other reference file a game reads carries 3D detail. (help.md is only
   // shown for /gamegen help, so it can describe --3d for people.)
-  for (const f of refFiles().filter((f) => !['3d.md', 'help.md'].includes(f))) {
+  for (const f of refFiles().filter((f) => !['3d.md', 'stop-motion.md', 'help.md'].includes(f))) {
     assert.doesNotMatch(read(`${REFS}/${f}`), /three\.js|GLTFLoader|AnimationMixer|MESHY_API_KEY/, f);
+  }
+});
+
+test('stop-motion: clay from claygen, 3D for now, guidance only in stop-motion.md', () => {
+  // The gate: plain words turn it on, a 2D clay request is asked about, and
+  // meshgen joins only when asked for.
+  assert.match(skill, /`--stop-motion`, or a request for claymation,\s+stop-motion or clay figures/);
+  assert.match(skill, /stop-motion can't be flat\s+yet, and ask/);
+  assert.match(skill, /github\.com\/zeveck\/gamegen\/issues\/\d+/);
+  assert.match(skill, /Every model comes from\s+claygen, unless the request asks for a mix/);
+  assert.match(skill, /read `references\/stop-motion\.md` along\s+with `references\/3d\.md`/);
+  assert.match(read(`${REFS}/3d.md`), /stop-motion\.md/);
+  const sm = read(`${REFS}/stop-motion.md`);
+  // What claygen taught: picture first, no crossfade, seek from the clip's
+  // start, the kit, phones.
+  for (const s of ['Picture first, always', 'style anchor', 'no crossfade', 'mixer.setTime(clock.t - since)',
+    'LoopOnce', 'clampWhenFinished', 'action.paused = false; mixer.setTime(Math.min(t, clip.duration))', 'claygen.cjs kit game/vendor/claygen', 'RightHand', 'clock.set(seconds)',
+    'prints: 0', '30,000', '--draft', 'never ask for a Meshy key']) {
+    assert.ok(sm.includes(s), `stop-motion.md says ${s}`);
+  }
+  // Nothing else a game reads carries clay detail.
+  for (const f of refFiles().filter((f) => !['stop-motion.md', 'help.md'].includes(f))) {
+    assert.doesNotMatch(read(`${REFS}/${f}`), /StopClock|applyClay|claySet/, f);
   }
 });
 

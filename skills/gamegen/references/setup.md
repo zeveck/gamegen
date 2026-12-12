@@ -9,7 +9,10 @@ checks, and what to do when something's missing or refused.
 printing it), using the environment or the nearest `.env` file in the folder
 `/gamegen` was run in or above it, and checks Python with Pillow and
 `playwright-cli`. For a 3D game, `--3d` also checks the Meshy key
-(meshgen).
+(meshgen). For a stop-motion game, `--stop-motion` needs no Meshy key, but
+checks that Node is new enough for claygen and that `playwright-cli` is
+there (claygen draws its preview sheets with it); with meshgen models in
+it too, pass both.
 
 - `OPENAI_API_KEY`: imagegen2, and anim8gen (which draws with imagegen2).
 - `GEMINI_API_KEY` or `GOOGLE_API_KEY`: nanogen.
@@ -24,7 +27,8 @@ First run
 bash "${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh"
 ```
 
-(with `--3d` for a 3D game, so the `.env` has a line for the Meshy key too).
+(with `--3d` for a 3D game, so the `.env` has a line for the Meshy key too;
+a stop-motion game needs that only when it uses meshgen as well).
 
 It creates a `.env` with a line for each key and where to get it (or adds
 lines for just the missing keys to an existing `.env`, leaving the rest
@@ -47,12 +51,16 @@ Only when the person has said so:
 Without `OPENAI_API_KEY` there's no anim8gen, so characters get a few drawn
 poses or code animation. If Pillow is missing, install it
 (`python3 -m pip install --user pillow`) and say so. If `playwright-cli` is
-missing, play-testing uses the fallback in `references/playtest-guide.md`.
+missing, play-testing uses the fallback in `references/playtest-guide.md`;
+a stop-motion game can't do without it (claygen's preview sheets need it), so
+the check fails and the person installs it: `npm install -g @playwright/cli`,
+then `npx playwright install chromium`.
 
 ## The plugins
 
 Confirm the four plugins' skills (`imagegen2`, `nanogen`, `anim8gen`,
-`audiogen`), and `meshgen` for a 3D game, are available to you; they install
+`audiogen`), `meshgen` for a 3D game and `claygen` for a stop-motion one,
+are available to you; they install
 with gamegen. When the game goes in a new folder below the one with `.env`,
 run the generators from the folder that has the `.env`, with output paths
 pointing into the game folder.

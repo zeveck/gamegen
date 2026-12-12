@@ -8,7 +8,10 @@
 # input so they don't appear in the process list either.
 #
 # With --3d (a 3D game) it also checks MESHY_API_KEY, for meshgen; 2D games
-# never need it, so it isn't looked at otherwise.
+# never need it, so it isn't looked at otherwise. With --stop-motion (clay
+# models from claygen, which needs no key) Node must be 20.12 or newer and
+# playwright-cli must be there, since claygen draws its previews with it.
+# A stop-motion game that mixes in meshgen models passes both.
 #
 # It also compares the installed gamegen and companion plugins with
 # companions.json and the latest versions on GitHub, and prints an "update:"
@@ -17,8 +20,13 @@
 #
 # Prints one line per check and exits 0 only when every check passes.
 set -u
-three_d=0
-[ "${1:-}" = "--3d" ] && three_d=1
+three_d=0 clay=0
+for arg in "$@"; do
+  case "$arg" in
+    --3d) three_d=1 ;;
+    --stop-motion) clay=1 ;;
+  esac
+done
 
 # The nearest .env, searching up from here.
 envfile=""
@@ -116,8 +124,10 @@ PY
 fi
 
 # Node.js: the art and sound plugins' command-line tools.
-if command -v node >/dev/null 2>&1; then echo "node: ok"
-else fail "node: missing (install Node.js from nodejs.org)"; fi
+if ! command -v node >/dev/null 2>&1; then fail "node: missing (install Node.js from nodejs.org)"
+elif [ "$clay" = 1 ] && ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=12)?0:1)'; then
+  fail "node: $(node --version) is too old for claygen (it needs 20.12 or newer: nodejs.org)"
+else echo "node: ok"; fi
 
 # Python with Pillow: anim8gen's tools, and making app icons.
 if ! command -v python3 >/dev/null 2>&1; then fail "python3: missing"
@@ -126,6 +136,8 @@ else fail "python3 + Pillow: Pillow missing (python3 -m pip install --user pillo
 
 # Play-testing in a real browser.
 if command -v playwright-cli >/dev/null 2>&1; then echo "playwright-cli: ok"
+elif [ "$clay" = 1 ]; then
+  fail "playwright-cli: missing, and claygen needs it for its preview sheets (npm install -g @playwright/cli, then npx playwright install chromium)"
 else echo "playwright-cli: not installed (play-testing falls back to npx playwright)"; fi
 
 # Plugin versions: warnings only, never a reason to stop.
