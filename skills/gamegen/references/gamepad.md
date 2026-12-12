@@ -69,12 +69,17 @@ asks "is jump pressed?".
 - **"Press any button."** Browsers only reveal a controller after one of its
   buttons is pressed. On the title screen, when nothing has been seen yet,
   show "Press any button" alongside "Press any key" (or "Press Enter").
+  That press is still held when the controller appears: it only shows the
+  game a controller is there (it answers "Press any button"), and never also
+  presses what's on screen or on the next screen.
 - **The right names.** Show the names of the controller the player last
   used, from its `id`:
+  - Xbox, checked first (an Xbox controller is a "Wireless Controller" too):
+    `/045e|xbox|xinput/i`.
   - PlayStation: `/054c|dualsense|dualshock|playstation|wireless controller/i`
     (a DualSense calls itself "DualSense Wireless Controller", or just
     "Wireless Controller").
-  - Xbox: `/045e|xbox|xinput/i`. Nintendo: `/057e|pro controller|joy-con/i`.
+  - Nintendo: `/057e|pro controller|joy-con/i`.
   - Anything else: the Xbox names.
 
   Draw the PlayStation symbols as shapes in code (a cross, circle, square and
@@ -100,7 +105,8 @@ There's no controller in the play-test's browser, so give it a pretend one,
 `${CLAUDE_SKILL_DIR}/scripts/fake-gamepad.js`, which replaces
 `navigator.getGamepads` with a controller the test can press. Load it before
 the game and reload, then press with `eval` (`__pad.connect(id?)`,
-`__pad.disconnect()`, `__pad.button(i, down)`, `__pad.stick(x, y)`):
+`__pad.disconnect()`, `__pad.button(i, down)`, `__pad.stick(x, y)`,
+`__pad.rightStick(x, y)`):
 
 ```bash
 playwright-cli -s=desktop run-code "async page => { await page.addInitScript({ path: '${CLAUDE_SKILL_DIR}/scripts/fake-gamepad.js' }); await page.reload(); }"
@@ -114,7 +120,9 @@ or the game may never see it. A 3D game frozen for the play-test (`step` in
 `step(0.1)`, release it, and call `step(0.1)` again. Then, as well as the usual
 play-test:
 
-1. **PlayStation:** `__pad.connect()`, and play from the title screen through
+1. **PlayStation:** `__pad.button(0, true)`, then `__pad.connect()` (a real
+   controller appears with its first press held): that press only wakes the
+   controller, and presses nothing. Release it, and play from the title screen through
    the first level and back to the title, controller only: start, pause
    (Options, button 9), every menu and setting, back (○, button 1). Take a
    screenshot of each screen with button names, and look at them: ✕ ○ □ △

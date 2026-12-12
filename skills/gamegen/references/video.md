@@ -98,6 +98,10 @@ recording never changes the run, and it logs every sound the game starts
   game's own fixed steps): freeze it and step it inside `clip.run`, so many
   steps a frame, rather than leaving it on the clock alone, or the route
   drifts.
+- **A route that times itself by the wall clock** (sleeps, stuck checks on
+  `Date.now()`): turn its waits into game frames (`advance`) and its clock
+  into game time, and start and end clips on the game's own state (an area,
+  a battle), not on times.
 - **A game played by a bot that reacts to the screen** (no fixed route):
   record the whole run continuously in chunks and choose the moments
   afterwards from its log, rather than replaying to each one.
@@ -111,7 +115,9 @@ recording never changes the run, and it logs every sound the game starts
   most of the frame empty: give the manifest its `game_area`, and video.py
   fills the sides with a blurred copy of the game. The same crop suits a
   game whose screen is mostly shop and counters (a clicker): crop to where
-  the action is, with a higher `deviceScaleFactor` to keep it sharp.
+  the action is, with a higher `deviceScaleFactor` to keep it sharp. A clip
+  can have its own `game_area` when the game's screens differ (`null` for
+  none); check what the crop leaves out.
 - **Sound on:** sound needs a first press or click on the title screen;
   make it before recording. The recorder hands the game an offline audio
   engine, so everything its Web Audio makes is recorded with each clip
@@ -119,6 +125,9 @@ recording never changes the run, and it logs every sound the game starts
   the whole trailer, turn the game's own music setting off before
   recording (its sound effects on), so the two don't clash; a game with no
   separate music setting gets no music track, and keeps its own music.
+  Many games tie their ambience or win fanfares to the music setting too:
+  check what "music off" silences, and if it's a big part of the feel
+  (a storm, a crowd), keep the game's own music instead of a track.
   `prepare(page, { audioMinutes })` sets how much play the engine holds,
   from the first sound to the last clip (15 minutes unless told; about 12
   MB a minute): more for a long play to the first moment.
@@ -128,6 +137,10 @@ recording never changes the run, and it logs every sound the game starts
   each clip has its `audio.wav` (or, for a game the offline engine can't
   run, sounds in clip.json; sounds it makes in code then can't be mixed:
   video.py counts them, and the report says so).
+- **A dry run first** for a slow game: play every step with `advance` alone
+  (no pictures), to catch route problems before the long recording. On the
+  held clock, Playwright's own waits (`waitForFunction`, `waitForTimeout`)
+  hang or let nothing happen: poll with `evaluate` between `advance` calls.
 - In a 3D game each frame can take a few seconds without a graphics card
   (playing to a moment too, not just recording): a minute of video can take
   an hour or two. Say so when it starts, keep 3D clips short, and run a long
@@ -149,7 +162,8 @@ from the project folder. It lists any missing file, says how many sounds
 went in and anything left out, and warns past 50 MB (GitHub refuses files
 over 100 MB: make it shorter rather than leave it out of the repo). A
 trailer of busy, detailed art (3D or pixel) can pass 32 MB, too big to
-publish to claude.ai: there, make it shorter.
+publish to claude.ai: set the manifest's `crf` to 23 (a third to a half
+smaller, a little softer) before cutting moments.
 
 **Watch it before calling it done:** pull out a frame every few seconds
 (`ffmpeg -ss <t> -i <video> -frames:v 1 <picture>`) and look at them, and

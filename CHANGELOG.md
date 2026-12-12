@@ -4,6 +4,19 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.12.3
+
+- Trailers: a clip can have its own `game_area` (or none), so one trailer
+  can crop each of a game's screens differently, and the manifest's `crf`
+  makes a busy trailer a third to a half smaller when it's too big to share.
+- Trailers: lessons from making 16 of them: routes timed by the wall clock,
+  a dry run before a long recording, and checking what "music off" also
+  silences.
+- Controllers: the press that shows the browser a controller only wakes it,
+  Xbox controllers are told apart from PlayStation ones (both call
+  themselves "Wireless Controller"), and play-tests can push the right
+  stick (`__pad.rightStick`). Lessons from adding controllers to 14 games.
+
 ## v2026.12.12.2
 
 - Stop-motion characters hold their last pose at the end of a one-off move

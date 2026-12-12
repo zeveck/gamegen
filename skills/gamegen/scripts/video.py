@@ -26,12 +26,14 @@ Manifest:
                                           then left out; a clip's recorded audio.wav is kept whole,
                                           so record with the game's music setting off)
   "fade": 0.3,                           (seconds, through black, between parts; 0 for cuts)
+  "crf": 18,                             (optional: picture quality; 23 makes a busy trailer a
+                                          third to a half smaller)
   "game_area": [655, 0, 610, 1080],      (optional: where the game is in the clips' frames, for a
                                           game narrower than the video, such as a portrait game
                                           in a wide trailer: it fills the height, over a blurred,
                                           darkened copy of itself)
   "parts": [
-    {"clip": ".gamegen/video/clips/01-pond", "from": 0.5, "to": 6},
+    {"clip": ".gamegen/video/clips/01-pond", "from": 0.5, "to": 6},   ("game_area" here: this clip's own)
     {"card": "Bloom Hop", "sub": "hop every pad · eat every fly", "seconds": 2.5},
     {"image": "game/social-card.jpg", "seconds": 3}
   ]
@@ -370,6 +372,7 @@ def main():
     c = m.get("colors", {})
     bg, fg, accent = colour(c.get("bg"), "#101114"), colour(c.get("text"), "#f2efe8"), colour(c.get("accent"), "#e0a030")
     fade = max(0.0, float(m.get("fade", 0.3)))
+    crf = min(35, max(14, int(m.get("crf", 18))))  # higher is smaller, softer: 23 makes a busy trailer a third to a half smaller
     music = m.get("music")
     parts = m.get("parts") or []
     if not parts:
@@ -460,11 +463,14 @@ def main():
         recorded = 0  # clips with their sound recorded whole
         bounds = []  # (first frame, frame count) per part, for the fades
 
-        area = m.get("game_area")
-        if area and not (isinstance(area, list) and len(area) == 4 and all(isinstance(v, (int, float)) for v in area)):
-            fail('"game_area" must be [x, y, width, height] in the clips\' frames')
+        def check_area(a):
+            if a and not (isinstance(a, list) and len(a) == 4 and all(isinstance(v, (int, float)) for v in a)):
+                fail('"game_area" must be [x, y, width, height] in the clips\' frames')
+            return a
 
-        def framed(im):
+        area = check_area(m.get("game_area"))  # a clip's own "game_area" overrides it; null for none
+
+        def framed(im, area):
             """The game area at full height, over a blurred, darkened copy that fills the rest."""
             from PIL import ImageFilter, ImageEnhance
             x, y, w, h = (int(v) for v in area)
@@ -480,12 +486,12 @@ def main():
             canvas.paste(fg, ((W - fg.width) // 2, 0))
             return canvas
 
-        def put(img_or_path, count=1):
+        def put(img_or_path, count=1, area=None):
             nonlocal n
             first = os.path.join(frames_dir, f"{n:06d}.jpg")
             if isinstance(img_or_path, str) and area:
                 with Image.open(img_or_path) as im:
-                    framed(im).save(first, quality=92)
+                    framed(im, area).save(first, quality=92)
             elif isinstance(img_or_path, str):
                 with Image.open(img_or_path) as im:
                     if im.size == (W, H) and im.format == "JPEG":
@@ -511,12 +517,13 @@ def main():
                 total = info.get("frames", 0)
                 a = max(0, round(float(part.get("from", 0)) * FPS))
                 b = min(total, round(float(part.get("to", total / FPS)) * FPS))
+                own = check_area(part["game_area"]) if "game_area" in part else area
                 for i in range(a, b):
                     src = os.path.join(d, f"{i:06d}.jpg")
                     if not os.path.isfile(src):
                         missing.append(src)
                         break
-                    put(src)
+                    put(src, area=own)
                 lo, hi = a / FPS, b / FPS
                 code_sounds += info.get("codeSounds", 0)
                 if info.get("audio"):  # everything the game's Web Audio made, recorded with the clip
@@ -590,7 +597,7 @@ def main():
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", os.path.join(frames_dir, "%06d.jpg"), "-i", mix,
              "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={bg},scale=out_range=tv,format=yuv420p",
-             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-r", str(FPS),
+             "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-r", str(FPS),
              "-c:a", "aac", "-b:a", "256k", "-ar", str(RATE), "-ac", "2", "-shortest", "-movflags", "+faststart", out])
         loud = run(["ffmpeg", "-v", "info", "-i", out, "-af", "volumedetect", "-vn", "-f", "null", "-"]).stderr
         peak = re.search(r"max_volume: (-?[\d.]+) dB", loud)

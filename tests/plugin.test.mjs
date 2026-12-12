@@ -606,6 +606,8 @@ test('--gamepad: PlayStation-first controller support, play-tested with a preten
   win.__pad.connect(); win.__pad.button(0, true); win.__pad.stick(1, 0);
   const pad = page.navigator.getGamepads()[0];
   assert.ok(pad.buttons[0].pressed && pad.axes[0] === 1 && pad.mapping === 'standard');
+  win.__pad.rightStick(0, -1);
+  assert.equal(page.navigator.getGamepads()[0].axes[3], -1, 'the right stick is axes 2 and 3');
   win.__pad.disconnect();
   assert.deepEqual(events, ['gamepadconnected', 'gamepaddisconnected']);
   assert.match(ref, /054c/, 'recognises Sony controllers by vendor id');
@@ -1683,6 +1685,29 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   assert.equal(narrow.status, 0, narrow.stderr);
   writeFileSync(join(dir, 'v.json'), JSON.stringify({ game_area: [1, 2], parts: [{ clip: '.gamegen/video/clips/01' }] }));
   assert.match(spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' }).stderr, /"game_area" must be \[x, y, width, height\]/);
+  // A clip's own game_area overrides the manifest's (null for none).
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ out: 'media/own.mp4', fade: 0, game_area: [500, 0, 280, 720],
+    parts: [{ clip: '.gamegen/video/clips/01', to: 0.5 }, { clip: '.gamegen/video/clips/01', to: 0.5, game_area: null }] }));
+  const own = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(own.status, 0, own.stderr);
+  const edge = (t) => spawnSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', join(dir, 'media/own.mp4'), '-frames:v', '1', '-vf', 'crop=2:2:10:540', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+    .stdout[2];
+  assert.ok(edge(0.2) < 80, 'the first clip is framed: its side is a darkened copy');
+  assert.ok(edge(0.8) > 100, 'the second clip, game_area null, fills the frame as it is');
+  writeFileSync(join(dir, 'v.json'), JSON.stringify({ parts: [{ clip: '.gamegen/video/clips/01', game_area: [1, 2] }] }));
+  assert.match(spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' }).stderr, /"game_area" must be \[x, y, width, height\]/);
+  // crf: higher is smaller (busy art, as noise here).
+  const busy = join(dir, '.gamegen/video/clips/busy');
+  mkdirSync(busy, { recursive: true });
+  spawnSync('python3', ['-c', "from PIL import Image\nfor i in range(15): Image.effect_noise((1280,720), 60+i).convert('RGB').save('%06d.jpg' % i)"], { cwd: busy });
+  writeFileSync(join(busy, 'clip.json'), JSON.stringify({ fps: 30, frames: 15, sounds: [] }));
+  const sized = (crf) => {
+    writeFileSync(join(dir, 'v.json'), JSON.stringify({ out: `media/crf${crf}.mp4`, ...(crf && { crf }), parts: [{ clip: '.gamegen/video/clips/busy' }] }));
+    const r = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return Number(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=bit_rate', '-of', 'csv=p=0', join(dir, `media/crf${crf}.mp4`)], { encoding: 'utf8' }).stdout);
+  };
+  assert.ok(sized(23) < sized(0) * 0.75, 'crf 23 makes a busy trailer much smaller than the default');
   // The trailer's page: the video, Play now and the walkthrough link, escaped.
   mkdirSync(join(dir, '.gamegen/trailer'), { recursive: true });
   writeFileSync(join(dir, '.gamegen/trailer/page.json'), JSON.stringify({ title: 'Test <Game>', about: 'Hop & bloom.', video: 'media/trailer.mp4',
