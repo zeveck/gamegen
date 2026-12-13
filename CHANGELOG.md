@@ -4,6 +4,13 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13.5
+
+- Stop-motion games draw their clay more efficiently: at most 1.5 pixels
+  per screen pixel on every device (not only phones), no edge smoothing done
+  twice under the lens, still screens drawn only when something changes, and
+  a step down in resolution when frames are slow (#65).
+
 ## v2026.12.13.4
 
 Fixes from a bug check of today's releases:

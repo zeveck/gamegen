@@ -432,6 +432,13 @@ test('3D guidance stays in 3d.md, so 2D games never load it', () => {
   }
 });
 
+test('stop-motion: drawing the clay efficiently (#65)', () => {
+  const sm = read(`${REFS}/stop-motion.md`);
+  assert.match(sm, /A pixel ratio of at most 1\.5 on every device, not only phones/);
+  assert.match(sm, /`antialias: false`: the lens smooths edges\s+itself/);
+  assert.match(sm, /Still screens \(the title, a scene, a story card\) draw only when\s+something changed/);
+});
+
 test('stop-motion: claygen scenes only where they suit the game, built from its own models (#64)', () => {
   const sm = read(`${REFS}/stop-motion.md`);
   assert.match(sm, /\*\*Scenes, only where they suit the game\.\*\*/);

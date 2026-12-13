@@ -154,8 +154,20 @@ instead of credits.
 - **The lens in play:** keep the tilt-shift blur low (`blur` 1 to 1.5) so the
   player can see what matters, with the vignette and grain on. Use the
   stronger blur only for the title screen and other still moments.
-- **Phones:** `applyClay(root, { prints: 0 })` (the fingerprints are the
-  costliest part), a pixel ratio of at most 1.5, and one shadow-casting
+- **Drawing efficiently** (claygen's runtime.md, "Drawing efficiently"): the
+  clay is worked out for every pixel, so a frame's cost grows with the pixels
+  drawn.
+  - A pixel ratio of at most 1.5 on every device, not only phones
+    (`renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))`).
+  - Create the renderer with `antialias: false`: the lens smooths edges
+    itself.
+  - Still screens (the title, a scene, a story card) draw only when
+    something changed: a new stop-motion frame, the camera moving, a
+    resize. During play, draw every frame as usual.
+  - If frames drawn back to back are more than about 25 ms apart (and
+    slower than the display's own pace), drop to a pixel ratio of 1 (then
+    `lens.setSize()`).
+- **Phones:** also `applyClay(root, { prints: 0 })` and one shadow-casting
   light with a 1024 shadow map.
 
 ## Scenes
@@ -189,7 +201,8 @@ with the rest of the kit:
     blur: 1.4, vignette: 0.3, grain: 0.015 })`;
   - on each new stop-motion frame: `world.seek(clock.t)` (seconds; it loops
     by itself) and `renderer.shadowMap.needsUpdate = true`;
-  - every frame: keep the lens on the heroes
+  - whenever it has changed (it's a still screen: see "Drawing
+    efficiently" above): keep the lens on the heroes
     (`p.copy(world.focusPoint).project(world.camera)`, then
     `lens.set({ focus: Math.min(0.9, Math.max(0.1, (p.y + 1) / 2)) })`) and
     draw with `lens.render(clock.frame)`;
