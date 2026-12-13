@@ -2,8 +2,10 @@
 
 Read this only for a stop-motion game: one made with `--stop-motion`, or
 whose request asked for claymation, stop-motion or clay figures (see
-SKILL.md). It's always a 3D game too, so 3d.md applies; this file says where
-stop-motion changes it, and wins where the two differ. Give both to the
+SKILL.md). Most are 3D games, and then 3d.md applies too; this file says
+where stop-motion changes it, and wins where the two differ. A 2D one
+(`3D: no`: clay sprites in a flat world) follows "2D stop-motion" below
+instead of 3d.md and the three.js sections. Give both to the
 design reviewers, the final reviewers and the polish reviewer along with
 their roles.
 
@@ -24,7 +26,9 @@ models, never ask for a Meshy key.
 
 ## Design
 
-3d.md's design section holds, with these changes:
+For a 3D one, 3d.md's design section holds, with these changes; a 2D one
+keeps the cast, the picture-first and the look below (warm light, soft
+clay colours), and takes its camera and layout from the 2D game it is:
 
 - **What moves how:** every character, creature and prop is a claygen
   puppet. It isn't limited to humanoids: a snail, a bird or a teapot can
@@ -100,9 +104,58 @@ textures), so a stop-motion game loads much faster than a meshgen one.
 audio cost money. Record each model's sculpting rounds in `design/ASSETS.md`
 instead of credits.
 
+## 2D stop-motion
+
+A 2D stop-motion game (`3D: no`) is an ordinary 2D game whose characters,
+creatures and props are clay sprites rendered from claygen models. It uses
+none of the three.js sections below; the art guidance in SKILL.md and
+asset-guide.md holds, with these changes.
+
+- **Sculpt as usual**, with the pictures and preview sheets above, then
+  render each model's clips as sprites:
+  `node <claygen skill folder>/claygen.cjs sprites <name> --clips idle,walk,jump --angle side --size 256 --out game/assets/sprites`.
+  Each clip becomes a strip of transparent frames, on twos, with the clay's
+  boil and the set's light in them: `<name>-<clip>.png`, or
+  `<name>-<clip>-<direction>.png` with `--dirs 4` (front, right, back,
+  left) or 8 (and the diagonals). `<name>.json` says the frame size, the
+  feet anchor (the same for every clip and direction), and for each clip its
+  frames, fps, whether it loops, and its files by direction. A model with no
+  clips gives one still, as a clip called `still`.
+- **Shadows:** each sprite has a soft contact shadow under its feet, which
+  stays on the ground when it jumps. A game that draws its own shadows
+  renders with `--no-shadow`.
+- **The angle the game is seen from:** `--angle side` with `--dirs 1` for a
+  side-scroller (the sprites face right; flip them for left, which flips
+  their light too, rarely noticed);
+  `--angle three-quarter` or `top` with `--dirs 4` (or 8) for top-down and
+  isometric games.
+- **Scenery and props:** a model with no clips renders as one still, so
+  platforms, trees and pickups can be clay too; or paint backgrounds to
+  match, in the same soft clay colours and warm light.
+- **Sizes:** `--size` is a frame's height in pixels: 256 suits a character
+  shown up to about that size; smaller sprites (64 to 128) for small
+  characters and props keep the files small. Never draw a sprite larger
+  than it was rendered.
+- **Clay sprites instead of anim8gen** for every clay character; anim8gen
+  stays for anything that isn't clay (when the request asks for a mix).
+- **Playing them:** show frame `Math.floor(t * fps) % frames` of the strip,
+  where `t` is the time since the clip started, and hold the last frame of
+  a one-shot (`loop` false). Switch clips on a frame boundary. Draw each
+  frame with its anchor at the character's feet, so nothing slides when
+  clips change.
+- **Scenes:** a 2D game shows a claygen scene (see "Scenes" below, for when
+  one helps) as its rendered still or looping WebP (`renders/still.png`,
+  `renders/loop.webp`), on a title or an ending screen; it has no three.js
+  to show the live one.
+- **Play-testing**, instead of the 3D play-testing below: the strips step on
+  twos, the feet stay on the ground between clips and directions, flipped
+  sprites face the right way, and no sprite shows a dark edge or a box
+  around it.
+
 ## Building for the web
 
-3d.md's rules hold, with these changes:
+For a 3D stop-motion game (a 2D one: see "2D stop-motion" above). 3d.md's
+rules hold, with these changes:
 
 - **The kit:** `node <claygen skill folder>/claygen.cjs kit game/vendor/claygen`
   copies claygen's kit and three.js r186 (with the addons it uses and
@@ -119,8 +172,9 @@ instead of credits.
   import map: the two plugins ship the same revision.
 - **Making it clay:** `claySet` for the lights (hide its backdrop in a game
   world: `set.backdrop.visible = false`), `setupRenderer`, and `applyClay`
-  once on each loaded model; `clone()` the result for more copies (they share
-  the clay materials). `applyClay` on the level's own shapes too, so the
+  once on each loaded model; `SkeletonUtils.clone(model)` (from
+  `three/addons/utils/SkeletonUtils.js`) for more copies, which keeps bending
+  limbs working (they share the clay materials). `applyClay` on the level's own shapes too, so the
   world is clay as well.
 - **Boil the puppets, not the set.** The boil (every clay surface shifting
   a little on each frame) belongs on the characters. A set that boils as
@@ -172,7 +226,8 @@ instead of credits.
 
 ## Scenes
 
-A scene is a claygen scene file (claygen's `references/scenes.md` describes
+(In a 3D game; a 2D one shows a scene's rendered still or loop: see "2D
+stop-motion".) A scene is a claygen scene file (claygen's `references/scenes.md` describes
 it: models placed by `on`, `in` and `against`, heroes, a room in clay, lights,
 a looping time) shown by the kit's `kit/scene.js`, which `claygen kit` copies
 with the rest of the kit:
@@ -202,10 +257,8 @@ with the rest of the kit:
   - on each new stop-motion frame: `world.seek(clock.t)` (seconds; it loops
     by itself) and `renderer.shadowMap.needsUpdate = true`;
   - whenever it has changed (it's a still screen: see "Drawing
-    efficiently" above): keep the lens on the heroes
-    (`p.copy(world.focusPoint).project(world.camera)`, then
-    `lens.set({ focus: Math.min(0.9, Math.max(0.1, (p.y + 1) / 2)) })`) and
-    draw with `lens.render(clock.frame)`;
+    efficiently" above): draw with `lens.render(clock.frame)`, having once
+    called `lens.track(world.focusPoint)` so the lens stays on the heroes;
   - on resize: `lens.setSize()`, then `world.frameShot(...)` again.
   A title screen stays on the framed shot; no orbit is needed in a game.
 - **When the game leaves the scene, put the renderer back:** the game's
@@ -220,7 +273,7 @@ with the rest of the kit:
 
 ## Play-testing
 
-3d.md's `step` and `quiet` work as they are, as long as the `StopClock` is
+For a 3D one (a 2D one: see "2D stop-motion"). 3d.md's `step` and `quiet` work as they are, as long as the `StopClock` is
 ticked in `update()`, not in `render()`. To jump straight to a moment,
 `clock.set(seconds)`. Look at screenshots for clay that reads as plastic
 (missing `applyClay`), scenery that pulses or crawls between frames (it

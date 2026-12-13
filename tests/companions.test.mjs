@@ -117,6 +117,10 @@ test('claygen: the commands, flags and files stop-motion games use', { skip }, (
   // Scenes (gamegen#64): the kit builds one from a scene file, and the guide describes the file.
   has(readFileSync(join(skillDir, 'kit/scene.js'), 'utf8'), ['export async function buildScene({ mod, load', 'frameShot(', 'seek(t', 'warnings(', 'focusPoint'], 'claygen\'s scene kit');
   has(readFileSync(join(skillDir, 'kit/clay.js'), 'utf8'), ['export function setupRenderer', 'export function clayShadow'], 'claygen\'s kit for scenes (shadows that boil: 2026.12.13.5)');
+  // 2D stop-motion (gamegen#63): clay sprites; and lens.track, which stop-motion.md uses for scenes.
+  has(run(cli, ['--help']), ['sprites', '--angle', '--dirs', '--no-shadow'], 'claygen sprites');
+  assert.ok(existsSync(join(skillDir, 'viewer/sprites.html')), 'claygen ships the sprite renderer');
+  has(readFileSync(join(skillDir, 'kit/lens.js'), 'utf8'), ['track'], 'claygen\'s lens.track');
   assert.ok(existsSync(join(skillDir, 'kit/scene-plan.js')) && existsSync(join(skillDir, 'references/scenes.md')), 'claygen ships scene-plan.js and scenes.md');
   // Its three.js is the same revision as meshgen's, so a game that uses both
   // keeps one copy.

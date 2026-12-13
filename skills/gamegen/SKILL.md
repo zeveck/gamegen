@@ -146,7 +146,7 @@ value) is the game description. Flags and defaults:
 | `--change` | change a finished game: the words after it say what, or GitHub issues (`#12`) (`references/change.md`) | off |
 | `--fix` | fix a finished game's GitHub issues: `#12 #15`, or `all` open ones, each sized to the issue (`references/change.md`) | off |
 | `--3d` | a 3D game, with models from meshgen | off: 2D |
-| `--stop-motion` | a stop-motion clay game: 3D, with models sculpted by claygen (`references/stop-motion.md`) | off |
+| `--stop-motion` | a stop-motion clay game, with models sculpted by claygen: 3D, or 2D with clay sprites when the request is 2D (`references/stop-motion.md`) | off |
 | `--publish` | put a finished web game online: optionally the address (`example.com`, a full host, or `github.io`) (`references/publish.md`) | off |
 | `--gallery` | with `--publish`: the GitHub repo of a gallery of their games, or `none` | none |
 | `--making-of` | the README also tells how the game was made; publishing includes `design/` | off |
@@ -173,9 +173,9 @@ the style of an old Game Boy game", "for Godot", "keep it tiny"). Honor them
 when no flag says otherwise. If a flag and the description disagree, the flag
 wins; note it in the design.
 
-**3D only when asked.** A game is 3D only with `--3d` or `--stop-motion`, or when the request
+**3D only when asked.** A game is 3D only with `--3d` or a 3D `--stop-motion` game (below), or when the request
 asks for 3D in so many words ("a 3D platformer", "in 3D"). A request that
-says 2D, or gives no sign either way, is 2D: that includes `--target godot`,
+says 2D, or gives no sign either way, is 2D (a clay one: see below): that includes `--target godot`,
 top-down, isometric, 2.5D and pixel art.
 
 If the request looks like it means 3D without saying so (with `--no-confirm`,
@@ -196,16 +196,14 @@ for a 2D game. Turning a finished 2D game into 3D is a new game: suggest one.
 
 **Stop-motion clay.** `--stop-motion`, or a request for claymation,
 stop-motion or clay figures, makes a stop-motion game: models sculpted in
-clay by claygen, with no Meshy key and no model costs. For now its world is
-always three-dimensional. If the request asks for clay on a flat world
-("claymation on a 2D world", "clay sprites"), say stop-motion can't be flat
-yet, and ask: stop-motion seen side-on, or a 2D game without clay? (With
-`--no-confirm`, make it stop-motion seen side-on, and say so.) A flat option
-is planned (github.com/zeveck/gamegen/issues/63). Every model comes from
+clay by claygen, with no Meshy key and no model costs. When the request asks
+for a flat world ("a 2D claymation platformer", "clay sprites"), it's a 2D
+game, with claygen's models rendered as clay sprites; otherwise, and when the
+request doesn't say, its world is three-dimensional. Every model comes from
 claygen, unless the request asks for a mix (Meshy characters in a clay
-world, say): only then meshgen too, and its key. Write `Stop-motion: yes`
-with `3D: yes` in the settings, and read `references/stop-motion.md` along
-with `references/3d.md`; never read it for any other game. Turning a
+world, say): only then meshgen too, and its key. Write `Stop-motion: yes`,
+and `3D: yes` or `3D: no`, in the settings; read `references/stop-motion.md`,
+and `references/3d.md` too when it isn't flat; never read it for any other game. Turning a
 finished game into stop-motion is a new game.
 
 **Where the game goes.** With `--out`, use that folder. Otherwise, make the

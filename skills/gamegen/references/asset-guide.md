@@ -39,7 +39,7 @@ same way you do: load the skill (`imagegen2`, `nanogen`, `anim8gen`,
 | Sound effects | audiogen `sfx` | One per action; `--loop` for ambience |
 | Voice lines (rarely needed) | audiogen `voice` | Short barks only |
 | 3D models and characters (3D games only) | meshgen | See 3d.md |
-| Clay models and characters (stop-motion games only) | claygen | See stop-motion.md |
+| Clay models and characters (stop-motion games only) | claygen | See stop-motion.md. In a 2D one, clay sprites rendered by claygen take anim8gen's place for clay characters |
 | Text: titles, scores, menus, dialogue | code | Draw text in code with a bundled font, never inside generated images |
 
 If only one image tool has a key, use it for everything. Without

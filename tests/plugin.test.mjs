@@ -432,6 +432,22 @@ test('3D guidance stays in 3d.md, so 2D games never load it', () => {
   }
 });
 
+test('stop-motion in 2D: clay sprites from claygen, instead of anim8gen for clay characters (#63)', () => {
+  const sm = read(`${REFS}/stop-motion.md`);
+  assert.match(sm, /## 2D stop-motion/);
+  assert.match(sm, /claygen\.cjs sprites <name>/);
+  assert.match(sm, /--angle side` with `--dirs 1` for a\s+side-scroller/);
+  assert.match(sm, /\*\*Clay sprites instead of anim8gen\*\*/);
+  for (const fact of ['`--no-shadow`', '`<name>-<clip>-<direction>.png`', 'a clip called `still`', 'flips\n  their light too', 'renders/loop.webp']) assert.ok(sm.includes(fact), fact);
+  assert.match(sm, /## Play-testing\n\nFor a 3D one \(a 2D one: see "2D stop-motion"\)/);
+  assert.match(sm, /A 2D one\s+\(`3D: no`/);
+  assert.match(sm, /`SkeletonUtils\.clone\(model\)`/, 'copies keep bending limbs working');
+  assert.match(sm, /lens\.track\(world\.focusPoint\)/);
+  assert.match(read(`${REFS}/asset-guide.md`), /clay sprites rendered by claygen take anim8gen's place/);
+  assert.doesNotMatch(read(`${REFS}/help.md`), /For now, stop-motion games are 3D/);
+  assert.doesNotMatch(read('README.md'), /3D for now/);
+});
+
 test('stop-motion: drawing the clay efficiently (#65)', () => {
   const sm = read(`${REFS}/stop-motion.md`);
   assert.match(sm, /A pixel ratio of at most 1\.5 on every device, not only phones/);
@@ -450,14 +466,16 @@ test('stop-motion: claygen scenes only where they suit the game, built from its 
   for (const step of ['setupRenderer(renderer, world.set)', 'clayLens(renderer, world.scene, world.camera', 'world.seek(clock.t)', 'shadowMap.needsUpdate = true', 'world.focusPoint', 'lens.setSize()', "Don't use the kit's `startScenePage`"]) assert.ok(sm.includes(step), step);
 });
 
-test('stop-motion: clay from claygen, 3D for now, guidance only in stop-motion.md', () => {
-  // The gate: plain words turn it on, a 2D clay request is asked about, and
-  // meshgen joins only when asked for.
+test('stop-motion: clay from claygen, 3D or 2D, guidance only in stop-motion.md', () => {
+  // The gate: plain words turn it on, a 2D clay request makes a 2D game with
+  // clay sprites (#63), one that doesn't say stays 3D, and meshgen joins only
+  // when asked for.
   assert.match(skill, /`--stop-motion`, or a request for claymation,\s+stop-motion or clay figures/);
-  assert.match(skill, /stop-motion can't be flat\s+yet, and ask/);
-  assert.match(skill, /github\.com\/zeveck\/gamegen\/issues\/\d+/);
+  assert.match(skill, /for a flat world \("a 2D claymation platformer", "clay sprites"\), it's a 2D\s+game, with claygen's models rendered as clay sprites/);
+  assert.match(skill, /otherwise, and when the\s+request doesn't say, its world is three-dimensional/);
+  assert.doesNotMatch(skill, /can't be flat/);
   assert.match(skill, /Every model comes from\s+claygen, unless the request asks for a mix/);
-  assert.match(skill, /read `references\/stop-motion\.md` along\s+with `references\/3d\.md`/);
+  assert.match(skill, /read `references\/stop-motion\.md`,\s+and `references\/3d\.md` too when it isn't flat/);
   assert.match(read(`${REFS}/3d.md`), /stop-motion\.md/);
   const sm = read(`${REFS}/stop-motion.md`);
   // What claygen taught: picture first, no crossfade, seek from the clip's

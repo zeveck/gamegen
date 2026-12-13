@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13.6
+
+- 2D stop-motion games (#63): ask for a 2D clay game ("a 2D claymation
+  platformer", "clay sprites") and gamegen makes one, with the characters
+  sculpted in clay as usual and rendered as clay sprites, on twos, with soft
+  shadows under their feet. Clay is 3D unless the request says 2D. Needs
+  claygen 2026.12.13.12 or newer.
+- 3D stop-motion games copy models in a way that keeps bending limbs working,
+  and keep a scene's lens on its characters with claygen's `lens.track`.
+
 ## v2026.12.13.5
 
 - Stop-motion games draw their clay more efficiently: at most 1.5 pixels

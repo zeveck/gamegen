@@ -584,11 +584,11 @@ they cost nothing and need no extra key; only the pictures they're sculpted
 from cost a few cents each. Sculpting takes time, though (about a quarter of
 an hour for each character), so a stop-motion game has a small cast.
 
-For now, stop-motion games are 3D (they can still be played side-on, like a
-platformer). If you ask for clay on a flat 2D world, gamegen says so and
-asks what you'd like. Every model is clay, unless you ask for a mix, such as
-"Meshy characters in a clay world": that also uses meshgen, and needs the
-Meshy key that `--3d` games do.
+Stop-motion games are 3D unless you ask for 2D ("a 2D claymation
+platformer", "clay sprites"): then the clay characters become sprites,
+rendered from the sculpted models, in a flat 2D world. Every model is clay,
+unless you ask for a mix, such as "Meshy characters in a clay world": that
+also uses meshgen, and needs the Meshy key that `--3d` games do.
 
 ## --no-confirm
 
