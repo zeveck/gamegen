@@ -49,6 +49,15 @@ models, never ask for a Meshy key.
 The Builder reviewer checks the cast is small enough to sculpt well, and
 that every clip the design needs is in the asset list.
 
+- **Scenes, only where they suit the game.** claygen can put several models
+  together in a little clay set (a "scene"): a title screen that's a diorama
+  of the game's world, a story card between chapters, an ending tableau.
+  Decide per game whether a moment like that would help; most games need
+  none, and none is the default. When one does, the design names the moment,
+  the models in it (from the game's own cast and props, so nothing extra is
+  sculpted) and the room or set around them. See "Scenes" below for building
+  one.
+
 ## Assets
 
 **Picture first, always.** Before sculpting a model, make a claymation
@@ -149,6 +158,47 @@ instead of credits.
   costliest part), a pixel ratio of at most 1.5, and one shadow-casting
   light with a 1024 shadow map.
 
+## Scenes
+
+A scene is a claygen scene file (claygen's `references/scenes.md` describes
+it: models placed by `on`, `in` and `against`, heroes, a room in clay, lights,
+a looping time) shown by the kit's `kit/scene.js`, which `claygen kit` copies
+with the rest of the kit:
+
+- Put the scene file in the game (`src/scenes/title.scene.js`), using the
+  game's own models by name.
+- Build it with `buildScene({ mod, load })`. Give it its own copies of the
+  models: `load(name)` loads the GLB again with its own `GLTFLoader` (it
+  comes from the browser's cache, so it's quick), because `buildScene`
+  places, sizes and clays what it's given, which would change the game's own
+  copy.
+- A scene is its own world: `buildScene` returns `world.scene`,
+  `world.camera` and `world.set` (its own lights), separate from the game's.
+  Don't mix the two sets of lights; while the scene is on screen, draw only
+  it. Don't use the kit's `startScenePage`: that's a whole page, with its own
+  renderer and loop.
+- Showing it, with the game's renderer (as claygen's own scene page does):
+  - when it comes on screen: `setupRenderer(renderer, world.set)` (its
+    exposure can differ from the game's: set the game's back when it
+    leaves), `renderer.shadowMap.autoUpdate = false`,
+    `world.frameShot(world.camera, width / height)`, and a lens for it,
+    `clayLens(renderer, world.scene, world.camera, { focus: 0.5, band: 0.22,
+    blur: 1.4, vignette: 0.3, grain: 0.015 })`;
+  - on each new stop-motion frame: `world.seek(clock.t)` (seconds; it loops
+    by itself) and `renderer.shadowMap.needsUpdate = true`;
+  - every frame: keep the lens on the heroes
+    (`p.copy(world.focusPoint).project(world.camera)`, then
+    `lens.set({ focus: Math.min(0.9, Math.max(0.1, (p.y + 1) / 2)) })`) and
+    draw with `lens.render(clock.frame)`;
+  - on resize: `lens.setSize()`, then `world.frameShot(...)` again.
+  A title screen stays on the framed shot; no orbit is needed in a game.
+- When the game leaves the scene, remove it and dispose of its geometry and
+  materials, so the clay it made isn't left boiling.
+- It costs a second or two to build and its models' triangles while it's
+  shown: keep a scene to the moments it's for, and its cast to what's on
+  screen. In a dev build, log `world.warnings().warnings` (floating models,
+  models out of the shot) and fix them like any other bug.
+
 ## Play-testing
 
 3d.md's `step` and `quiet` work as they are, as long as the `StopClock` is
@@ -157,4 +207,6 @@ ticked in `update()`, not in `render()`. To jump straight to a moment,
 (missing `applyClay`), scenery that pulses or crawls between frames (it
 boils like a puppet: compare two frames of a still screen), clips blending smoothly (a crossfade), a puppet frozen
 mid-clip or starting a loop mid-cycle (seeking with the clock's own time),
-and a blur that hides the action.
+and a blur that hides the action. A scene (if the game has one): screenshot
+its screen, and check `world.warnings()` is empty and nothing floats, sinks
+or is cut off.

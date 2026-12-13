@@ -4,6 +4,14 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13.3
+
+- Stop-motion games can show a little clay scene where it suits the game, as
+  a title screen that's a diorama of the game's world, a story card between
+  chapters, or an ending tableau, built from the game's own models. It's a
+  choice made per game, never the default (#64). Needs claygen 2026.12.13.5
+  or newer.
+
 ## v2026.12.13.2
 
 - Web games download each file once. On a first visit the offline copy

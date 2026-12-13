@@ -114,6 +114,10 @@ test('claygen: the commands, flags and files stop-motion games use', { skip }, (
     'export function applyClay', 'export function claySet', 'still'], 'claygen\'s kit');
   // The set doesn't boil (claygen#9): stop-motion.md tells games so.
   assert.match(readFileSync(join(skillDir, 'kit/clay.js'), 'utf8'), /export const STILL_BOIL = 0;/, 'claygen\'s set does not boil');
+  // Scenes (gamegen#64): the kit builds one from a scene file, and the guide describes the file.
+  has(readFileSync(join(skillDir, 'kit/scene.js'), 'utf8'), ['export async function buildScene({ mod, load', 'frameShot(', 'seek(t', 'warnings(', 'focusPoint'], 'claygen\'s scene kit');
+  has(readFileSync(join(skillDir, 'kit/clay.js'), 'utf8'), ['export function setupRenderer', 'export function clayShadow'], 'claygen\'s kit for scenes (shadows that boil: 2026.12.13.5)');
+  assert.ok(existsSync(join(skillDir, 'kit/scene-plan.js')) && existsSync(join(skillDir, 'references/scenes.md')), 'claygen ships scene-plan.js and scenes.md');
   // Its three.js is the same revision as meshgen's, so a game that uses both
   // keeps one copy.
   const revision = (file) => readFileSync(file, 'utf8').match(/REVISION\s*=\s*["'](\d+)/)[1];

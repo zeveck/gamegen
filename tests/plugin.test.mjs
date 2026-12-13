@@ -432,6 +432,15 @@ test('3D guidance stays in 3d.md, so 2D games never load it', () => {
   }
 });
 
+test('stop-motion: claygen scenes only where they suit the game, built from its own models (#64)', () => {
+  const sm = read(`${REFS}/stop-motion.md`);
+  assert.match(sm, /\*\*Scenes, only where they suit the game\.\*\*/);
+  assert.match(sm, /most games need\s+none, and none is the default/);
+  assert.match(sm, /## Scenes[\s\S]*buildScene\(\{ mod, load \}\)[\s\S]*its own copies of the\s+models/);
+  assert.match(sm, /world\.warnings\(\)\.warnings/);
+  for (const step of ['setupRenderer(renderer, world.set)', 'clayLens(renderer, world.scene, world.camera', 'world.seek(clock.t)', 'shadowMap.needsUpdate = true', 'world.focusPoint', 'lens.setSize()', "Don't use the kit's `startScenePage`"]) assert.ok(sm.includes(step), step);
+});
+
 test('stop-motion: clay from claygen, 3D for now, guidance only in stop-motion.md', () => {
   // The gate: plain words turn it on, a 2D clay request is asked about, and
   // meshgen joins only when asked for.
