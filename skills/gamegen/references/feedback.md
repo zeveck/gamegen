@@ -30,8 +30,11 @@ Reports are filed by the player, from their own GitHub account. That means:
 
 - **A GitHub account.** The form says so before they submit ("Opens GitHub to
   finish your report"), so nobody is surprised.
-- **A public repo with issues turned on.** Players can't open issues in a
-  private repo. The button only works once the game is published (it needs
+- **A repo with issues turned on that they can see.** In a public repo,
+  that's anyone. In a private repo, only people with access to it can file a
+  report (others get a GitHub page they can't open), which suits a developer
+  or testers playing it before it goes public: it's kept, with a warning (see
+  "Publishing"). The button only works once the game is published (it needs
   the repo's name), so until then it isn't shown at all.
 
 ## Building it
@@ -160,12 +163,14 @@ testers.
 
 ## Publishing
 
-Publishing (publish.md) sets it up: in a public repo it fills in
-`repo="<owner>/<repo>"` and adds the issue form
+Publishing (publish.md) sets it up, in a public or a private repo: it fills
+in `repo="<owner>/<repo>"` and adds the issue form
 (`${CLAUDE_SKILL_DIR}/templates/feedback/bug.yml`) in step 3, item 7, then
 creates the `bug` and `player-report` labels and checks issues are on once
-the repo exists (after step 4.1, or "Updating" step 3). A private repo
-leaves `repo` empty: no button and no shortcut.
+the repo exists (after step 4.1, or "Updating" step 3). In a private repo,
+the confirmation and the report warn that only people with access to it can
+file a report; with `Feedback: hidden`, the warning goes with the `?feedback`
+link. Only `--feedback off`, or the person saying so, takes it out.
 
 ## Play-testing it
 

@@ -586,9 +586,10 @@ video described and make the mp4 (`references/video.md`).
    to run it.
    With `--making-of`, also how it was made: every request in
    `design/STATUS.md`, exactly as typed, and what gamegen and each plugin did.
-   Here and in the game's own credits, credit the person by the name
+   Here and on the game's Credits screen, credit the person by the name
    `publish.sh credit` gave (in `design/STATUS.md`), or leave the line out if
-   it gave none.
+   it gave none. Never put the credit on the title screen, the win or ending
+   screen, or the preview pictures unless the person asks for it there.
 3. **Add the GitHub Pages workflow** (web games) from
    `references/web-target.md`, so publishing is just a push and a switch. If
    the game folder is inside a git repository, put it at that repository's

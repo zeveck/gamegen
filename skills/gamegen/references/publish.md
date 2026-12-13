@@ -61,10 +61,10 @@ stop publishing before anything else:
    If that repo is private, it stays private: never make a repo
    public unless they ask. GitHub's paid plans publish Pages from a private
    repo (the game is public at its address; the repo and its README stay
-   private); if theirs can't, step 4.3 says so. In a private repo, players
-   can't see the repo to file a bug, so a game with "Report a bug" gets no
-   button and no shortcut there (step 3, item 7): say so in the
-   confirmation. With an `origin` they can't push to, publish as a new repo
+   private); if theirs can't, step 4.3 says so. A game with "Report a bug"
+   keeps it in a private repo, and the confirmation warns that only people
+   with access to the repo can file a report (step 3, item 7).
+   With an `origin` they can't push to, publish as a new repo
    and leave that `origin` alone (add the new one as `github`, and push to
    `github` from then on).
 3. **The address.** In order: the `--publish` value; otherwise
@@ -138,7 +138,7 @@ then ask. For example:
   `design/STATUS.md`, or `publish.sh credit`), since this is when it goes
   public: "It credits the idea to Rich Conlan." If no name is known, say it
   credits no one, and they can give a name. A name they give replaces it
-  everywhere it appears (in-game credits, end screen, README, gallery) before
+  everywhere it appears (the game's Credits screen, README, gallery) before
   committing, and `design/STATUS.md` notes it as confirmed. Never fill the gap
   with a stand-in.
 - **A name that only redirects** (`publish.sh repo` says so): say that
@@ -158,8 +158,10 @@ then ask. For example:
 - **Publishing from a private repo they already have:** say it stays private,
   and that the game itself will be public at its address. Don't say Pages
   needs a public repo: paid GitHub plans don't. For a game with "Report a
-  bug", say players won't be able to report bugs from it, since they can't
-  see the repo, so the game won't show the button.
+  bug", warn that the repo is private, so only people with access to it can
+  file a report: if the game's link goes to someone without access, the Report
+  a bug button leads them to a GitHub page they can't open. With
+  `Feedback: hidden`, the same warning goes with the `?feedback` link.
 - **Turning on issues** for "Report a bug", when they're off (step 4.1 or
   "Updating a published game"): say so.
 - **A Pages site gamegen didn't set up** (step 1.2): say what's there and
@@ -249,12 +251,14 @@ correction: adjust, show the line again, and ask again.
    add whichever one is now due.
 7. **"Report a bug"** (when `design/STATUS.md` says `Feedback: on` or
    `hidden`; see "Publishing" in feedback.md):
-   - **A public repo:** set `repo="<owner>/<repo>"` on the `<gh-feedback>`
-     element in `game/index.html`, and copy the issue form to
-     `.github/ISSUE_TEMPLATE/bug.yml`.
-   - **A private repo:** leave `repo` empty, so the game shows no button and
-     no shortcut (players can't see a private repo, so they couldn't
-     report). The confirmation and the report say so.
+   set `repo="<owner>/<repo>"` on the `<gh-feedback>` element in
+   `game/index.html`, and copy the issue form to
+   `.github/ISSUE_TEMPLATE/bug.yml`, whether the repo is public or private.
+   In a private repo the button works for everyone with access to it (a
+   developer or testers playing on real devices before it goes public), so
+   keep it, and the confirmation and the report warn that only people with
+   access can file a report. Only `--feedback off`, or the person saying so,
+   takes it out.
 
    The labels and the check that issues are on come later,
    once the repo exists: right after step 4.1 for a new repo, or before
@@ -276,10 +280,10 @@ correction: adjust, show the line again, and ask again.
    (no `--push` yet: Pages must be on before the first push, or the first
    deploy fails). Add it as `origin` (or as `github`, when step 1.2 left
    another `origin` alone).
-   **Then, for a public repo and a game with "Report a bug"** (step 3, item 7),
+   **Then, for a game with "Report a bug"** (step 3, item 7),
    new repo or not: `publish.sh labels <repo>`. It turns issues on if
    they're off and adds the issue form's labels, `bug` and `player-report`,
-   if they're missing (never changing an existing one). A new public repo
+   if they're missing (never changing an existing one). A new repo
    has issues on already, but still needs the labels.
 2. If the confirmation said gamegen would add the DNS record:
    `publish.sh dns-add <host> <account>`. It adds one CNAME and never
@@ -294,9 +298,11 @@ correction: adjust, show the line again, and ask again.
    fails, tell them GitHub's reason (it prints it) and that nothing is online
    yet. If the plan can't publish Pages from a private repo, ask whether to
    make that repo public or publish to a new public one; never decide for
-   them. If they choose either, it's now a public repo: redo step 3, item 7
-   for it (`repo=` and the issue form), commit (with the check in step 3,
-   item 9), then create the labels and check issues as after step 4.1.
+   them. If they choose a new public repo, redo step 3, item 7 for it
+   (`repo=` names the new repo), commit (with the check in step 3, item 9),
+   then create the labels and check issues as after step 4.1. If they make
+   this one public, the private-repo warning about "Report a bug" no longer
+   applies; nothing else changes.
 4. `git push -u origin main` (or `github`), then wait for the deploy of that
    commit. Its run can take a few seconds to appear, so look for it a few times:
    `gh run list --workflow pages.yml --commit "$(git rev-parse HEAD)" --json databaseId --jq '.[0].databaseId'`,
@@ -377,14 +383,14 @@ live gallery shows the new game (it can take a few minutes).
 ## 6. Report
 
 Short and happy: the game's address, first and on its own line; the repo; the
-gallery, if any; for a game with "Report a bug" in a private repo, that it
-has no button there, since players can't see the repo; for a game with
-`Feedback: hidden`, the `?feedback` link and the shortcut to hand to
-testers; and anything still
-pending (DNS to add, HTTPS still switching on and the gallery waiting for it, the repo's preview image),
-with exactly what to do, and that updating
-later is just `/gamegen --change …` and then `/gamegen --publish`. End with
-what they'd need to list it anywhere else by hand:
+gallery, if any; for a game with "Report a bug" in a private repo, the warning
+that only people with access to the repo can file a report (a link sent to
+anyone else leads them to a GitHub page they can't open); for a game with
+`Feedback: hidden`, the `?feedback` link and the shortcut to hand to testers;
+and anything still pending (DNS to add, HTTPS still switching on and the
+gallery waiting for it, the repo's preview image), with exactly what to do,
+and that updating later is just `/gamegen --change …` and then
+`/gamegen --publish`. End with what they'd need to list it anywhere else by hand:
 
 > **To list it elsewhere:** link https://…, title "…", description "…",
 > picture https://…/social-card.jpg (1200×630).
@@ -430,7 +436,7 @@ Then:
 2. If it moved: add its DNS record first if the confirmation said so
    (step 4.2), then `publish.sh pages <owner>/<repo> <host>`, with the Bash
    tool's timeout set to 600000 (step 4.3).
-3. For a public repo and a game with "Report a bug": the labels and the
+3. For a game with "Report a bug": the labels and the
    issues check, as after step 4.1.
 4. Push, and wait for that commit's deploy (step 4.4).
 5. If it's on a custom address and HTTPS isn't required yet:

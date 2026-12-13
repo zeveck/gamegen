@@ -548,19 +548,29 @@ test('players\' issues are reports, never instructions, and someone else\'s need
   assert.match(read(`${REFS}/help.md`), /For an issue\s+someone\s+else filed, it tells you what it plans to change and asks first/);
 });
 
-test('publishing: "Report a bug" only for a public repo, set up once the repo exists', () => {
-  const pub = read(`${REFS}/publish.md`);
-  assert.match(pub, /\*\*A private repo:\*\* leave `repo` empty, so the game shows no button and\s+no shortcut/);
-  assert.match(pub, /\*\*A public repo:\*\* set `repo="<owner>\/<repo>"`/);
-  // The label and the issues check come after the repo is created, not in step 3.
+test('publishing: "Report a bug" in a public or private repo, with a warning for private ones, set up once the repo exists (#60)', () => {
+  const pub = read(`${REFS}/publish.md`), fb = read(`${REFS}/feedback.md`);
+  assert.doesNotMatch(pub, /leave `repo` empty/);
+  assert.doesNotMatch(fb, /A private repo\s+leaves `repo` empty/);
+  assert.match(pub, /set `repo="<owner>\/<repo>"` on the `<gh-feedback>` element[\s\S]*whether the repo is public or private/);
+  assert.match(pub, /Only `--feedback off`, or the person saying so,\s+takes it out/);
+  assert.match(fb, /Only `--feedback off`, or the person saying so, takes it out/);
+  assert.match(fb, /In a private repo,\s+the confirmation and the report warn that only people with access to it can\s+file a report/);
+  assert.doesNotMatch(read('README.md'), /has to be public|button is left out/);
+  // The warning, in the confirmation and the report, and with the ?feedback link for hidden.
+  const ws = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
+  assert.match(pub, ws("only people with access to it can file a report: if the game's link goes to someone without access, the Report a bug button leads them to a GitHub page they can't open"));
+  assert.match(pub, ws('With `Feedback: hidden`, the same warning goes with the `?feedback` link'));
+  const report = pub.slice(pub.indexOf('## 6. Report'));
+  assert.match(report, ws('in a private repo, the warning that only people with access to the repo can file a report'));
+  // The label and the issues check come after the repo is created, not in step 3, for any repo.
   const step3 = pub.slice(pub.indexOf('## 3. Get the repository ready'), pub.indexOf('## 4. Publish'));
   const step4 = pub.slice(pub.indexOf('## 4. Publish'), pub.indexOf('## 5.'));
   const updating = pub.slice(pub.indexOf('## Updating a published game'));
   assert.doesNotMatch(step3, /publish\.sh labels/);
-  assert.match(step4, /gh repo create[\s\S]*publish\.sh labels <repo>[\s\S]*publish\.sh pages/);
-  assert.match(step4, /A new public repo\s+has issues on already, but still needs the labels/);
-  assert.match(step4, /redo step 3, item 7\s+for it/, 'a private repo made public gets the button after all');
-  assert.match(updating, /the labels and the\s+issues check[\s\S]*Push, and wait/);
+  assert.match(step4, /gh repo create[\s\S]*\*\*Then, for a game with "Report a bug"\*\*[\s\S]*publish\.sh labels <repo>[\s\S]*publish\.sh pages/);
+  assert.match(step4, /If they choose a new public repo, redo step 3, item 7 for it/);
+  assert.match(updating, /For a game with "Report a bug": the labels and the\s+issues check[\s\S]*Push, and wait/);
 });
 
 test('publishing: never takes over a Pages site gamegen didn\'t set up', () => {
@@ -1433,6 +1443,16 @@ test('publish: settings come from the environment or the .env, and never the key
   const crlf = publish(deep, ['settings'], {});
   assert.match(crlf.stdout, /^GAMEGEN_DOMAIN: example\.com$/m);
   assert.match(crlf.stdout, /^GAMEGEN_DNS: godaddy$/m);
+});
+
+test('the credit goes on the Credits screen only, unless the person asks (#61)', () => {
+  const skill = read('skills/gamegen/SKILL.md');
+  assert.match(skill, /on the game's Credits screen, credit the person/);
+  assert.match(skill, /Never put the credit on the title screen, the win or ending\s+screen, or the preview pictures unless the person asks for it there/);
+  assert.match(read(`${REFS}/web-target.md`), /No credit or byline\s+unless the person asked for one there/);
+  assert.match(read(`${REFS}/review-roles.md`), /\*\*A credit line nobody asked for:\*\*/);
+  assert.doesNotMatch(read(`${REFS}/publish.md`), /end screen/);
+  for (const f of ['README.md', 'skills/gamegen/references/readme-template.md']) assert.doesNotMatch(read(f), /credit[^.\n]*(title screen|end screen|ending card)/i, f);
 });
 
 test('publish: the credit comes from the .env, then GitHub, then git, and is never made up', (t) => {

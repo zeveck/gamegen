@@ -246,7 +246,8 @@ understand it:
   1. Write `design/social-card.html`: a 1200x630 page with the game's title
      art or a striking screenshot as the background, the main character, and
      the game's name in its own font and colors (load them from `game/` with
-     relative paths). Keep the name large, and keep it and anything
+     relative paths), and the tagline if it has one. No credit or byline
+     unless the person asked for one there. Keep the name large, and keep it and anything
      important inside the middle 1040x560 or so, with only background
      outside: link previews (Teams, Slack, phones) crop to their own shapes.
   2. Screenshot it with `playwright-cli` at exactly 1200x630: serve the

@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13
+
+- The credit ("A game by …") goes on the game's Credits screen only. It no
+  longer turns up on the title screen, the ending screen or the preview
+  pictures unless you ask for it there, and the polish review looks for one
+  that slipped in (#61).
+- "Report a bug" stays in games published to a private repo. Only people with
+  access to the repo can file a report, so gamegen warns you about that when
+  it publishes, instead of taking the button out (#60).
+
 ## v2026.12.12.6
 
 - In stop-motion games the scenery doesn't shimmer at all now, only the

@@ -223,6 +223,10 @@ The polish checklist:
   anything that shows for a frame or two between two screens. Read the
   debug hook's frame log, as playtest-guide.md's "Screen changes, frame by
   frame" says; screenshots can't show it.
+- **A credit line nobody asked for:** "A game by …" on the title screen, the
+  win or ending screen, or the preview pictures (the social card, the GitHub
+  preview image). The credit belongs on the Credits screen only, unless the
+  person asked for it somewhere else.
 - **Anything else that looks unfinished.**
 
 Use the same finding format, with the screen, the size and a screenshot for
