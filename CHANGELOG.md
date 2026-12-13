@@ -4,6 +4,18 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13.7
+
+Fixes from a bug check of 2D stop-motion:
+
+- Clay sprites in a platformer are made without their own shadow, and the
+  game draws one on the ground, so a jumping character no longer carries
+  its shadow into the air.
+- The sprites command finds the game's models, and a 2D game no longer
+  ships the 3D model files it doesn't use.
+- A 2D clay game keeps its stop-motion guidance when it's continued or
+  changed later, and reviewers get it too.
+
 ## v2026.12.13.6
 
 - 2D stop-motion games (#63): ask for a 2D clay game ("a 2D claymation

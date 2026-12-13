@@ -5,9 +5,9 @@ whose request asked for claymation, stop-motion or clay figures (see
 SKILL.md). Most are 3D games, and then 3d.md applies too; this file says
 where stop-motion changes it, and wins where the two differ. A 2D one
 (`3D: no`: clay sprites in a flat world) follows "2D stop-motion" below
-instead of 3d.md and the three.js sections. Give both to the
-design reviewers, the final reviewers and the polish reviewer along with
-their roles.
+instead of 3d.md and the three.js sections. Give this file (and 3d.md, for a
+3D one) to the design reviewers, the final reviewers and the polish reviewer
+along with their roles.
 
 The models come from **claygen**: characters, creatures and props sculpted
 in code from soft shapes, with lumps, thumb dents and finger marks, posed
@@ -84,8 +84,9 @@ node <claygen skill folder>/claygen.cjs make .gamegen/clay/hero.model.js --heigh
 
 Use `--draft` while iterating, and make the last round without it. Give each
 `make` a 5-minute time limit. Each model gets a folder with `<name>.glb`,
-`claygen.json`, `preview/sheet.png` and `source/`. Copy only the accepted
-`<name>/<name>.glb` to `game/assets/models/`.
+`claygen.json`, `preview/sheet.png` and `source/`. In a 3D game, copy only
+the accepted `<name>/<name>.glb` to `game/assets/models/`; a 2D one copies
+no `.glb` (it uses the sprites rendered from them, below).
 
 **Look at every preview sheet** and check it against claygen's checklist:
 it reads as clay at first glance, matches its picture, stands on the floor
@@ -113,7 +114,7 @@ asset-guide.md holds, with these changes.
 
 - **Sculpt as usual**, with the pictures and preview sheets above, then
   render each model's clips as sprites:
-  `node <claygen skill folder>/claygen.cjs sprites <name> --clips idle,walk,jump --angle side --size 256 --out game/assets/sprites`.
+  `node <claygen skill folder>/claygen.cjs sprites <name> --dir <game>/.gamegen/candidates/models --clips idle,walk,jump --angle side --size 256 --out <game>/game/assets/sprites`.
   Each clip becomes a strip of transparent frames, on twos, with the clay's
   boil and the set's light in them: `<name>-<clip>.png`, or
   `<name>-<clip>-<direction>.png` with `--dirs 4` (front, right, back,
@@ -121,9 +122,12 @@ asset-guide.md holds, with these changes.
   feet anchor (the same for every clip and direction), and for each clip its
   frames, fps, whether it loops, and its files by direction. A model with no
   clips gives one still, as a clip called `still`.
-- **Shadows:** each sprite has a soft contact shadow under its feet, which
-  stays on the ground when it jumps. A game that draws its own shadows
-  renders with `--no-shadow`.
+- **Shadows:** each frame has a soft contact shadow painted under the feet,
+  so it moves with the sprite. That suits characters that stay on the
+  ground (a top-down game). In a platformer, where the game moves the
+  character up for a jump or a fall, render with `--no-shadow` and draw the
+  shadow on the ground below in the game; its jump and fall clips stay in
+  place (the game does the jumping), or the jump would be twice as high.
 - **The angle the game is seen from:** `--angle side` with `--dirs 1` for a
   side-scroller (the sprites face right; flip them for left, which flips
   their light too, rarely noticed);

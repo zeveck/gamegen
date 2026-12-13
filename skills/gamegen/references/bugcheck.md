@@ -26,8 +26,8 @@ counts here most of all: only what clears it is reported as worth fixing.
    didn't build the game and don't see each other's findings. Give each the
    address, the game folder, `design/GAME_DESIGN.md`, the settings from
    `design/STATUS.md`, the targeted sizes, the play-test guide, the skill
-   folder and the bar, plus `references/3d.md` for a 3D game (and
-   `references/stop-motion.md` for a stop-motion one), and
+   folder and the bar, plus `references/stop-motion.md` for any stop-motion
+   game and `references/3d.md` for a 3D one, and
    `references/gamepad.md`, `references/feedback.md` or `references/saves.md`
    when the settings say the game has a controller, "Report a bug" or save
    slots. They take fresh

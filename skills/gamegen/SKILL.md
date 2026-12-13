@@ -202,7 +202,8 @@ game, with claygen's models rendered as clay sprites; otherwise, and when the
 request doesn't say, its world is three-dimensional. Every model comes from
 claygen, unless the request asks for a mix (Meshy characters in a clay
 world, say): only then meshgen too, and its key. Write `Stop-motion: yes`,
-and `3D: yes` or `3D: no`, in the settings; read `references/stop-motion.md`,
+and `3D: yes` or `3D: no`, in the settings (so `--continue` and `--change`
+know: `Stop-motion: yes` there always means read it); read `references/stop-motion.md`,
 and `references/3d.md` too when it isn't flat; never read it for any other game. Turning a
 finished game into stop-motion is a new game.
 
@@ -553,8 +554,8 @@ is (see asset-guide.md).
 Dispatch one **Polish reviewer** (its role is in `references/review-roles.md`):
 a fresh agent that didn't build the game. Serve the game as the play-test
 does, and give it the address, the targeted sizes, the play-test guide and
-the skill folder (and `references/3d.md` for a 3D game, with
-`references/stop-motion.md` for a stop-motion one),
+the skill folder (and `references/stop-motion.md` for any stop-motion game,
+and `references/3d.md` for a 3D one),
 but not your screenshots or anyone's opinions of them. It goes through every
 screen at every size against the polish checklist in its role. (For other
 targets, it checks what can be run here, and the screenshots.)
