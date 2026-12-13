@@ -47,7 +47,9 @@ async function fill() {
       const prev = await old.match(url);
       if (prev) return cache.put(url, prev);
     }
-    const res = await fetch(url, { cache: olds.length ? 'reload' : 'default' });
+    // A first install revalidates what the browser has (a cheap 304), so a file cached just before a deploy
+    // can't be stored under the new deploy's hash.
+    const res = await fetch(url, { cache: olds.length ? 'reload' : 'no-cache' });
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     return cache.put(url, res);
   };

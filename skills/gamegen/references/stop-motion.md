@@ -178,9 +178,12 @@ with the rest of the kit:
   it. Don't use the kit's `startScenePage`: that's a whole page, with its own
   renderer and loop.
 - Showing it, with the game's renderer (as claygen's own scene page does):
+  - build the scene and its lens once, the first time it's needed, and keep
+    them: showing it again reuses them (a lens holds big screen-sized
+    buffers, so a new one each visit would run a phone out of memory);
   - when it comes on screen: `setupRenderer(renderer, world.set)` (its
-    exposure can differ from the game's: set the game's back when it
-    leaves), `renderer.shadowMap.autoUpdate = false`,
+    exposure can differ from the game's), `renderer.shadowMap.autoUpdate =
+    false`,
     `world.frameShot(world.camera, width / height)`, and a lens for it,
     `clayLens(renderer, world.scene, world.camera, { focus: 0.5, band: 0.22,
     blur: 1.4, vignette: 0.3, grain: 0.015 })`;
@@ -192,8 +195,11 @@ with the rest of the kit:
     draw with `lens.render(clock.frame)`;
   - on resize: `lens.setSize()`, then `world.frameShot(...)` again.
   A title screen stays on the framed shot; no orbit is needed in a game.
-- When the game leaves the scene, remove it and dispose of its geometry and
-  materials, so the clay it made isn't left boiling.
+- **When the game leaves the scene, put the renderer back:** the game's
+  `setupRenderer(renderer, gameSet)` (its exposure) and
+  `renderer.shadowMap.autoUpdate = true`, or the game's own shadows stop
+  updating. If the scene won't be shown again (an ending), dispose of its
+  geometry and materials and the lens (`lens.composer.dispose()`).
 - It costs a second or two to build and its models' triangles while it's
   shown: keep a scene to the moments it's for, and its cast to what's on
   screen. In a dev build, log `world.warnings().warnings` (floating models,

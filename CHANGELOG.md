@@ -4,6 +4,18 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13.4
+
+Fixes from a bug check of today's releases:
+
+- A web game's deploy fails again if its service worker wasn't stamped,
+  instead of publishing one that can never offer an update.
+- A first visit right after a deploy can no longer keep an old file in the
+  offline copy.
+- Stop-motion games: after a clay scene on the title screen, the game's own
+  shadows keep updating, and showing the scene again reuses it instead of
+  using more memory each time (which could crash a phone's tab).
+
 ## v2026.12.13.3
 
 - Stop-motion games can show a little clay scene where it suits the game, as

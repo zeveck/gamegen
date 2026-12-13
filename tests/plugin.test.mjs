@@ -438,6 +438,8 @@ test('stop-motion: claygen scenes only where they suit the game, built from its 
   assert.match(sm, /most games need\s+none, and none is the default/);
   assert.match(sm, /## Scenes[\s\S]*buildScene\(\{ mod, load \}\)[\s\S]*its own copies of the\s+models/);
   assert.match(sm, /world\.warnings\(\)\.warnings/);
+  assert.match(sm, /`renderer\.shadowMap\.autoUpdate = true`, or the game's own shadows stop/);
+  assert.match(sm, /build the scene and its lens once/);
   for (const step of ['setupRenderer(renderer, world.set)', 'clayLens(renderer, world.scene, world.camera', 'world.seek(clock.t)', 'shadowMap.needsUpdate = true', 'world.focusPoint', 'lens.setSize()', "Don't use the kit's `startScenePage`"]) assert.ok(sm.includes(step), step);
 });
 
@@ -1070,6 +1072,12 @@ test('the Pages workflow stamps the service worker template', { skip: process.pl
   const r = spawnSync('bash', ['-ec', step], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: '0123456789abcdef' } });
   assert.equal(r.status, 0, r.stderr);
   const sw = readFileSync(join(dir, 'sw.js'), 'utf8');
+  // A placeholder left over fails the step (bash -e doesn't stop at `! grep`).
+  const left = scratch(); t.after(() => rmSync(left, { recursive: true, force: true }));
+  writeFileSync(join(left, 'sw.js'), read('skills/gamegen/templates/web/sw.js').replace("const BUILT = '__BUILT__';", 'const BUILT = "__BUILT__";'));
+  writeFileSync(join(left, 'index.html'), '<!doctype html>');
+  const bad = spawnSync('bash', ['-ec', step], { cwd: left, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: '0123456789abcdef' } });
+  assert.notEqual(bad.status, 0, 'a placeholder the stamp missed fails the deploy');
   assert.match(sw, /const VERSION = '0123456789ab';/);
   assert.match(sw, /const BUILT = '\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ';/);
   // Every file with a hash of its content, so an update fetches only what changed (#62).
@@ -1104,7 +1112,7 @@ async function runWorker(files, { old = null } = {}) {
 
 test('the service worker: a first install reuses the browser cache, an update fetches only what changed, and it waits (#62, #58)', async () => {
   const first = await runWorker({ 'index.html': 'aaa', 'game.js': 'bbb' });
-  assert.deepEqual(first.fetched.map(([u, c]) => c), ['default', 'default', 'default'], 'a first install goes through the HTTP cache');
+  assert.deepEqual(first.fetched.map(([u, c]) => c), ['no-cache', 'no-cache', 'no-cache'], 'a first install revalidates the HTTP cache (a 304 when unchanged)');
   assert.equal(first.skipped, false, 'it never skips waiting by itself');
   const upd = await runWorker({ 'index.html': 'aaa', 'game.js': 'ccc', 'new.png': 'ddd' },
     { old: { files: { './': 1, 'index.html': 1, 'game.js': 1 }, hashes: { './': 'aaa', 'index.html': 'aaa', 'game.js': 'bbb' } } });
