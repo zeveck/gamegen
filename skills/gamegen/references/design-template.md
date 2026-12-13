@@ -48,7 +48,8 @@ controller support (see gamepad.md).
 
 For touch, say where each control sits on screen, how big it is, and that it
 never hides the action. Say the phone orientation (landscape, portrait or
-either) and why.
+either) and why, and, for a web game mainly meant for phones, whether the
+title screen gets an Install button (otherwise installing is in Settings).
 
 **On other devices** (skip for `both`): one or two lines on what a player
 sees on the kind of device the game isn't made for. For `desktop`: on a

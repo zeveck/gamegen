@@ -1062,9 +1062,73 @@ test('the Pages workflow stamps the service worker template', { skip: process.pl
   assert.equal(r.status, 0, r.stderr);
   const sw = readFileSync(join(dir, 'sw.js'), 'utf8');
   assert.match(sw, /const VERSION = '0123456789ab';/);
-  assert.match(sw, /const FILES = \["index\.html"\];/);
+  assert.match(sw, /const BUILT = '\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ';/);
+  // Every file with a hash of its content, so an update fetches only what changed (#62).
+  assert.match(sw, /const FILES = \{"index\.html":"[0-9a-f]{16}"\};/);
   new vm.Script(sw);  // still valid JavaScript
   assert.match(read(`${REFS}/web-target.md`), /templates\/web\/sw\.js[\s\S]*templates\/web\/pages\.yml/);
+});
+
+// Run the service worker template in Node with a fake browser: caches, fetch, Response.
+async function runWorker(files, { old = null } = {}) {
+  const store = new Map(), fetched = [];
+  const cacheOf = (name) => {
+    if (!store.has(name)) store.set(name, new Map());
+    const m = store.get(name);
+    return { match: async (k) => m.get(typeof k === 'string' ? k : k.url) || undefined, put: async (k, v) => { m.set(typeof k === 'string' ? k : k.url, v); } };
+  };
+  if (old) { const c = cacheOf('t-old'); for (const [k, v] of Object.entries(old.files)) await c.put(k, { body: `old ${k}` }); await c.put('__files.json', { json: async () => old.hashes }); }
+  const Response = function (body) { this.body = body; this.json = async () => JSON.parse(body); };
+  const handlers = {};
+  const self = { addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting: () => { self.skipped = true; } };
+  const ctx = vm.createContext({
+    self, Response, console,
+    caches: { keys: async () => [...store.keys()], open: async (n) => cacheOf(n), delete: async (n) => store.delete(n) },
+    fetch: async (url, opts) => { fetched.push([url, opts && opts.cache]); return { ok: true, body: `new ${url}` }; },
+  });
+  const src = read('skills/gamegen/templates/web/sw.js').replace("'GAME-SLUG-'", "'t-'").replace("'__BUILD__'", "'new'").replace('/*__FILES__*/', Object.entries(files).map(([k, v]) => `"${k}":"${v}"`).join(','));
+  vm.runInContext(src, ctx);
+  let done; handlers.install({ waitUntil: (p) => { done = p; } }); await done;
+  const cache = store.get('t-new');
+  return { fetched, skipped: !!self.skipped, cached: Object.fromEntries([...cache].map(([k, v]) => [k, v.body ?? 'manifest'])), handlers };
+}
+
+test('the service worker: a first install reuses the browser cache, an update fetches only what changed, and it waits (#62, #58)', async () => {
+  const first = await runWorker({ 'index.html': 'aaa', 'game.js': 'bbb' });
+  assert.deepEqual(first.fetched.map(([u, c]) => c), ['default', 'default', 'default'], 'a first install goes through the HTTP cache');
+  assert.equal(first.skipped, false, 'it never skips waiting by itself');
+  const upd = await runWorker({ 'index.html': 'aaa', 'game.js': 'ccc', 'new.png': 'ddd' },
+    { old: { files: { './': 1, 'index.html': 1, 'game.js': 1 }, hashes: { './': 'aaa', 'index.html': 'aaa', 'game.js': 'bbb' } } });
+  assert.deepEqual(upd.fetched.sort(), [['game.js', 'reload'], ['new.png', 'reload']], 'only the changed and the new file are downloaded, fresh');
+  assert.equal(upd.cached['index.html'], 'old index.html', 'an unchanged file is copied from the old copy');
+  assert.equal(upd.skipped, false);
+  // It skips waiting only when the page asks (Restart), and answers VERSION for the version line.
+  let answered = null;
+  upd.handlers.message({ data: { type: 'VERSION' }, ports: [{ postMessage: (m) => { answered = JSON.stringify(m); } }] });
+  assert.equal(answered, JSON.stringify({ version: 'new', built: '__BUILT__' }));
+});
+
+test('installing and updates: pwa.js and the instructions (#58)', () => {
+  const pwa = read('skills/gamegen/templates/web/pwa.js'), web = read(`${REFS}/web-target.md`);
+  new vm.Script(pwa);  // a plain script, so a game without modules can load it too
+  assert.match(pwa, /window\.gamePwa = pwa;/);
+  assert.match(pwa, /const SLUG = 'GAME-SLUG';/);
+  assert.match(pwa, /const desktop = !!window\.desktop;/, 'nothing to install or update in the desktop app');
+  for (const f of ['registerWorker()', 'restart(beforeReload)', 'check(manual = false)', 'install()', 'showApp()', 'canInstall()', 'iosHint()', 'versionLine()', 'statusLine()']) assert.ok(pwa.includes(f), f);
+  assert.match(pwa, /never a loop: one update reload per 10 s/);
+  assert.match(web, /templates\/web\/pwa\.js/);
+  assert.match(web, /window\.__pwa = \{ bip: null \};/, 'the first script catches the install offer');
+  assert.match(web, /call `gamePwa\.registerWorker\(\)` once the\s+first screen is up/);
+  assert.match(web, /calm screens only \(the title, menus, pause\), never\s+during\s+play/);
+  assert.match(web, /\*\*No Install button on the title screen\*\* unless the design asks/);
+  assert.doesNotMatch(web, /navigator\.serviceWorker\.register\('sw\.js'\)/, 'no longer registered at page load');
+  assert.match(read(`${REFS}/playtest-guide.md`), /\*\*Updates and installing\*\*/);
+  assert.match(read(`${REFS}/package.md`), /\*\*No Settings → App\.\*\*/);
+  assert.match(web, /before the game's own script/, 'pwa.js loads before the game uses it');
+  assert.match(web, /or of the\s+title screen's menu, if there's no settings screen/);
+  assert.match(read(`${REFS}/design-template.md`), /whether the\s+title screen gets an Install button/);
+  assert.match(read('skills/gamegen/templates/web/pages.yml'), /node --check sw\.js/, 'a broken stamp fails the deploy');
+  assert.match(read(`${REFS}/publish.md`), /bring in the\s+current `sw\.js`, `pwa\.js` and their wiring[\s\S]*replace `pages\.yml` with the current template at\s+the same time/);
 });
 
 test('the Pages workflow uploads and deploys in separate jobs, and a failed deploy gets a fresh run (#53)', () => {

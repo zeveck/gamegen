@@ -257,6 +257,20 @@ Work through the design's definition of done. At minimum:
    with `?sw=1`, reload once so the service worker takes over, then
    `network-state-set offline`, reload, and play. Close that session after,
    so the cached copy doesn't follow you into later tests.
+12. **Updates and installing** (web games that install), in a fresh session
+   with `?sw=1`, closed afterwards like step 11:
+   - **An update:** once the worker is in, change the served `sw.js` (add a
+     comment), then call `gamePwa.check(true)`: "Update ready: Restart"
+     appears on the title, menus and pause, never during play. Restart
+     reloads the page once, and the game is still there afterwards (no reload
+     loop, nothing lost).
+   - **Installing:** dispatch a fake install offer
+     (`const e = new Event('beforeinstallprompt'); e.prompt = async () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(e);`):
+     Settings → App shows Install app; clicking it sets `__prompted`, and
+     after `dispatchEvent(new Event('appinstalled'))` the button is gone.
+   - **iPhone:** with an iPhone user agent, Settings → App shows the Share,
+     then Add to Home Screen hint instead of a button.
+   - `window.__pwaState()` reports what Settings → App shows, for checking.
 
 ## Open every screen
 

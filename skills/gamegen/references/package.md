@@ -34,6 +34,10 @@ These go in the game itself, so they also work (or stay hidden) on the web.
 - **Full screen.** The app starts full screen and remembers the choice; F11
   or Alt+Enter switch. If the game has a settings screen, add a "Full screen"
   toggle there when `window.desktop` exists (`window.desktop.setFullscreen`).
+- **No Settings → App.** Installing and web updates mean nothing in the
+  app: `pwa.js` registers no worker there and `gamePwa.showApp()` is false,
+  so the section stays hidden (the app updates through its own download or
+  Steam).
 - **A gamepad.** For `steam`, the game must play with a controller (Steam
   Deck is a controller): the stick and d-pad move, A acts or confirms, B goes
   back, Start pauses, and every menu can be used with them, with the focused

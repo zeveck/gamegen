@@ -432,7 +432,11 @@ Then:
    including the check before committing. If its `pages.yml` is gamegen's
    older one, which uploads and deploys in a single job, replace it with the
    current template (same `GAME_DIR`), so its deploys stop failing now and
-   then.
+   then. If its `sw.js` is gamegen's older one (it skips waiting as it
+   installs, and its `FILES` is a list, not a map of hashes), bring in the
+   current `sw.js`, `pwa.js` and their wiring, as "Install and offline" in
+   web-target.md says, and replace `pages.yml` with the current template at
+   the same time: the older workflow can't stamp the new worker.
 2. If it moved: add its DNS record first if the confirmation said so
    (step 4.2), then `publish.sh pages <owner>/<repo> <host>`, with the Bash
    tool's timeout set to 600000 (step 4.3).

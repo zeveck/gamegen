@@ -4,6 +4,19 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.13.2
+
+- Web games download each file once. On a first visit the offline copy
+  reuses what the game already loaded, instead of downloading everything
+  again at the same time; an update downloads only the files that changed,
+  instead of the whole game (#62).
+- Updates wait for the player: "Update ready: Restart" shows on the title,
+  menus and pause, never during play, and Restart saves first. Settings has
+  an App section: Install app (or, on iPhone and iPad, how to add it to the
+  Home Screen), Check for updates, and the version (#58).
+- An existing game gets both the next time it's updated and published.
+  Both come from Down With the Dead, where they were first made.
+
 ## v2026.12.13
 
 - The credit ("A game by …") goes on the game's Credits screen only. It no

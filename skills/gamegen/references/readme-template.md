@@ -37,8 +37,8 @@ side works well.
 - **<Action>:** ...
 - **Pause:** Esc or P. **Mute:** M.
 - On a phone, use the on-screen buttons<, holding the phone sideways>.
-  <You can install it from your browser's menu to play full screen, even
-  offline.>
+  <You can install it as an app (Settings, then Install app, or your
+  browser's menu) to play full screen, even offline.>
 
 <One or two lines on winning, losing and what's saved.>
 

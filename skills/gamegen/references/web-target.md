@@ -14,7 +14,8 @@ game/
   index.html            the page: canvas, touch controls, meta tags
   game.js               the game (or src/*.js as ES modules for bigger games)
   manifest.webmanifest  install as an app
-  sw.js                 offline play
+  sw.js                 offline play, and updates that download only what changed
+  pwa.js                installing as an app, and "Update ready: Restart"
   favicon.png  apple-touch-icon.png  icon-192.png  icon-512.png  icon-maskable-512.png
   social-card.jpg       1200x630, for link previews
   fonts/                any font used, bundled, with its license file
@@ -212,20 +213,61 @@ The play-test checks these (see playtest-guide.md).
 - Make the icon sizes from one square image in code, for example with
   Python's Pillow (`python3 -c "from PIL import Image; ..."`); anim8gen
   already needs Pillow.
-- A service worker for offline play: copy
-  `${CLAUDE_SKILL_DIR}/templates/web/sw.js` into the game folder and replace
-  `GAME-SLUG` in its `PREFIX` with the game's slug (keep the trailing `-`). The Pages workflow (below) stamps it with each
-  deploy's version and file list. Once installed it serves cached files, so
-  register it only when the game isn't running locally, or when asked to
-  with `?sw=1` (how the play-test checks offline play):
+- **Offline play and updates:** copy `${CLAUDE_SKILL_DIR}/templates/web/sw.js`
+  and `${CLAUDE_SKILL_DIR}/templates/web/pwa.js` into the game folder and
+  replace `GAME-SLUG` in both with the game's slug. The Pages workflow (below)
+  stamps `sw.js` with each deploy's version, build time and files, each with a
+  hash of its content, so an update downloads only the files that changed.
+  `pwa.js` is a plain script: load it with `<script src="pwa.js"></script>`
+  before the game's own script (or `import './pwa.js'` first thing in a
+  module), so `window.gamePwa` exists when the game starts.
+- **The first script in `index.html`** catches the browser's install offer
+  before anything else loads, so it isn't lost:
 
-  ```js
-  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if ('serviceWorker' in navigator && (!local || new URLSearchParams(location.search).has('sw'))) {
-    navigator.serviceWorker.register('sw.js');
-  }
+  ```html
+  <script>
+    window.__pwa = { bip: null };
+    addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__pwa.bip = e; });
+    addEventListener('appinstalled', function () { window.__pwa.bip = null; window.__pwa.installedEarly = true; });
+  </script>
   ```
 
+- **Register the worker late:** call `gamePwa.registerWorker()` once the
+  first screen is up and its sounds are in, never at page load. The worker
+  then reuses what the page already downloaded, and a first visit's offline
+  copy never competes with the loading bar. It registers only when the game
+  isn't running locally, or with `?sw` on the address (how the play-test
+  checks offline play), and never in the desktop app.
+- **Load sounds by screen** in a game with a lot of audio: the loading bar
+  waits only for the first screen's sounds; load each later screen's sounds
+  before that screen opens (never playing one late, or a stand-in), and
+  stream the rest in the order they'll be needed.
+- **Updates wait for the player.** A new version installs in the background
+  and waits. When `gamePwa.ready` is true, show a small "Update ready:
+  Restart" note on calm screens only (the title, menus, pause), never during
+  play. Tapping it (or pressing its button) calls `gamePwa.restart(save)`,
+  where `save` saves the game first; the page reloads once.
+- **Settings → App**, a section of the game's settings screen (or of the
+  title screen's menu, if there's no settings screen), shown when
+  `gamePwa.showApp()` is true (never in the desktop app):
+  - **Install app**, only when `gamePwa.canInstall()`: calls
+    `gamePwa.install()`. Browsers open their install dialog only from a tap,
+    click or key press, so with a controller it asks for a tap or a key
+    (`gamePwa.install()` shows that as a notice).
+  - On iPhone and iPad (`gamePwa.iosHint()`): "To install, tap Share, then Add
+    to Home Screen" instead, since Safari has no install button to offer.
+  - **Check for updates:** calls `gamePwa.check(true)` and shows
+    `gamePwa.statusLine()` ("Checking...", "You're up to date", "Update
+    ready: Restart").
+  - **The version line:** `gamePwa.versionLine()` ("Version: 13 Dec 2026
+    (0123abc)", or "Dev build" locally).
+  - Every item works with a controller like the rest of the menu (see
+    gamepad.md), and `gamePwa.currentNotice()` ("Installed!") shows on any
+    screen but play.
+- **No Install button on the title screen** unless the design asks for one
+  (a game mainly meant for phones, say: the design says so beside the phone
+  orientation); then it uses the same
+  `canInstall()`/`iosHint()` as Settings → App.
 - Installing as an app needs the game published over https (GitHub Pages is
   fine). From `localhost` on the same computer it works too, but not from
   another device over plain http on your network.
