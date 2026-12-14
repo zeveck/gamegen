@@ -450,6 +450,11 @@ test('stop-motion in 2D: clay sprites from claygen, instead of anim8gen for clay
   assert.match(sm, /at most\s+about 24/, 'and never faster than stop-motion on ones');
   assert.match(sm, /Tile ground pieces\s+by their visible width/, 'clay stills tile by their visible width');
   assert.match(sm, /Load only what the title shows first/, 'heavy clay strips load in stages');
+  assert.match(sm, /fewer frames\s+play faster: lower that clip's fps/, 'cutting frames keeps the cycle length');
+  assert.match(sm, /idles and other\s+breathing loops are slow/, 'idles checked for pace');
+  assert.match(sm, /nothing\s+is real clay/, 'player-facing text never claims real clay');
+  assert.match(sm, /Made with gamegen and claygen,\s+whose clay look began with claymation by Narinthon Yangngam/, 'stop-motion credits trace the look back');
+  assert.match(read('skills/gamegen/SKILL.md'), /The Credits screen says "Made with gamegen", linked to\s+https:\/\/github\.com\/zeveck\/gamegen/, 'every game links back to gamegen');
   assert.match(sm, /flip it for\s+left about the anchor/);
   assert.match(sm, /under\s+4096 pixels wide/);
   for (const fact of ['`--no-shadow`', '`<name>-<clip>-<direction>.png`', 'a clip called `still`', 'flips\n  their light too', 'renders/loop.webp']) assert.ok(sm.includes(fact), fact);

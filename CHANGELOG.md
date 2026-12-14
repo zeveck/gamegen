@@ -4,6 +4,18 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.14.2
+
+- A clay clip cut to fewer frames (to keep its strip narrow) gets a lower
+  frame rate too, so it keeps its length: an 8-frame idle at 12 a second
+  bobbed one and a half times a second, and looked like head-banging. The
+  play-test now checks that idles breathe slowly.
+- Every game's Credits screen says "Made with gamegen", linked to its
+  GitHub page, so players can find what made it.
+- A stop-motion game calls its look claymation-style, never "made of
+  clay", and its credits name claygen and claymation, where the clay look
+  began, each linked.
+
 ## v2026.12.14
 
 From making a real 2D clay platformer with gamegen:

@@ -585,6 +585,8 @@ video described and make the mp4 (`references/video.md`).
    to run it.
    With `--making-of`, also how it was made: every request in
    `design/STATUS.md`, exactly as typed, and what gamegen and each plugin did.
+   The Credits screen says "Made with gamegen", linked to
+   https://github.com/zeveck/gamegen, so a player can find what made it.
    Here and on the game's Credits screen, credit the person by the name
    `publish.sh credit` gave (in `design/STATUS.md`), or leave the line out if
    it gave none. Never put the credit on the title screen, the win or ending

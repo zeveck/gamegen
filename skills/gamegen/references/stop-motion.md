@@ -46,6 +46,14 @@ clay colours), and takes its camera and layout from the 2D game it is:
   colours (five or six main ones, soft, in one family of warmth), and the
   lens: a light tilt-shift blur, vignette and grain. Choose a light
   (`studio`, `morning`, `golden`, `overcast` or `night`) per area.
+- **Saying what it is:** the look is claymation-style, made in code; nothing
+  is real clay. Where players read about the game (the title, the page's
+  description, the README), call it claymation-style or a stop-motion clay
+  look, never "handmade", "made of clay" or "in clay", and don't explain
+  it further. The Credits screen says "Made with gamegen and claygen,
+  whose clay look began with claymation by Narinthon Yangngam", each
+  linked (github.com/zeveck/gamegen, github.com/zeveck/claygen,
+  github.com/fournarin/claymation).
 - **The asset list** marks each model with tool `claygen`, its height in
   meters and its clips, and each concept picture with tool `imagegen2`.
   Held items are separate models.
@@ -156,7 +164,9 @@ asset-guide.md holds, with these changes.
   at a scale of `height * pixelsPerMeter / heightPx`, with one
   `pixelsPerMeter` for the whole cast. A strip is a frame's width times its
   frames: keep each under 4096 pixels wide (some phones draw nothing
-  wider), with a smaller `--size` or fewer frames for a wide model.
+  wider), with a smaller `--size` or fewer frames for a wide model (fewer frames
+  play faster: lower that clip's fps to match, so its cycle keeps its
+  length).
 - **Clay sprites instead of anim8gen** for every clay character; anim8gen
   stays for anything that isn't clay (when the request asks for a mix).
 - **Playing them:** show frame `Math.floor(t * fps) % frames` of the strip,
@@ -180,7 +190,9 @@ asset-guide.md holds, with these changes.
   one helps) as its rendered still or looping WebP (`renders/still.png`,
   `renders/loop.webp`), on a title or an ending screen; it has no three.js
   to show the live one.
-- **Play-testing**, instead of the 3D play-testing below: the strips step on
+- **Play-testing**, instead of the 3D play-testing below: idles and other
+  breathing loops are slow (a breath every two or three seconds; quicker
+  reads as head-banging), the strips step on
   twos, the feet stay on the ground between clips and directions, flipped
   sprites face the right way, and no sprite shows a dark edge or a box
   around it.
