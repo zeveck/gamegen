@@ -135,18 +135,47 @@ asset-guide.md holds, with these changes.
   isometric games.
 - **Scenery and props:** a model with no clips renders as one still, so
   platforms, trees and pickups can be clay too; or paint backgrounds to
-  match, in the same soft clay colours and warm light.
+  match, in the same soft clay colours and warm light. Tile ground pieces
+  by their visible width in the PNG (it can differ from `heightPx` by a
+  pixel or two, which leaves gaps), and line platforms up by their visible
+  top edge: at the side angle the ground line sits a few pixels below the
+  JSON's anchor.
+- **Loading:** clay sprite strips are heavy (several megabytes for a cast).
+  Load only what the title shows first (the cast's idle strips, say), and
+  the rest behind it while the player reads the title and picks; a game
+  that waits for every strip can take most of a minute on a slow phone
+  connection.
 - **Sizes:** `--size` is a frame's height in pixels: 256 suits a character
   shown up to about that size; smaller sprites (64 to 128) for small
-  characters and props keep the files small. Never draw a sprite larger
-  than it was rendered.
+  characters and props keep the files small. Render a sprite at about the
+  size it's drawn, counting the screen's own pixels (a game's units times
+  the canvas scale and `devicePixelRatio`): a little larger on screen is
+  fine, much larger turns soft. The frame fits every pose of every clip,
+  so it isn't the model's height (a jump with raised arms leaves room above
+  the head): draw each one at its own height with the JSON's `heightPx`,
+  at a scale of `height * pixelsPerMeter / heightPx`, with one
+  `pixelsPerMeter` for the whole cast. A strip is a frame's width times its
+  frames: keep each under 4096 pixels wide (some phones draw nothing
+  wider), with a smaller `--size` or fewer frames for a wide model.
 - **Clay sprites instead of anim8gen** for every clay character; anim8gen
   stays for anything that isn't clay (when the request asks for a mix).
 - **Playing them:** show frame `Math.floor(t * fps) % frames` of the strip,
-  where `t` is the time since the clip started, and hold the last frame of
-  a one-shot (`loop` false). Switch clips on a frame boundary. Draw each
-  frame with its anchor at the character's feet, so nothing slides when
-  clips change.
+  where `t` is the time since the clip started, and hold the last frame of a
+  one-shot (`loop` false). A walk or run is the exception: step it by the
+  distance moved, one cycle per stride (frame `Math.floor(d / stride *
+  frames) % frames`), still a whole frame at a time, so the feet don't slide
+  when the speed changes. At full speed it steps `speed * frames / stride`
+  frames a second: keep that at most about 24 (stop-motion shoots fast
+  action "on ones", 24 a second; much faster and the stepped look is lost).
+  A walk that would step faster than that at a platformer's speed needs a
+  run clip with a longer stride (claygen's sprite of a short-legged walk may
+  only cover about 0.4 of its height a cycle), or a slower speed. Find the
+  stride on a test page: move the sprite at full speed, stepped by distance,
+  and adjust the stride until the planted foot stays put (claygen doesn't
+  report it). Switch clips on a frame boundary. Draw each frame with its
+  anchor at the character's feet, so nothing slides when clips change, and
+  flip it for left about the anchor, not the frame's middle (the feet are
+  rarely in the middle), so it turns on the spot.
 - **Scenes:** a 2D game shows a claygen scene (see "Scenes" below, for when
   one helps) as its rendered still or looping WebP (`renders/still.png`,
   `renders/loop.webp`), on a title or an ending screen; it has no three.js

@@ -142,9 +142,9 @@ playwright-cli -s=phone run-code "async page => {
   await page.waitForTimeout(300);
   await touch('touchStart', [move, jump]);
   await page.waitForTimeout(200);
-  await touch('touchEnd', [move]);
+  await touch('touchEnd', [jump]);   // touchEnd lets go of the fingers it lists: jump up, still moving
   await page.waitForTimeout(300);
-  await touch('touchEnd', []);
+  await touch('touchEnd', [move]);
   return await page.evaluate(() => window.__game.state());
 }"
 ```

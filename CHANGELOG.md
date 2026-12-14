@@ -4,6 +4,30 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.14
+
+From making a real 2D clay platformer with gamegen:
+
+- Clay sprites are drawn to scale: each at its own height from claygen's
+  new `heightPx`, with one size for the whole cast (the frame fits every
+  pose, so it isn't the model's height). gamegen now needs claygen
+  2026.12.13.16, whose sprites also come out lit like their preview sheets
+  and in tighter frames.
+- Walks and runs step by the distance moved, so feet don't slide, and never
+  faster than about 24 frames a second, so they still look stop-motion; a
+  short-legged character that has to move fast gets a run clip with a
+  longer stride.
+- Turning left flips a sprite about its feet, not the middle of its frame,
+  so it turns on the spot. Strips stay under 4096 pixels wide, which some
+  phones can't draw past.
+- Sprites are rendered at about the size they're drawn on screen, counting
+  the screen's own pixels.
+- Clay ground pieces tile by their visible width and line up by their
+  visible top edge, so no gaps show; heavy clay sprites load in stages,
+  the title's first.
+- The play-test guide's two-finger touch example lets go of the right
+  finger.
+
 ## v2026.12.13.7
 
 Fixes from a bug check of 2D stop-motion:

@@ -6,6 +6,6 @@
     "anim8gen": { "repo": "zeveck/anim8gen", "path": ".codex/skills", "minimum": null, "needs": "" },
     "audiogen": { "repo": "zeveck/audiogen", "path": "skills", "minimum": null, "needs": "" },
     "meshgen": { "repo": "zeveck/meshgen", "path": "skills", "minimum": "2026.11.2", "needs": "3D games: --dir, --max-credits, credit reporting, and animating.md for creatures" },
-    "claygen": { "repo": "zeveck/claygen", "path": "skills", "minimum": "2026.12.13.12", "needs": "stop-motion games: make with --dir, --height and --draft, claygen.json, the kit with three.js r186, seekClip (one-shots that hold their last pose) and a set that doesn't boil (STILL_BOIL 0), scenes for title screens and story cards (kit/scene.js buildScene, with shadows that boil, and lens.track), clay sprites for 2D stop-motion games (claygen sprites), applyClay that can run twice, remakes from any folder, and runtime.md" }
+    "claygen": { "repo": "zeveck/claygen", "path": "skills", "minimum": "2026.12.13.16", "needs": "stop-motion games: make with --dir, --height and --draft, claygen.json, the kit with three.js r186, seekClip (one-shots that hold their last pose) and a set that doesn't boil (STILL_BOIL 0), scenes for title screens and story cards (kit/scene.js buildScene, with shadows that boil, and lens.track), clay sprites for 2D stop-motion games (claygen sprites, with heightPx to draw a cast to scale, lit like the sheet, in tight frames), applyClay that can run twice, remakes from any folder, and runtime.md" }
   }
 }

@@ -432,12 +432,26 @@ test('3D guidance stays in 3d.md, so 2D games never load it', () => {
   }
 });
 
+test('play-test guide: the two-finger touch example lets go of the finger it means to', () => {
+  const g = read(`${REFS}/playtest-guide.md`);
+  // CDP's touchEnd releases the touch points it lists (checked in Chromium): jump goes up, move stays down
+  assert.match(g, /touch\('touchEnd', \[jump\]\);\s+\/\/ touchEnd lets go of the fingers it lists/);
+  assert.doesNotMatch(g, /touch\('touchEnd', \[move\]\);\s+await page\.waitForTimeout\(300\);\s+await touch\('touchEnd', \[\]\)/);
+});
+
 test('stop-motion in 2D: clay sprites from claygen, instead of anim8gen for clay characters (#63)', () => {
   const sm = read(`${REFS}/stop-motion.md`);
   assert.match(sm, /## 2D stop-motion/);
   assert.match(sm, /claygen\.cjs sprites <name>/);
   assert.match(sm, /--angle side` with `--dirs 1` for a\s+side-scroller/);
   assert.match(sm, /\*\*Clay sprites instead of anim8gen\*\*/);
+  assert.match(sm, /`heightPx`,\s+at a scale of\s+`height \* pixelsPerMeter \/ heightPx`/, 'a cast drawn to scale');
+  assert.match(sm, /step it by the\s+distance moved/, 'walks step by distance, so feet do not slide');
+  assert.match(sm, /at most\s+about 24/, 'and never faster than stop-motion on ones');
+  assert.match(sm, /Tile ground pieces\s+by their visible width/, 'clay stills tile by their visible width');
+  assert.match(sm, /Load only what the title shows first/, 'heavy clay strips load in stages');
+  assert.match(sm, /flip it for\s+left about the anchor/);
+  assert.match(sm, /under\s+4096 pixels wide/);
   for (const fact of ['`--no-shadow`', '`<name>-<clip>-<direction>.png`', 'a clip called `still`', 'flips\n  their light too', 'renders/loop.webp']) assert.ok(sm.includes(fact), fact);
   assert.match(sm, /## Play-testing\n\nFor a 3D one \(a 2D one: see "2D stop-motion"\)/);
   assert.match(sm, /A 2D one\s+\(`3D: no`/);

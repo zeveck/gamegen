@@ -120,6 +120,9 @@ test('claygen: the commands, flags and files stop-motion games use', { skip }, (
   // 2D stop-motion (gamegen#63): clay sprites; and lens.track, which stop-motion.md uses for scenes.
   has(run(cli, ['--help']), ['sprites', '--angle', '--dirs', '--no-shadow'], 'claygen sprites');
   assert.ok(existsSync(join(skillDir, 'viewer/sprites.html')), 'claygen ships the sprite renderer');
+  has(readFileSync(join(skillDir, 'viewer/sprites.html'), 'utf8'), ['res.heightPx'], 'claygen sprites say the model\'s height in pixels (2026.12.13.14)');
+  assert.doesNotMatch(readFileSync(join(skillDir, 'viewer/sprites.html'), 'utf8'), /set\.key\.position\.set/, 'claygen sprites are lit like the sheet (2026.12.13.15)');
+  assert.match(readFileSync(join(skillDir, 'viewer/sprites.html'), 'utf8'), /getVertexPosition/, 'claygen sprite frames are measured from the posed model (2026.12.13.16)');
   has(readFileSync(join(skillDir, 'kit/lens.js'), 'utf8'), ['track'], 'claygen\'s lens.track');
   assert.ok(existsSync(join(skillDir, 'kit/scene-plan.js')) && existsSync(join(skillDir, 'references/scenes.md')), 'claygen ships scene-plan.js and scenes.md');
   // Its three.js is the same revision as meshgen's, so a game that uses both
