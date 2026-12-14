@@ -521,6 +521,23 @@ test('guides for kinds of game: gated by the design, each says what it is for', 
     assert.match(read(`${dir}/${f}`), /^For: .+/m, `${f} says which kinds it's for`);
   }
   assert.match(read(`${dir}/adventure.md`), /^For: adventure games and RPGs/m);
+  // From a real 2D platformer (#66): what a bot's proof misses, and replaying its solutions.
+  assert.match(skill, /references\/genres\/platformer\.md`, for platformers/);
+  const plat = read(`${dir}/platformer.md`);
+  assert.match(plat, /^For: platformers/m);
+  for (const s of ['Corner perches', 'toe-at-the-edge', 'jump a little early', 'widest', 'holding Right and hopping', 'Overshoots', 'replay(solution)']) {
+    assert.ok(plat.includes(s), `platformer.md says ${s}`);
+  }
+  const pt = read(`${REFS}/playtest-guide.md`);
+  // Phones (#67): turning doesn't zoom out, no tap-through onto a new card, creatures heard by distance.
+  const wt = read(`${REFS}/web-target.md`);
+  for (const s of ['minimum-scale=1', '`position: fixed`', 'No taps through onto a new card', 'preventDefault` the touch controls', 'By distance.', 'screen shake']) {
+    assert.ok(wt.includes(s), `web-target.md says ${s}`);
+  }
+  assert.ok(pt.includes('visualViewport.scale'), 'the play-test turns the phone and checks the zoom');
+  for (const s of ['replay(solution)', 'after the\n   last edit', 'Batch steps in one `run-code`']) {
+    assert.ok(pt.includes(s), `playtest-guide.md says ${s}`);
+  }
 });
 
 test('packaging: the desktop app and Steam templates are complete', () => {

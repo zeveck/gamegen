@@ -76,7 +76,9 @@ Test the sizes the platform setting covers:
 - **desktop:** 1280x720, and a small window such as 800x600.
 - **mobile:** the phone in the game's orientation (`resize 852 393` for
   landscape on an iPhone 15), and the wrong orientation to check the "turn
-  your phone" overlay.
+  your phone" overlay. Turn it there and back (`resize 393 852`, then
+  `resize 852 393`) and check `eval "visualViewport.scale"` is still 1 each
+  time: a page that zooms out on turning shows everything tiny.
 - **both:** all of the above.
 
 **The other kind of device** (for `desktop` or `mobile` games): open it
@@ -149,6 +151,12 @@ playwright-cli -s=phone run-code "async page => {
 }"
 ```
 
+**Batch steps in one `run-code`.** Each `playwright-cli` command takes a
+second or more, so a loop of separate commands (go to each level,
+screenshot, read state) soon hits the Bash tool's time limit. Put a loop's
+steps in one `run-code` (`page.screenshot({ path })` saves a screenshot from
+inside it), and split a long one by level.
+
 Read the controls' real positions from the page (`eval` on their bounding
 boxes) rather than guessing coordinates.
 
@@ -205,7 +213,12 @@ level was meant to change).
 A solution recorded outside the browser (by a Node script running the game's
 update loop) is only proven once it has been replayed in the browser and
 finishes there. Replay it there twice and compare the end states: a solution
-that doesn't finish the same way twice isn't proof yet.
+that doesn't finish the same way twice isn't proof yet. One made a fixed step
+at a time can't be replayed with real key presses (their timing jitters by a
+step or two); give the debug hook a `replay(solution)` that feeds its inputs
+through the game's own input layer, one per fixed step, and replay it with
+that. A replay proves the level can be finished; it isn't playing it, so
+still play each level with real input.
 
 Any script that replays the solutions, or checks balance or reachability,
 lives in the project's `tools/` folder. It belongs to the game, not this
@@ -256,7 +269,10 @@ Work through the design's definition of done. At minimum:
 11. **Offline** (web games that install): in a fresh session, open the game
    with `?sw=1`, reload once so the service worker takes over, then
    `network-state-set offline`, reload, and play. Close that session after,
-   so the cached copy doesn't follow you into later tests.
+   so the cached copy doesn't follow you into later tests. Do this after the
+   last edit to the game, in a fresh session: a session that cached an
+   earlier version can keep serving its old files, since `sw.js` only changes
+   when the deploy stamps it.
 12. **Updates and installing** (web games that install), in a fresh session
    with `?sw=1`, closed afterwards like step 11:
    - **An update:** once the worker is in, change the served `sw.js` (add a

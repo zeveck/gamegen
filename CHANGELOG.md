@@ -4,6 +4,26 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.14.3
+
+From a real 2D platformer made with gamegen:
+
+- A guide for platformers (read at design, build and play-test): a bot that
+  proves every level can be finished isn't a play-test. Play each level
+  with real keys too, the way players jump: as the toe reaches the edge, a
+  little early, with jump held. The guide covers corners that left
+  characters stuck in mid-air, gaps the widest character couldn't clear,
+  falls that sent players far back, creatures with no fair gap to slip
+  past, a quick "is it too easy?" check, and jumps that fly past narrow
+  steps.
+- The play-test replays a bot's solutions through the game itself, one
+  step at a time, puts several steps in one browser call so long checks
+  don't time out, and checks offline play after the last change.
+- On phones: turning the phone no longer zooms the whole game out; a tap
+  meant for the game can't press a button on a card that just appeared
+  under it; and creatures' sounds and screen shake come only when they're
+  near.
+
 ## v2026.12.14.2
 
 - A clay clip cut to fewer frames (to keep its strip narrow) gets a lower

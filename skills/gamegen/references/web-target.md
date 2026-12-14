@@ -35,7 +35,7 @@ it's vendored into `game/` (no CDNs), and only when it saves a lot of work; a
 
 ## The page
 
-- `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`
+- `<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">`
 - Stop the page from scrolling, zooming or selecting text while playing:
   `touch-action: none; user-select: none; overflow: hidden` on the body, and
   `preventDefault` on touch and key events the game uses (arrow keys and space
@@ -52,6 +52,12 @@ it's vendored into `game/` (no CDNs), and only when it saves a lot of work; a
   sharp on phones. For pixel art, scale by whole numbers when possible and set
   `image-rendering: pixelated` and `ctx.imageSmoothingEnabled = false`.
 - Recompute on `resize` and `orientationchange`.
+- Give the canvas (or a box holding the game, `inset: 0; overflow: hidden`)
+  `position: fixed`. Otherwise, when a phone turns to portrait, the canvas
+  keeps its landscape width for a moment, the browser fits the page to it
+  and zooms everything out, and it stays zoomed (one game's "turn your
+  phone" card came out at about 12 px). A fixed element doesn't widen the
+  page, and `minimum-scale=1` in the viewport keeps it from zooming out.
 - Respect the notch and home bar: keep HUD and touch controls inside
   `env(safe-area-inset-*)`.
 
@@ -81,6 +87,12 @@ pressed?".
   where thumbs rest, semi-transparent, and never over the important action.
   Use pointer events and support several fingers at once.
 - **Menus:** clickable and tappable, not only keyboard-driven.
+- **No taps through onto a new card.** A card that appears where a touch
+  control sits (a "Next level" button under the jump button) gets pressed by
+  the tap that was meant for the game. Ignore clicks and taps on a newly
+  shown card for about a second (a delay on keys alone isn't enough), and
+  `preventDefault` the touch controls' `touchstart` (in a listener added with
+  `{ passive: false }`), so lifting a finger held on them can't make a click; or hide the touch controls while a card shows.
 - **Buttons that keep working:** never rebuild a clickable element every
   frame (setting its `innerHTML`, or replacing its icon). If the element under
   the pointer is replaced between press and release, the browser drops the
@@ -89,7 +101,8 @@ pressed?".
 - **The device it isn't made for:** see "On other devices" below.
 - **Orientation:** if the game needs landscape (or portrait), show a friendly
   "turn your phone" overlay in the wrong orientation, and lock it in the
-  manifest.
+  manifest. Keep the page from zooming out as it turns (see "Drawing and
+  scaling").
 - A fullscreen button on phones is a nice touch (`requestFullscreen`, where
   supported).
 
@@ -152,6 +165,10 @@ afterwards, and remembers that it was dismissed. The game:
 - Mute with M and a button on screen; remember the choice in `localStorage`.
   Separate music and sound toggles are a bonus.
 - Stop or duck the music when paused, and never stack two copies of a track.
+- **By distance.** A creature's sounds, and the screen shake it causes, come
+  only when it's on screen or near it, quieter further away; a looping
+  hazard sound fades with distance. Otherwise they play from anywhere in
+  the level.
 - Without generated audio, synthesize simple effects with oscillators and
   noise (a jump blip, a coin chime, a hit thump).
 
