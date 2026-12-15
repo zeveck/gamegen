@@ -266,15 +266,18 @@ Work through the design's definition of done. At minimum:
    nothing popping in.
 10. **The words on screen** pass the text scanner at every screenshot (see
     "Screenshots").
-11. **Offline** (web games that install): in a fresh session, open the game
-   with `?sw=1`, reload once so the service worker takes over, then
-   `network-state-set offline`, reload, and play. Close that session after,
-   so the cached copy doesn't follow you into later tests. Do this after the
-   last edit to the game, in a fresh session: a session that cached an
-   earlier version can keep serving its old files, since `sw.js` only changes
-   when the deploy stamps it.
-12. **Updates and installing** (web games that install), in a fresh session
-   with `?sw=1`, closed afterwards like step 11:
+11. **Offline** (web games that install): on a stamped copy, which caches
+   the whole game the way the live site does
+   (`bash "${CLAUDE_SKILL_DIR}/scripts/stamp-copy.sh" game <copy folder>`,
+   served with `serve.py` on its own port; the unstamped `sw.js` caches only
+   what's been visited, so offline it fails in any area not yet seen). In a
+   fresh session, open the copy with `?sw=1`, reload once so the service
+   worker takes over, then `network-state-set offline`, reload, and play,
+   into an area you haven't visited. Close that session after, so the cached
+   copy doesn't follow you into later tests. Do this after the last edit to
+   the game, with a fresh copy and a fresh session.
+12. **Updates and installing** (web games that install), on the stamped copy
+   in a fresh session with `?sw=1`, closed afterwards like step 11:
    - **An update:** once the worker is in, change the served `sw.js` (add a
      comment), then call `gamePwa.check(true)`: "Update ready: Restart"
      appears on the title, menus and pause, never during play. Restart
@@ -284,6 +287,9 @@ Work through the design's definition of done. At minimum:
      (`const e = new Event('beforeinstallprompt'); e.prompt = async () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(e);`):
      Settings → App shows Install app; clicking it sets `__prompted`, and
      after `dispatchEvent(new Event('appinstalled'))` the button is gone.
+     With Install app showing, screenshot Settings at the smallest size: on
+     the stamped copy its version line shows too, as it will online, and
+     everything still fits.
    - **iPhone:** with an iPhone user agent, Settings → App shows the Share,
      then Add to Home Screen hint instead of a button.
    - `window.__pwaState()` reports what Settings → App shows, for checking.
@@ -307,7 +313,9 @@ the wrong way can't get stuck. Play it wrong on purpose in the first level
 (a curious player's first move is often the wrong way) and wherever a move
 can't be taken back (one-way drops, doors that lock, things used up): go the
 wrong way first, use things in the wrong order, waste what
-can be wasted, fall into the pits. Then check the game can still go on, by
+can be wasted, fall into the pits. Right after something that opens a
+screen a moment later (the last pickup, a goal), pause, or leave at
+once. Then check the game can still go on, by
 playing. The rule is "No soft-locks" in review-roles.md. If the game has a tool that
 proves levels can be finished, have it also prove the reverse: every place
 the player can reach can still get to an exit, a checkpoint or the goal.

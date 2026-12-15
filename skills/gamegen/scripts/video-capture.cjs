@@ -1,16 +1,26 @@
 // Records clips of real play for --trailer and --video, with a log of every
 // sound the game starts, so video.py can make an mp4 with its sound.
 //
+// Run it from Node with its own browser (not a playwright-cli session):
+// playwright-core comes with playwright-cli, in
+// $(npm root -g)/@playwright/cli/node_modules/playwright-core.
+//
+//   const { chromium } = require('<that folder>');
 //   const cap = require('<skill>/scripts/video-capture.cjs');
+//   const browser = await chromium.launch({ args: ['--no-sandbox'] });
 //   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
 //   await cap.prepare(page);                 // before page.goto
 //   await page.goto(url);
 //   await cap.advance(page, 3);              // play on 3 s, no pictures (keys can be pressed between calls)
 //   const clip = await cap.start(page, '.gamegen/video/clips/01-first-pond');
 //   await clip.run(6, async (frame, seconds) => {      // 6 s at 30 fps, a picture a frame
-//     if (frame === 15) await page.keyboard.press('ArrowRight');
+//     // Hold keys across a few frames: a press() goes down and up before the
+//     // game's next frame, so a game that reads held keys never sees it.
+//     if (frame === 15) await page.keyboard.down('ArrowRight');
+//     if (frame === 45) await page.keyboard.up('ArrowRight');
 //   });
 //   await clip.end();                        // writes clip.json beside the frames
+//   await browser.close();
 //
 // The game's clock (timers, Date, performance.now, requestAnimationFrame) is
 // held still and moved on exactly one frame at a time, so the video is smooth

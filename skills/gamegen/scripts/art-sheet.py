@@ -52,6 +52,9 @@ HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
 MAX_FILES, MAX_BYTES = 256, 60_000_000  # per publish: the artifact tools' limits, with room
 
 
+MEDIA = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".mp3", ".ogg", ".wav", ".m4a", ".opus")
+
+
 def colour(value, default):
     """A #rgb or #rrggbb colour, as #rrggbb; anything else gives the default."""
     if not isinstance(value, str) or not HEX.match(value):
@@ -88,6 +91,7 @@ def main():
         os.makedirs(os.path.join(out, sub))
 
     missing, unreadable, used = [], [], set()
+    listed = set()  # every file the manifest shows, to find what it leaves out
     links = m.get("links") or {}
     base = str(links.get("base", "")).rstrip("/")
     strip = str(links.get("strip", "")).replace("\\", "/").strip("/")
@@ -113,6 +117,8 @@ def main():
         return f"{n}{ext}"
 
     def picture(src, size):
+        if src:
+            listed.add(os.path.normpath(src))
         if not src or not os.path.isfile(src):
             missing.append(src or "(an item with no file)")
             return None, 0, 0
@@ -147,6 +153,7 @@ def main():
         return f"img/{dest}", im.width, im.height
 
     def animation(frames, ms, size):
+        listed.update(os.path.normpath(f) for f in frames)
         ok = [f for f in frames if os.path.isfile(f) or missing.append(f)]
         if not ok:
             return None, 0, 0
@@ -209,6 +216,7 @@ def main():
             parts.append('<div class="tracks">')
             for it in s.get("items", []):
                 f = it.get("file", "")
+                listed.add(os.path.normpath(f))
                 if not os.path.isfile(f):
                     missing.append(f)
                     continue
@@ -295,6 +303,13 @@ a:focus-visible,audio:focus-visible{{outline:3px solid {accent};outline-offset:3
         json.dump(batches, f, indent=1)
     if len(batches) > 1:
         print(f"art sheet: {len(batches)} batches to publish, listed in {out}/batches.json")
+
+    # The sheet shows everything made for the game: say what it leaves out.
+    left = sorted(os.path.normpath(os.path.join(d, n)) for d, _, ns in os.walk(os.path.join("game", "assets")) for n in ns
+                  if n.lower().endswith(MEDIA) and os.path.normpath(os.path.join(d, n)) not in listed)
+    if left:
+        print(f"art sheet: {len(left)} files in game/assets aren't on the sheet (add them, or say why they're left out):\n  "
+              + "\n  ".join(left))
 
 
 if __name__ == "__main__":

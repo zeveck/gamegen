@@ -32,7 +32,9 @@ the manifest's format.
    Every picture gets alt text describing it. Leave out prices, file paths,
    tool names and anything secret.
 2. **Run** `python3 "${CLAUDE_SKILL_DIR}/scripts/art-sheet.py" .gamegen/art-sheet/manifest.json`
-   from the project folder. It stops and lists any file that's missing.
+   from the project folder. It stops and lists any file that's missing, and
+   lists what's in `game/assets` but not on the sheet: add those, or say in
+   the report why they're left out.
 3. **Look at it:** serve `.gamegen/art-sheet` (as the play-test does),
    screenshot it at desktop and phone sizes, and check every picture and
    player works. It's built outside the game's repo, so hundreds of pictures

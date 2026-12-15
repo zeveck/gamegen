@@ -50,10 +50,9 @@ clay colours), and takes its camera and layout from the 2D game it is:
   is real clay. Where players read about the game (the title, the page's
   description, the README), call it claymation-style or a stop-motion clay
   look, never "handmade", "made of clay" or "in clay", and don't explain
-  it further. The Credits screen says "Made with gamegen and claygen,
-  whose clay look began with claymation by Narinthon Yangngam", each
-  linked (github.com/zeveck/gamegen, github.com/zeveck/claygen,
-  github.com/fournarin/claymation).
+  it further. The Credits screen says "Made with gamegen and claygen",
+  each name a link inside the line, not a button (github.com/zeveck/gamegen,
+  github.com/zeveck/claygen); claygen credits what it's built on itself.
 - **The asset list** marks each model with tool `claygen`, its height in
   meters and its clips, and each concept picture with tool `imagegen2`.
   Held items are separate models.
@@ -152,7 +151,9 @@ asset-guide.md holds, with these changes.
   Load only what the title shows first (the cast's idle strips, say), and
   the rest behind it while the player reads the title and picks; a game
   that waits for every strip can take most of a minute on a slow phone
-  connection.
+  connection. The later load adds clips to what's there, never replaces a
+  character's set with a partial one (one game's bear slid around in his
+  standing pose, the walk lost to a partial load).
 - **Sizes:** `--size` is a frame's height in pixels: 256 suits a character
   shown up to about that size; smaller sprites (64 to 128) for small
   characters and props keep the files small. Render a sprite at about the
@@ -195,7 +196,9 @@ asset-guide.md holds, with these changes.
   reads as head-banging), the strips step on
   twos, the feet stay on the ground between clips and directions, flipped
   sprites face the right way, and no sprite shows a dark edge or a box
-  around it.
+  around it. In play, a walking character's picture changes: two
+  screenshots a few frames apart differ around it (`state()` naming the
+  walk clip doesn't prove its frames are drawn).
 
 ## Building for the web
 

@@ -45,12 +45,22 @@ widen it or make a short hop enough to make it.
 
 ## Falling short
 
-**Respawn behind the fall, not far back.** A jump a little early that
-falls short should cost a moment, not half a level. Put the player back
-at the nearest safe ground behind where the fall began (the last place
-they stood), not at a checkpoint placed before the gap that only counts
-once they're beyond it. Test "jump a little early" at every gap and see
-where it puts them.
+**What a fall costs.** The design says what falling costs: back to the
+level's start or a checkpoint, as in many platformers, or only a moment in
+a gentle game. Test "jump a little early" at every gap and check the fall
+costs what the design says: in one gentle game, respawn points that only
+counted once the player was past a gap sent an early jump half a level
+back.
+
+## Standing on the ground
+
+Characters and scenery should look like they stand on the ground. On
+painted ground with a thick top face, put the line feet stand on partway
+into the top face, not along its back edge, or everyone seems to hover
+on the far lip; check feet against the ground in a zoomed screenshot.
+Far layers of trees or hills either reach the bottom of their picture or
+stand on a far band of ground, so nothing hangs in the air when the
+camera rises: look at each area with the camera at its highest.
 
 ## Creatures in the way
 
@@ -60,11 +70,12 @@ For each hazard, measure the clear window for the slowest and widest
 character's real crossing (from where they can see it to safely past),
 and make sure there is one a player can read and time.
 
-**A cheap difficulty check.** Play each level holding Right and hopping,
-never dodging. If that gets nearly every pickup with no bumps, the
-creatures aren't in the way and the meter or score means nothing; move
-them onto the path the pickups lead along. The design's difficulty can
-still be gentle; this is about the creatures mattering at all.
+**A cheap difficulty check,** when the design means the creatures to get
+in the way. Play each level holding Right and hopping, never dodging. If
+that gets nearly every pickup with no bumps, the creatures aren't in the
+way and the meter or score means nothing; move them onto the path the
+pickups lead along. The design's difficulty can still be gentle; this is
+about the creatures mattering at all.
 
 ## Replaying solutions in the browser
 

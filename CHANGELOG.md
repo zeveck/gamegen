@@ -4,6 +4,36 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.15
+
+From changing and republishing a real 2D clay platformer:
+
+- Publishing checks that every game file is committed before pushing: new
+  sprites copied in but never added passed every local check and only
+  broke on the live site.
+- The offline and update checks run on a copy prepared exactly the way the
+  live site prepares the game (`stamp-copy.sh`), so going offline works
+  everywhere it will for players, not only in places already visited.
+- Things that happen a moment later (a card after the last pickup) run on
+  the game's own clock, so pausing or leaving cancels them, and the
+  play-test tries leaving at once.
+- Clay games: a sprite set loaded in two goes keeps all its clips (one
+  game's bear slid around in his standing pose), and the play-test checks
+  a walk is really drawn.
+- Platformers: feet and trees that look like they float are checked for;
+  and what a fall costs is the design's choice (back to a checkpoint, or
+  only a moment), with the play-test checking the game matches.
+- The "Update ready" note keeps clear of the title's corner links, and
+  Settings is checked at its fullest.
+- Credit links are words in their line, not buttons, and a clay game's
+  credits name gamegen and claygen (claygen credits claymation itself;
+  3D games still carry its licence with the kit).
+- The helper watchdog no longer calls a new helper stalled because of an
+  old progress file.
+- Trailers: recorded in their own browser, with keys held long enough for
+  the game to see them, and moments chosen past any teaching hints.
+- The art sheet lists any art or sound it leaves out.
+
 ## v2026.12.14.3
 
 From a real 2D platformer made with gamegen:

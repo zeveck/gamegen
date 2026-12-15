@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -453,8 +453,10 @@ test('stop-motion in 2D: clay sprites from claygen, instead of anim8gen for clay
   assert.match(sm, /fewer frames\s+play faster: lower that clip's fps/, 'cutting frames keeps the cycle length');
   assert.match(sm, /idles and other\s+breathing loops are slow/, 'idles checked for pace');
   assert.match(sm, /nothing\s+is real clay/, 'player-facing text never claims real clay');
-  assert.match(sm, /Made with gamegen and claygen,\s+whose clay look began with claymation by Narinthon Yangngam/, 'stop-motion credits trace the look back');
-  assert.match(read('skills/gamegen/SKILL.md'), /The Credits screen says "Made with gamegen", linked to\s+https:\/\/github\.com\/zeveck\/gamegen/, 'every game links back to gamegen');
+  assert.match(sm, /Made with gamegen and claygen",\s+each name a link inside the line/, 'stop-motion credits link the tools used (#77)');
+  assert.doesNotMatch(sm, /Narinthon/, 'claygen credits claymation itself (#77)');
+  assert.match(sm, /LICENSE-claymation\.txt/, 'the licence still travels with the kit in 3D games');
+  assert.match(read('skills/gamegen/SKILL.md'), /The Credits screen says "Made with gamegen", the word gamegen a link to\s+https:\/\/github\.com\/zeveck\/gamegen/, 'every game links back to gamegen');
   assert.match(sm, /flip it for\s+left about the anchor/);
   assert.match(sm, /under\s+4096 pixels wide/);
   for (const fact of ['`--no-shadow`', '`<name>-<clip>-<direction>.png`', 'a clip called `still`', 'flips\n  their light too', 'renders/loop.webp']) assert.ok(sm.includes(fact), fact);
@@ -525,7 +527,7 @@ test('guides for kinds of game: gated by the design, each says what it is for', 
   assert.match(skill, /references\/genres\/platformer\.md`, for platformers/);
   const plat = read(`${dir}/platformer.md`);
   assert.match(plat, /^For: platformers/m);
-  for (const s of ['Corner perches', 'toe-at-the-edge', 'jump a little early', 'widest', 'holding Right and hopping', 'Overshoots', 'replay(solution)']) {
+  for (const s of ['Corner perches', 'toe-at-the-edge', 'jump a little early', 'widest', 'holding Right and hopping', 'Overshoots', 'replay(solution)', 'What a fall costs', 'camera at its highest']) {
     assert.ok(plat.includes(s), `platformer.md says ${s}`);
   }
   const pt = read(`${REFS}/playtest-guide.md`);
@@ -535,7 +537,7 @@ test('guides for kinds of game: gated by the design, each says what it is for', 
     assert.ok(wt.includes(s), `web-target.md says ${s}`);
   }
   assert.ok(pt.includes('visualViewport.scale'), 'the play-test turns the phone and checks the zoom');
-  for (const s of ['replay(solution)', 'after the\n   last edit', 'Batch steps in one `run-code`']) {
+  for (const s of ['replay(solution)', 'after the last edit to\n   the game', 'Batch steps in one `run-code`']) {
     assert.ok(pt.includes(s), `playtest-guide.md says ${s}`);
   }
 });
@@ -1023,6 +1025,14 @@ test('art-sheet.py builds the page from a manifest, and lists missing files', { 
   assert.match(page, /<img src="img\/bg\.jpg" alt="A field" width="1400" height="700">/, 'the key art is resized');
   assert.match(page, /img\/f0-2\.gif|img\/f0\.gif/, 'frames become an animation');
   assert.match(page, /<audio controls preload="none" aria-label="Theme" src="audio\/song\.mp3">/);
+  // What the sheet leaves out of game/assets is listed, not silently skipped (#68).
+  assert.doesNotMatch(r.stdout, /aren't on the sheet/);
+  mkdirSync(join(dir, 'game/assets'), { recursive: true });
+  writeFileSync(join(dir, 'game/assets/walk.png'), 'x'); writeFileSync(join(dir, 'game/assets/walk.json'), '{}');
+  const left = spawnSync('python3', [script, '.gamegen/art-sheet/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(left.status, 0, left.stderr);
+  assert.match(left.stdout, /1 files in game\/assets aren't on the sheet[^\n]*\n\s+game\/assets\/walk\.png$/m);
+  rmSync(join(dir, 'game/assets'), { recursive: true, force: true });
   writeFileSync(join(dir, '.gamegen/art-sheet/manifest.json'), JSON.stringify({ sections: [{ title: 'X', items: [{ file: 'nope.png' }] }] }));
   const bad = spawnSync('python3', [script, '.gamegen/art-sheet/manifest.json'], { cwd: dir, encoding: 'utf8' });
   assert.notEqual(bad.status, 0);
@@ -1443,6 +1453,11 @@ test('watch-progress.sh speaks up when a helper stops moving (#32)', (t) => {
   assert.equal(spawnSync('bash', [script, join(dir, 'p.md'), '0'], { encoding: 'utf8', env }).stdout,
     `stalled: ${join(dir, 'p.md')} unchanged for 0 minutes\n`);
   assert.match(spawnSync('bash', [script, join(dir, 'none.md'), '0'], { encoding: 'utf8', env }).stdout, /^missing: /);
+  // A file left from an earlier helper counts as fresh when the watch starts (#75).
+  const old = join(dir, 'old.md'); writeFileSync(old, 'done: hours ago\n');
+  utimesSync(old, new Date(Date.now() - 5 * 3600e3), new Date(Date.now() - 5 * 3600e3));
+  const r = spawnSync('bash', [script, old, '1'], { encoding: 'utf8', env: { ...process.env, WATCH_POLL: '1' }, timeout: 2500 });
+  assert.equal(r.stdout, '', 'not stalled at once');
   assert.match(skill, /watch-progress\.sh/);
 });
 
@@ -1913,4 +1928,51 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   const bad = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'v.json'], { cwd: dir, encoding: 'utf8' });
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr, /these files don't exist:\s+nope\/clip\.json/);
+});
+
+test('local checks test what goes online: a stamped copy, nothing left uncommitted (#69)', (t) => {
+  const stamp = (txt) => txt.split('\n').find((l) => l.trim().startsWith('files=$(find')).trim();
+  const script = read('skills/gamegen/scripts/stamp-copy.sh');
+  assert.equal(stamp(script), stamp(read('skills/gamegen/templates/web/pages.yml')), 'the copy is stamped exactly as the deploy stamps it');
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'game/assets'), { recursive: true });
+  writeFileSync(join(dir, 'game/sw.js'), read('skills/gamegen/templates/web/sw.js'));
+  writeFileSync(join(dir, 'game/index.html'), '<!doctype html>');
+  writeFileSync(join(dir, 'game/assets/a.png'), 'x');
+  const r = spawnSync('bash', [join(ROOT, 'skills/gamegen/scripts/stamp-copy.sh'), join(dir, 'game'), join(dir, 'copy')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const sw = readFileSync(join(dir, 'copy/sw.js'), 'utf8');
+  assert.match(sw, /"assets\/a\.png":"[0-9a-f]{16}"/);
+  assert.doesNotMatch(sw, /__BUILD__|__BUILT__|__FILES__/);
+  assert.equal(spawnSync(process.execPath, ['--check', join(dir, 'copy/sw.js')]).status, 0);
+  assert.match(read(`${REFS}/playtest-guide.md`), /scripts\/stamp-copy\.sh/);
+  assert.match(read(`${REFS}/publish.md`), /git status --porcelain game/);
+});
+
+test('screen changes run on the game clock, so pausing or leaving cancels them (#73)', () => {
+  assert.match(read(`${REFS}/web-target.md`), /on the\s+game's own clock, a countdown run in the update, not with `setTimeout`/);
+  assert.match(read(`${REFS}/playtest-guide.md`), /pause, or leave at\s+once/);
+});
+
+test('clay sprites: later loads add to a set, and play-tests see the walk drawn (#70)', () => {
+  const sm = read(`${REFS}/stop-motion.md`);
+  assert.match(sm, /never replaces a\s+character's set with a partial one/);
+  assert.match(sm, /two\s+screenshots a few frames apart differ around it/);
+  assert.doesNotMatch(read(`${REFS}/genres/platformer.md`), /the last place\s+they stood/, 'respawning is the design\'s choice');
+});
+
+test('trailer recording: its own browser, keys held across frames, no teaching hints (#76)', () => {
+  const cap = read('skills/gamegen/scripts/video-capture.cjs');
+  assert.match(cap, /chromium\.launch/);
+  assert.match(cap, /keyboard\.down\('ArrowRight'\)/);
+  assert.doesNotMatch(cap, /keyboard\.press\(/, 'the example never uses a press the game can miss');
+  assert.match(read(`${REFS}/video.md`), /teaching hints on screen\s+explain too/);
+});
+
+test('the update note keeps out of the corner links; credit links are words, not buttons (#72, #74)', () => {
+  assert.match(read(`${REFS}/web-target.md`), /keep it out of the lower corners/);
+  assert.match(read(`${REFS}/publish.md`), /the touch controls or the\s+"Update ready" note/);
+  assert.match(read(`${REFS}/playtest-guide.md`), /screenshot Settings at the smallest size/);
+  assert.match(skill, /a link to\s+https:\/\/github\.com\/zeveck\/gamegen inside the line \(not a button/);
+  assert.match(read(`${REFS}/stop-motion.md`), /a link inside the line, not a button/);
 });

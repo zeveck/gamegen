@@ -68,6 +68,12 @@ it's vendored into `game/` (no CDNs), and only when it saves a lot of work; a
 - Clamp a huge frame gap (after the tab was hidden) so nothing teleports.
 - Pause automatically when the page is hidden (`visibilitychange`) or loses
   focus, and show the pause screen.
+- Time anything that changes the game or the screen (a card that opens a
+  moment after the last pickup, a door that shuts after a delay) on the
+  game's own clock, a countdown run in the update, not with `setTimeout`.
+  Then pausing, a menu, or leaving that screen stops or cancels it; a
+  `setTimeout` fires anyway, and can open a screen after the player has
+  left.
 
 ## Input
 
@@ -262,8 +268,10 @@ The play-test checks these (see playtest-guide.md).
 - **Updates wait for the player.** A new version installs in the background
   and waits. When `gamePwa.ready` is true, show a small "Update ready:
   Restart" note on calm screens only (the title, menus, pause), never during
-  play. Tapping it (or pressing its button) calls `gamePwa.restart(save)`,
-  where `save` saves the game first; the page reloads once.
+  play. On the title, keep it out of the lower corners: publishing puts the
+  gallery and GitHub links there (publish.md), and they only meet online.
+  Tapping it (or pressing its button) calls `gamePwa.restart(save)`, where
+  `save` saves the game first; the page reloads once.
 - **Settings → App**, a section of the game's settings screen (or of the
   title screen's menu, if there's no settings screen), shown when
   `gamePwa.showApp()` is true (never in the desktop app):

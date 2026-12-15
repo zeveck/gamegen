@@ -246,7 +246,8 @@ correction: adjust, show the line again, and ask again.
    on GitHub: how it was made"; opens in a new tab). Make them real links
    over the game, on the title screen only, inside the safe areas, in the
    game's font and a muted color: unobtrusive on desktop, smaller on phones,
-   and never over the title, its buttons or the touch controls. A tap on one
+   and never over the title, its buttons, the touch controls or the
+   "Update ready" note. A tap on one
    opens the link without starting the game. On an update, keep them, and
    add whichever one is now due.
 7. **"Report a bug"** (when `design/STATUS.md` says `Feedback: on` or
@@ -269,7 +270,11 @@ correction: adjust, show the line again, and ask again.
    like a key (`sk-`, `AIza`, `xi-api-key`, `ghp_`, `github_pat_`, long
    random strings next to `key` or `token`) or a private path. If anything
    turns up, stop and tell them. Then commit with a plain message
-   ("Pomegranate Panic 3, ready to play").
+   ("Pomegranate Panic 3, ready to play"). After committing, and again
+   before pushing an update, `git status --porcelain game` (the game folder)
+   must print nothing: a file left out (new sprites copied in but never
+   added) passes every local check, since they read the folder, and only
+   breaks on the live site. Add it, or ignore it on purpose.
 
 ## 4. Publish
 

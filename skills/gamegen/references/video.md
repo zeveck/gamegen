@@ -39,7 +39,8 @@ play, without spoiling it:
 - **Sell the feeling, not the system:** what playing it is like (its
   heroes, its world, its best moments), never an explanation of how a
   mechanic works: a trailer can't teach one, and the page and the
-  description have room for that. When one idea makes the game special,
+  description have room for that. The game's own teaching hints on screen
+  explain too: pick moments past them. When one idea makes the game special,
   show it happening on screen, cause and then effect.
 - **Open on motion,** real play within the first two or three seconds (not
   a still card or menu), then the main idea, the look and feel, and a few

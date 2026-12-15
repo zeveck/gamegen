@@ -18,6 +18,9 @@ while :; do
   now=$(date +%s)
   if [ -e "$file" ]; then
     m=$(mtime "$file")
+    # Quiet time counts from when this watch began: a file left from an
+    # earlier helper isn't "stalled" before the new one has had its chance.
+    [ "$m" -lt "$start" ] && m=$start
     if [ $((now - m)) -ge $((minutes * 60)) ]; then
       echo "stalled: $file unchanged for $(( (now - m) / 60 )) minutes"; exit 0
     fi
