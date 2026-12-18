@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.18.4
+
+- Links to a game's trailer page on your plans page now show a proper
+  preview when shared: its name, a line about it and its picture, and the
+  video itself in apps that play them.
+
 ## v2026.12.18.3
 
 - The setting that makes Cloudflare the usual way to publish is now

@@ -105,12 +105,15 @@ def page():
       "poster": "game/social-card.jpg",       (optional: the share picture; else a frame a third in)
       "play": "https://bloomhop.example.com/", (optional: the Play now button)
       "walkthrough": "../walkthrough/",        (optional)
+      "url": "https://example.com/plans/bloom-hop/trailer/", (optional: where this page will be, so a
+                                                shared link shows the picture and video)
       "font": "game/fonts/Fredoka.ttf",        (optional: headings and buttons)
       "body_font": "game/fonts/Nunito.ttf",    (optional: the line about it)
       "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"}
     }
     """
     import html
+    from urllib.parse import quote
     from PIL import Image
     if len(sys.argv) != 3:
         fail("usage: video.py page <page.json>")
@@ -132,6 +135,11 @@ def page():
         v = m.get(key)
         if v and not re.match(r"^(https?://|\.\./|/)[^\s\"'<>]*$", str(v)):
             fail(f'"{key}" must be a web address or a path like ../walkthrough/, not {v!r}')
+    url = m.get("url")
+    if url:
+        if not re.match(r"^https://[^\s\"'<>?#]+$", str(url)):
+            fail(f'"url" must be this page\'s full https address, not {url!r}')
+        url = url.rstrip("/") + "/"
     for name in os.listdir(out):
         if name in ("index.html", "fonts") or name.endswith((".mp4", ".jpg")):
             p = os.path.join(out, name)
@@ -186,9 +194,22 @@ video{{display:block;width:100%;height:auto;border-radius:12px;background:#000}}
 .more{{color:{accent};font-family:{head}}}
 a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
     about = f"<p>{e(m['about'])}</p>" if m.get("about") else ""
+    share = [("og:type", "video.other"), ("og:title", f"{title}: Trailer")]
+    if m.get("about"):
+        share += [("description", m["about"]), ("og:description", m["about"])]
+    if url:  # shared pictures and videos need full addresses
+        with Image.open(os.path.join(out, "poster.jpg")) as im:
+            pw, ph = im.size
+        v = url + quote(vname)
+        share += [("og:url", url), ("og:image", url + "poster.jpg"), ("og:image:width", pw), ("og:image:height", ph),
+                  ("og:video", v), ("og:video:secure_url", v), ("og:video:type", "video/mp4"),
+                  ("og:video:width", w), ("og:video:height", h), ("twitter:card", "summary_large_image")]
+    tags = "".join(f'<meta {"property" if k.startswith("og:") else "name"}="{k}" content="{e(str(v))}">' for k, v in share)
+    if url:
+        tags += f'<link rel="canonical" href="{e(url)}">'
     doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-           f'<title>{e(title)}: Trailer</title><style>{css}</style></head><body><main>'
+           f'<title>{e(title)}: Trailer</title>{tags}<style>{css}</style></head><body><main>'
            f'<h1>{e(title)}</h1>{about}'
            f'<video controls playsinline preload="metadata" poster="poster.jpg" width="{w}" height="{h}">'
            f'<source src="{e(vname)}" type="video/mp4"></video>'

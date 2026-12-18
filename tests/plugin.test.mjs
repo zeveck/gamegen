@@ -1889,12 +1889,16 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   // The trailer's page: the video, Play now and the walkthrough link, escaped.
   mkdirSync(join(dir, '.gamegen/trailer'), { recursive: true });
   writeFileSync(join(dir, '.gamegen/trailer/page.json'), JSON.stringify({ title: 'Test <Game>', about: 'Hop & bloom.', video: 'media/trailer.mp4',
-    play: 'https://game.example.com/?a=1&b=2', walkthrough: '../walkthrough/' }));
+    play: 'https://game.example.com/?a=1&b=2', walkthrough: '../walkthrough/', url: 'https://example.com/plans/test/trailer' }));
   const pg = spawnSync('python3', [join(ROOT, 'skills/gamegen/scripts/video.py'), 'page', '.gamegen/trailer/page.json'], { cwd: dir, encoding: 'utf8' });
   assert.equal(pg.status, 0, pg.stderr);
   const html = readFileSync(join(dir, '.gamegen/trailer/index.html'), 'utf8');
   assert.match(html, /<h1>Test &lt;Game&gt;<\/h1><p>Hop &amp; bloom\.<\/p><video controls playsinline preload="metadata" poster="poster\.jpg" width="1920" height="1080"><source src="trailer\.mp4" type="video\/mp4"><\/video>/);
   assert.match(html, /<a class="play" href="https:\/\/game\.example\.com\/\?a=1&amp;b=2">Play now<\/a><a class="more" href="\.\.\/walkthrough\/">Read the walkthrough<\/a>/);
+  // A shared link shows the picture and the video, by their full addresses.
+  for (const tag of ['og:title" content="Test &lt;Game&gt;: Trailer"', 'og:description" content="Hop &amp; bloom."',
+    'og:url" content="https://example.com/plans/test/trailer/"', 'og:image" content="https://example.com/plans/test/trailer/poster.jpg"',
+    'og:video" content="https://example.com/plans/test/trailer/trailer.mp4"', 'og:video:width" content="1920"']) assert.ok(html.includes(`<meta property="${tag}>`), tag);
   assert.ok(existsSync(join(dir, '.gamegen/trailer/trailer.mp4')) && existsSync(join(dir, '.gamegen/trailer/poster.jpg')), 'the video and a poster still sit beside it');
   // The page of every trailer: a still that plays it in place, and Play now.
   mkdirSync(join(dir, 'trailers'));
