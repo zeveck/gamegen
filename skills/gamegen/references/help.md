@@ -487,8 +487,8 @@ Start with an Account policy, include your account, and give it Cloudflare
 Pages: Edit, which includes reading) and `CLOUDFLARE_ACCOUNT_ID` (press
 Ctrl+K, or Cmd+K on a Mac, in the dashboard and choose "Copy account ID", or
 see Workers & Pages, Account Details). gamegen stores them as secrets in the game's repo, so GitHub can
-upload each new version. `GAMEGEN_HOST=cloudflare` in `.env` makes it the
-usual choice; `--publish github` still uses GitHub Pages. A game already on
+upload each new version. `GAMEGEN_PUBLISH=cloudflare` in `.env` makes it the
+usual choice (`github`, the default, is the other); `--publish github` still uses GitHub Pages. A game already on
 GitHub Pages stays there for now: gamegen can't move one across yet.
 `GAMEGEN_DNS=cloudflare` adds the DNS record for a domain on Cloudflare (add a Zone
 policy to the same token for that domain, with Zone: Read and DNS: Edit).

@@ -164,7 +164,7 @@ value) is the game description. Flags and defaults:
 | `--advanced` | with `--help`: list every option (`references/help.md`) | off |
 
 `--publish`, `--gallery`, `--plans`, `--repo` and `--making-of` can also be set as defaults in the
-nearest `.env` (`GAMEGEN_DOMAIN`, `GAMEGEN_HOST=cloudflare`, `GAMEGEN_GALLERY`, `GAMEGEN_PLANS=example.com/plans`, `GAMEGEN_REPO=public`, `GAMEGEN_MAKING_OF=on`);
+nearest `.env` (`GAMEGEN_DOMAIN`, `GAMEGEN_PUBLISH=cloudflare`, `GAMEGEN_GALLERY`, `GAMEGEN_PLANS=example.com/plans`, `GAMEGEN_REPO=public`, `GAMEGEN_MAKING_OF=on`);
 read them with `bash "${CLAUDE_SKILL_DIR}/scripts/publish.sh" settings`, never
 by opening `.env` (it holds the keys). Flags win over these.
 

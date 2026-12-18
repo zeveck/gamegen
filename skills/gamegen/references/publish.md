@@ -53,7 +53,7 @@ stop publishing before anything else:
    **A game on Cloudflare:** if the local checkout has gamegen's
    `.github/workflows/cloudflare.yml` at its root (`templates/web/cloudflare.yml`,
    with its "Stamp service worker" step), the game is published on Cloudflare
-   Pages, whatever `--publish` or `GAMEGEN_HOST` say: follow "Updating a game
+   Pages, whatever `--publish` or `GAMEGEN_PUBLISH` say: follow "Updating a game
    on Cloudflare" at the end, never turning on GitHub Pages or adding
    `pages.yml` beside it. If `--publish github` asks for GitHub Pages for it,
    say it's on Cloudflare and gamegen can't move a game between hosts yet,
@@ -80,7 +80,11 @@ stop publishing before anything else:
    `github` from then on).
 3. **The address.** (`cloudflare` or `github` first in the `--publish` value
    names the host, not the address: GitHub Pages unless it says `cloudflare`,
-   or `GAMEGEN_HOST=cloudflare` and it doesn't say `github`. For Cloudflare,
+   or `GAMEGEN_PUBLISH=cloudflare` and it doesn't say `github`.
+   `GAMEGEN_PUBLISH` is `github` (the default, also when it isn't set) or
+   `cloudflare`; anything else is a mistake: say so (it isn't one gamegen
+   knows) and stop, rather than guess. It only chooses where `--publish`
+   puts a game, and never publishes on its own. For Cloudflare,
    see "Cloudflare Pages" below.) In order: the `--publish` value; otherwise
    `GAMEGEN_DOMAIN` (`publish.sh settings` reads it); otherwise the free
    GitHub address.
@@ -475,7 +479,7 @@ Then:
 ## Cloudflare Pages
 
 `--publish cloudflare` (an address may follow: `--publish cloudflare
-pp3.example.com`), or `GAMEGEN_HOST=cloudflare` in `.env` when `--publish`
+pp3.example.com`), or `GAMEGEN_PUBLISH=cloudflare` in `.env` when `--publish`
 doesn't say `github`, serves the game from Cloudflare Pages. Everything else
 stays on GitHub: the game's repo (public or private), its README, its issues
 and "Report a bug", `--fix`, `--report`, the credit, the preview image and the

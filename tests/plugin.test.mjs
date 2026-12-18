@@ -1595,7 +1595,7 @@ test('publish: settings come from the environment or the .env, and never the key
   writeFileSync(join(dir, '.env'), 'OPENAI_API_KEY=sk-SECRET\nGAMEGEN_DOMAIN="example.com"  # mine\n# GAMEGEN_GALLERY=me/old-games\n');
   const deep = join(dir, 'frog'); mkdirSync(deep);
   const r = publish(deep, ['settings'], { env: { GAMEGEN_MAKING_OF: 'on' } });
-  assert.equal(r.stdout, 'GAMEGEN_DOMAIN: example.com\nGAMEGEN_HOST: not set\nGAMEGEN_GALLERY: not set\nGAMEGEN_PLANS: not set\nGAMEGEN_REPO: not set\nGAMEGEN_MAKING_OF: on\nGAMEGEN_CREDIT: not set\nGAMEGEN_DNS: not set\n');
+  assert.equal(r.stdout, 'GAMEGEN_DOMAIN: example.com\nGAMEGEN_PUBLISH: not set\nGAMEGEN_GALLERY: not set\nGAMEGEN_PLANS: not set\nGAMEGEN_REPO: not set\nGAMEGEN_MAKING_OF: on\nGAMEGEN_CREDIT: not set\nGAMEGEN_DNS: not set\n');
   // A .env saved with Windows line endings reads the same.
   writeFileSync(join(dir, '.env'), 'GAMEGEN_DOMAIN=example.com\r\nGAMEGEN_DNS=godaddy\r\n');
   const crlf = publish(deep, ['settings'], {});
@@ -2197,7 +2197,7 @@ test('cloudflare: the workflow stamps the service worker exactly as pages.yml do
   // A game already on Cloudflare stays there, whatever the flag says: a plain
   // --publish later never turns on GitHub Pages or adds pages.yml beside it.
   const known = pub.slice(pub.indexOf('2. **Already published?**'), pub.indexOf('**A Pages site gamegen didn\'t set up**'));
-  assert.match(known, /\*\*A game on Cloudflare:\*\*[\s\S]*`\.github\/workflows\/cloudflare\.yml`[\s\S]*whatever `--publish` or `GAMEGEN_HOST` say[\s\S]*"Updating a game\s+on Cloudflare"[\s\S]*never turning on GitHub Pages or adding\s+`pages\.yml`/);
+  assert.match(known, /\*\*A game on Cloudflare:\*\*[\s\S]*`\.github\/workflows\/cloudflare\.yml`[\s\S]*whatever `--publish` or `GAMEGEN_PUBLISH` say[\s\S]*"Updating a game\s+on Cloudflare"[\s\S]*never turning on GitHub Pages or adding\s+`pages\.yml`/);
   assert.match(known, /`--publish github`[\s\S]*can't move a game between hosts yet/);
   assert.match(known, /no Pages site \(and no\s+`cloudflare\.yml`\), publish into that repo/);
   // The pages.dev name is a guess until cf-create gives the real one.
@@ -2211,7 +2211,7 @@ test('--publish cloudflare is documented everywhere the flag is, with its settin
   assert.match(readme.match(/^\| `--publish.*$/m)[0], /cloudflare/i);
   const help = read(`${REFS}/help.md`);
   assert.match(help.slice(help.indexOf('## --publish')), /--publish cloudflare/);
-  for (const doc of [readme, help, read('skills/gamegen/templates/env'), skill]) assert.match(doc, /GAMEGEN_HOST/);
+  for (const doc of [readme, help, read('skills/gamegen/templates/env'), skill]) assert.match(doc, /GAMEGEN_PUBLISH/);
   for (const doc of [readme, read('skills/gamegen/templates/env')]) {
     assert.match(doc, /CLOUDFLARE_API_TOKEN/);
     assert.match(doc, /CLOUDFLARE_ACCOUNT_ID/);
@@ -2228,4 +2228,6 @@ test('--publish cloudflare is documented everywhere the flag is, with its settin
   assert.match(cf, /older offline worker/i);
   assert.match(cf, /Safari/);
   assert.match(cf, /decodeAudioData/);
+  // GAMEGEN_PUBLISH: github (the default) or cloudflare; anything else stops.
+  assert.match(pub, /`GAMEGEN_PUBLISH` is `github` \(the default, also when it isn't set\) or\s+`cloudflare`; anything else is a mistake/);
 });

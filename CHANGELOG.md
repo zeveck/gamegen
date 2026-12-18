@@ -4,6 +4,14 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.18.3
+
+- The setting that makes Cloudflare the usual way to publish is now
+  `GAMEGEN_PUBLISH=cloudflare` (was `GAMEGEN_HOST`, released today), to match
+  the `--publish` flag it stands in for, as `GAMEGEN_REPO` does for `--repo`.
+  `github` is the default; any other value stops with a message instead of
+  guessing.
+
 ## v2026.12.18.2
 
 - Cloudflare publishing points people without an account to Cloudflare's
