@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.18.2
+
+- Cloudflare publishing points people without an account to Cloudflare's
+  free sign-up (README, `.env` template, and the message when the keys are
+  missing), and asks first whether they have one when no keys are set.
+
 ## v2026.12.18
 
 - **Publish on Cloudflare Pages** (#78): `/gamegen --publish cloudflare`

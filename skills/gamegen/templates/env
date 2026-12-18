@@ -33,14 +33,16 @@ MESHY_API_KEY=
 # GAMEGEN_CREDIT=Your Name       # who games credit (else your GitHub or git name)
 
 # Optional: let publishing add each game's DNS record for your own domain.
-# Remove the # from both lines to turn it on (GoDaddy is the one supported so
-# far). Make a personal access token at https://developer.godaddy.com with
-# two permissions: domains.domain:read and domains.dns:update.
+# Remove the # from both lines to turn it on. For GoDaddy, make a personal
+# access token at https://developer.godaddy.com with two permissions:
+# domains.domain:read and domains.dns:update. (For a domain on Cloudflare
+# DNS, GAMEGEN_DNS=cloudflare instead: see the Cloudflare part below.)
 # GAMEGEN_DNS=godaddy
 # GODADDY_API_TOKEN=
 
 # Optional: publish on Cloudflare Pages (/gamegen --publish cloudflare, or
-# GAMEGEN_HOST=cloudflare above). The code stays on GitHub.
+# GAMEGEN_HOST=cloudflare above). The code stays on GitHub. No account yet?
+# Sign up free at https://dash.cloudflare.com/sign-up.
 # The token: in the Cloudflare dashboard, My Profile > API Tokens > Create
 # Token > Start from scratch > Start with an Account policy, include your
 # account, and give it Cloudflare Pages: Edit (Edit includes reading).

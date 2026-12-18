@@ -516,7 +516,10 @@ Alongside step 1:
    check`). It checks the token and account (read-only) and that the game
    fits Cloudflare's limits (25 MiB a file, 20,000 files). If a key is
    missing or refused, say which and where it comes from (its message says),
-   and that nothing was changed, then stop. A file that's too big: name it
+   and that nothing was changed, then stop. With no keys at all, ask first
+   whether they have a Cloudflare account: if not, it's free (sign up at
+   https://dash.cloudflare.com/sign-up), and README.md walks through the
+   token and account ID. A file that's too big: name it
    and stop.
 2. **Already published?** On Cloudflare when the repo (step 1.2) has
    gamegen's `.github/workflows/cloudflare.yml` at its root (with its "Stamp

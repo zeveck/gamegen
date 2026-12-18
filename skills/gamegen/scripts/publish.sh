@@ -184,7 +184,7 @@ dns_zone() { # host -> sets domain and name, or exits
 cf_keys() {
   CLOUDFLARE_API_TOKEN="$(setting CLOUDFLARE_API_TOKEN)"; CLOUDFLARE_ACCOUNT_ID="$(setting CLOUDFLARE_ACCOUNT_ID)"
   [ -n "$CLOUDFLARE_API_TOKEN" ] \
-    || die "cloudflare: CLOUDFLARE_API_TOKEN isn't set in .env (in the Cloudflare dashboard: My Profile > API Tokens > Create Token > Start from scratch > an Account policy for your account with Cloudflare Pages: Edit)"
+    || die "cloudflare: CLOUDFLARE_API_TOKEN isn't set in .env (no Cloudflare account yet? Sign up free at https://dash.cloudflare.com/sign-up. Then, in the Cloudflare dashboard: My Profile > API Tokens > Create Token > Start from scratch > an Account policy for your account with Cloudflare Pages: Edit)"
   [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
     || die "cloudflare: CLOUDFLARE_ACCOUNT_ID isn't set in .env (in the Cloudflare dashboard, press Ctrl+K and choose Copy account ID, or see Workers & Pages > Account Details)"
   case "$CLOUDFLARE_ACCOUNT_ID" in *[!0-9a-fA-F]*)
