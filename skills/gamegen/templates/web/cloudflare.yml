@@ -1,0 +1,53 @@
+name: Deploy to Cloudflare Pages
+
+# For a game published with `--publish cloudflare`: the code stays on GitHub,
+# and each push to main uploads the game folder to its Cloudflare Pages
+# project (Direct Upload). A game uses this or pages.yml, never both. The
+# repo's Actions secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID come
+# from `publish.sh cf-repo`.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Only the game folder is published. Stamp the service worker with this
+      # version, the build time (Settings > App shows it as the version's
+      # date) and the files to cache, each with a short hash of its content:
+      # an update then downloads only files whose hash changed (Pages' own
+      # ETag and Last-Modified change for every file on every deploy).
+      - name: Stamp service worker
+        working-directory: GAME_DIR
+        run: |
+          files=$(find . -type f ! -name sw.js ! -name robots.txt ! -name sitemap.xml | sed 's|^\./||' | sort | while IFS= read -r f; do printf '"%s":"%s"\n' "$f" "$(sha256sum "$f" | cut -c1-16)"; done | paste -sd, -)
+          built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          sed -i "s|'__BUILD__'|'${GITHUB_SHA::12}'|; s|'__BUILT__'|'$built'|; s|/\*__FILES__\*/|$files|" sw.js
+          # Fail the deploy, not the players: a placeholder left over, or a file name with a quote
+          # or a backslash that broke sw.js. (`! grep` alone wouldn't stop the step: bash -e ignores it.)
+          if grep -q -e __BUILD__ -e __BUILT__ -e __FILES__ sw.js; then echo "sw.js wasn't stamped"; exit 1; fi
+          node --check sw.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # From inside the game folder, so nothing outside it (such as a
+      # functions/ folder at the repo's root) is ever picked up.
+      - name: Upload to Cloudflare Pages
+        working-directory: GAME_DIR
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # Wrangler's version is pinned: raise it on purpose (it needs Node 22).
+        # --commit-dirty: the stamp above changed sw.js, on purpose.
+        run: npx --yes wrangler@4.176.0 pages deploy . --project-name=PROJECT_NAME --branch=main --commit-hash="$GITHUB_SHA" --commit-dirty=true

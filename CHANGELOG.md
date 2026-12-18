@@ -4,6 +4,22 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.18
+
+- **Publish on Cloudflare Pages** (#78): `/gamegen --publish cloudflare`
+  (or `GAMEGEN_HOST=cloudflare` in `.env`) serves a web game from Cloudflare
+  Pages, with its code, issues and "Report a bug" still on GitHub. A GitHub
+  Action uploads the game folder on each push, with the same offline
+  stamp as GitHub Pages. Your own subdomain works with DNS left where it
+  is (GoDaddy can add the record), or on Cloudflare DNS
+  (`GAMEGEN_DNS=cloudflare`). Needs a Cloudflare API token with one
+  permission (Cloudflare Pages: Edit) and your account ID; the README says
+  where each comes from. Tested live on a copy of Bloom Hop at a test
+  address, then removed.
+- It doesn't move a game between GitHub Pages and Cloudflare, and warns
+  that Safari may not play sound or video that a game streams through an
+  `<audio>` or `<video>` element on Cloudflare.
+
 ## v2026.12.15
 
 From changing and republishing a real 2D clay platformer:

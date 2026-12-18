@@ -36,7 +36,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--continue` | Build a saved design, or finish an interrupted game |
 | `--change <what>` | Change something in a finished game, keeping the rest |
 | `--fix #12` or `all` | Fix a finished game's GitHub issues, each as big a job as it needs |
-| `--publish [address]` | Put a finished game online, free, with GitHub Pages |
+| `--publish [address]` | Put a finished game online, free, with GitHub Pages (or `cloudflare`) |
 | `--bugcheck` | Check a finished game for bugs worth fixing, and report them first |
 | `--advanced` | With `--help`: show every option |
 
@@ -60,7 +60,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--continue` | Build a saved design, or finish an interrupted game |
 | `--change <what>` | Change something in a finished game, keeping the rest |
 | `--fix #12` or `all` | Fix a finished game's GitHub issues, each as big a job as it needs |
-| `--publish [address]` | Put a finished game online, free, with GitHub Pages |
+| `--publish [address]` | Put a finished game online, free, with GitHub Pages (or `cloudflare`) |
 | `--bugcheck` | Check a finished game for bugs worth fixing, and report them first |
 
 **Building**
@@ -471,6 +471,27 @@ nothing.
 
 Publishing again after a `--change` updates the live game. To use the same
 domain every time, put `GAMEGEN_DOMAIN=example.com` in your `.env`.
+
+To have Cloudflare serve the game instead, with its code and bug reports
+still on GitHub:
+
+```
+/gamegen --publish cloudflare
+/gamegen --publish cloudflare frog.example.com
+```
+
+It goes to `<game>.pages.dev`, or your own address. You need two things from
+your Cloudflare account in `.env`: `CLOUDFLARE_API_TOKEN` (in the
+dashboard: My Profile, API Tokens, Create Token, Start from scratch, then
+Start with an Account policy, include your account, and give it Cloudflare
+Pages: Edit, which includes reading) and `CLOUDFLARE_ACCOUNT_ID` (press
+Ctrl+K, or Cmd+K on a Mac, in the dashboard and choose "Copy account ID", or
+see Workers & Pages, Account Details). gamegen stores them as secrets in the game's repo, so GitHub can
+upload each new version. `GAMEGEN_HOST=cloudflare` in `.env` makes it the
+usual choice; `--publish github` still uses GitHub Pages. A game already on
+GitHub Pages stays there for now: gamegen can't move one across yet.
+`GAMEGEN_DNS=cloudflare` adds the DNS record for a domain on Cloudflare (add a Zone
+policy to the same token for that domain, with Zone: Read and DNS: Edit).
 
 Before it goes online, gamegen also tells you whose name the game credits
 for the idea: `GAMEGEN_CREDIT` from your `.env` if you've set one, otherwise

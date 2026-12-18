@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, utimesSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, utimesSync, truncateSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -1499,6 +1499,7 @@ case "$*" in
   "api -X PUT repos/me/private/pages"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   "label list -R me/frog"*) printf 'Bug\ndocumentation\n' ;;
   "label create"*|"repo edit"*) ;;
+  "secret set"*) printf '%s=%s\n' "$3" "$(cat)" >> "$GH_LOG.stdin" ;;
   "api graphql"*) echo false ;;
   *"--jq .html_url") echo "https://frog.example.com/" ;;
   *"--jq .cname // \"\""*) echo "frog.example.com" ;;
@@ -1594,7 +1595,7 @@ test('publish: settings come from the environment or the .env, and never the key
   writeFileSync(join(dir, '.env'), 'OPENAI_API_KEY=sk-SECRET\nGAMEGEN_DOMAIN="example.com"  # mine\n# GAMEGEN_GALLERY=me/old-games\n');
   const deep = join(dir, 'frog'); mkdirSync(deep);
   const r = publish(deep, ['settings'], { env: { GAMEGEN_MAKING_OF: 'on' } });
-  assert.equal(r.stdout, 'GAMEGEN_DOMAIN: example.com\nGAMEGEN_GALLERY: not set\nGAMEGEN_PLANS: not set\nGAMEGEN_REPO: not set\nGAMEGEN_MAKING_OF: on\nGAMEGEN_CREDIT: not set\nGAMEGEN_DNS: not set\n');
+  assert.equal(r.stdout, 'GAMEGEN_DOMAIN: example.com\nGAMEGEN_HOST: not set\nGAMEGEN_GALLERY: not set\nGAMEGEN_PLANS: not set\nGAMEGEN_REPO: not set\nGAMEGEN_MAKING_OF: on\nGAMEGEN_CREDIT: not set\nGAMEGEN_DNS: not set\n');
   // A .env saved with Windows line endings reads the same.
   writeFileSync(join(dir, '.env'), 'GAMEGEN_DOMAIN=example.com\r\nGAMEGEN_DNS=godaddy\r\n');
   const crlf = publish(deep, ['settings'], {});
@@ -1734,7 +1735,7 @@ test('dns: nothing happens at a provider unless GAMEGEN_DNS opts in', (t) => {
   assert.deepEqual(r.calls, []);
   // An unknown provider is named, not guessed at.
   writeFileSync(join(dir, '.env'), 'GAMEGEN_DNS=namecheap\n');
-  assert.match(godaddy(dir, ['dns-provider', 'synapticnoise.com']).stdout, /'namecheap' isn't one gamegen knows \(supported: godaddy\)/);
+  assert.match(godaddy(dir, ['dns-provider', 'synapticnoise.com']).stdout, /'namecheap' isn't one gamegen knows \(supported: godaddy, cloudflare\)/);
 });
 
 test('dns: checks the key and account read-only, and never prints the key', (t) => {
@@ -1975,4 +1976,256 @@ test('the update note keeps out of the corner links; credit links are words, not
   assert.match(read(`${REFS}/playtest-guide.md`), /screenshot Settings at the smallest size/);
   assert.match(skill, /a link to\s+https:\/\/github\.com\/zeveck\/gamegen inside the line \(not a button/);
   assert.match(read(`${REFS}/stop-motion.md`), /a link inside the line, not a button/);
+});
+
+// Cloudflare Pages (`--publish cloudflare`, #78), run against a stand-in for
+// Cloudflare's API: a fake curl that keeps the account's projects, their
+// domains and its DNS zones in a JSON file. No network.
+const CF_ACCT = '0123456789abcdef0123456789abcdef';
+const CF_ENV = `CLOUDFLARE_API_TOKEN=CFTOKEN123\nCLOUDFLARE_ACCOUNT_ID=${CF_ACCT}\n`;
+function cloudflare(dir, args, { state = {}, env = {} } = {}) {
+  const bin = join(dir, '.stub-bin');
+  mkdirSync(bin, { recursive: true });
+  const file = join(dir, 'cloudflare.json');
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ projects: {}, domains: {}, zones: {}, ...state }));
+  writeFileSync(join(bin, 'curl'), `#!${process.execPath}
+const fs = require('fs');
+const a = process.argv.slice(2);
+let method = 'GET', url = '', out = '', headers = '', body = '';
+for (let i = 0; i < a.length; i++) {
+  if (a[i] === '-X') method = a[++i];
+  else if (a[i] === '-o') out = a[++i];
+  else if (a[i] === '-H') headers = fs.readFileSync(a[++i].slice(1), 'utf8');
+  else if (a[i] === '--data-binary') body = fs.readFileSync(0, 'utf8');
+  else if (a[i] === '-w' || a[i] === '--max-time') i++;
+  else if (!a[i].startsWith('-')) url = a[i];
+}
+const st = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
+const save = () => fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(st));
+fs.appendFileSync(${JSON.stringify(join(dir, 'calls.log'))}, method + ' ' + url.replace(/^https:\\/\\/api\\.cloudflare\\.com\\/client\\/v4/, '') + (body ? ' ' + body : '') + '\\n');
+const reply = (code, result, errors = []) => { fs.writeFileSync(out, JSON.stringify({ success: code === 200, errors, messages: [], result })); process.stdout.write(String(code)); };
+const fail = (code, n, message) => reply(code, null, [{ code: n, message }]);
+if (!/^Authorization: Bearer CFTOKEN123$/m.test(headers)) return fail(401, 10000, 'Authentication error');
+const path = url.replace(/^https:\\/\\/api\\.cloudflare\\.com\\/client\\/v4/, '');
+let m;
+if ((m = path.match(/^\\/accounts\\/([^/]+)\\/pages\\/projects(?:\\/([^/]+))?(\\/domains)?(?:\\/([^/]+))?$/))) {
+  if (m[1] !== '${CF_ACCT}') return fail(403, 10000, 'Authentication error');
+  const [, , name, domains, host] = m;
+  if (!name) {
+    if (method === 'GET') return reply(200, Object.values(st.projects));
+    const p = JSON.parse(body);
+    if (p.name.length > 20) return fail(400, 8000000, 'Project name is too long.');
+    st.projects[p.name] = { name: p.name, production_branch: p.production_branch, subdomain: p.name + '-7x2.pages.dev', domains: [p.name + '-7x2.pages.dev'], source: null };
+    save(); return reply(200, st.projects[p.name]);
+  }
+  const proj = st.projects[name];
+  if (!proj) return fail(404, 8000007, 'Project not found.');
+  if (!domains) return reply(200, proj);
+  if (method === 'POST') {
+    const d = JSON.parse(body).name;
+    st.domains[name + '/' + d] = { name: d, status: 'initializing', validation_data: { status: 'initializing', method: 'http' }, verification_data: { status: 'pending' } };
+    proj.domains.push(d); save(); return reply(200, st.domains[name + '/' + d]);
+  }
+  const d = st.domains[name + '/' + host];
+  return d ? reply(200, d) : fail(404, 8000009, 'Domain not found.');
+}
+if ((m = path.match(/^\\/zones\\?name=([^&]+)$/))) return reply(200, st.zones[m[1]] ? [{ id: st.zones[m[1]].id, name: m[1] }] : []);
+if ((m = path.match(/^\\/zones\\/([^/]+)\\/dns_records(?:\\?name=([^&]+))?/))) {
+  const zone = Object.values(st.zones).find((z) => z.id === m[1]);
+  if (method === 'GET') return reply(200, zone.records.filter((r) => r.name === m[2]));
+  const r = JSON.parse(body);
+  if (r.name.startsWith('bad.')) return fail(400, 9000, 'DNS name is invalid.');
+  zone.records.push({ type: r.type, name: r.name, content: r.content, proxied: r.proxied }); save();
+  return reply(200, r);
+}
+fail(405, 7003, 'No route for the URI');
+`);
+  chmodSync(join(bin, 'curl'), 0o755);
+  const r = spawnSync('bash', [PUBLISH, ...args], {
+    cwd: dir, encoding: 'utf8',
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, PUBLISH_WAIT: '0', PUBLISH_POLL: '0', ...env },
+  });
+  const log = join(dir, 'calls.log');
+  return { ...r, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [],
+    state: JSON.parse(readFileSync(file, 'utf8')) };
+}
+
+test('cloudflare: checks the token and account read-only, the game against its limits, and never prints the key', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // No keys: says which, and where to get them.
+  assert.match(cloudflare(dir, ['cf-check']).stdout, /^cloudflare: CLOUDFLARE_API_TOKEN isn't set in \.env .*Start from scratch.*Cloudflare Pages: Edit/);
+  writeFileSync(join(dir, '.env'), 'CLOUDFLARE_API_TOKEN=CFTOKEN123\n');
+  assert.match(cloudflare(dir, ['cf-check']).stdout, /CLOUDFLARE_ACCOUNT_ID isn't set/);
+  writeFileSync(join(dir, '.env'), CF_ENV);
+  const game = join(dir, 'game'); mkdirSync(game); writeFileSync(join(game, 'index.html'), '<!doctype html>');
+  const ok = cloudflare(dir, ['cf-check', 'game']);
+  assert.equal(ok.stdout, 'cloudflare: ok (it can manage Pages in this account)\nfiles: ok (1)\n');
+  assert.ok(ok.calls.every((c) => c.startsWith('GET ')), ok.calls.join('\n'));
+  assert.ok(!/CFTOKEN123/.test(ok.stdout + ok.stderr + ok.calls.join('\n')), 'the token is never printed or on a command line');
+  // A file over Cloudflare's 25 MiB limit is named.
+  writeFileSync(join(game, 'music.ogg'), ''); truncateSync(join(game, 'music.ogg'), 26 * 1024 * 1024);
+  const big = cloudflare(dir, ['cf-check', 'game']);
+  assert.equal(big.status, 1);
+  assert.match(big.stdout, /files: too big for Cloudflare Pages \(music\.ogg is 26 MiB; it takes files up to 25 MiB\)/);
+  // A wrong token, or a wrong account, says which to check.
+  writeFileSync(join(dir, '.env'), CF_ENV.replace('CFTOKEN123', 'WRONG'));
+  assert.match(cloudflare(dir, ['cf-check']).stdout, /the token was refused/);
+  writeFileSync(join(dir, '.env'), CF_ENV.replace(CF_ACCT, 'f'.repeat(32)));
+  assert.match(cloudflare(dir, ['cf-check']).stdout, /not allowed \(Authentication error\)\. The token needs Cloudflare Pages: Edit, for the account in CLOUDFLARE_ACCOUNT_ID/);
+});
+
+test('cloudflare: a project name is checked, made as Direct Upload, and its real pages.dev address used', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), CF_ENV);
+  const state = { projects: { frog: { name: 'frog', subdomain: 'frog.pages.dev', domains: ['frog.pages.dev', 'frog.example.com'], source: null } } };
+  assert.equal(cloudflare(dir, ['cf-project', 'toad'], { state }).stdout, 'free: toad\n');
+  assert.equal(cloudflare(dir, ['cf-project', 'frog']).stdout,
+    'taken: frog (frog.pages.dev, frog.example.com; Direct Upload)\nfree: frog-2\n');
+  assert.match(cloudflare(dir, ['cf-project', 'Frog Game']).stdout, /can't be a project name/);
+  const made = cloudflare(dir, ['cf-create', 'toad']);
+  // Cloudflare's pages.dev name can differ from the project's: the one it gives is used.
+  assert.equal(made.stdout, 'project: toad (created)\npages.dev: toad-7x2.pages.dev\nurl: https://toad-7x2.pages.dev/\n');
+  assert.ok(made.calls.includes(`POST /accounts/${CF_ACCT}/pages/projects {"name": "toad", "production_branch": "main"}`), made.calls.join('\n'));
+  // A 400 passes on Cloudflare's own words, not a guess about the token.
+  const long = cloudflare(dir, ['cf-create', 'a-very-long-project-name']);
+  assert.equal(long.status, 1);
+  assert.equal(long.stdout, 'cloudflare: Cloudflare said: Project name is too long.\n');
+  // A project that's there already is never touched.
+  const again = cloudflare(dir, ['cf-create', 'frog']);
+  assert.equal(again.status, 1);
+  assert.match(again.stdout, /frog is already in this Cloudflare account, so it was left alone/);
+  assert.ok(!again.calls.some((c) => c.includes('POST /accounts') && c.includes('"frog"')));
+});
+
+test('cloudflare: the custom domain is added to the project first, then HTTPS is waited for', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), CF_ENV);
+  const state = { projects: { frog: { name: 'frog', subdomain: 'frog-7x2.pages.dev', domains: ['frog-7x2.pages.dev'], source: null } } };
+  const r = cloudflare(dir, ['cf-domain', 'frog', 'frog.example.com'], { state });
+  assert.equal(r.stdout, 'domain: frog.example.com (added)\nstatus: initializing\ncertificate: initializing\ncname: frog.example.com -> frog-7x2.pages.dev\n');
+  assert.equal(cloudflare(dir, ['cf-domain', 'frog', 'frog.example.com']).stdout.split('\n')[0], 'domain: frog.example.com (already there)');
+  assert.match(cloudflare(dir, ['cf-domain', 'toad', 'toad.example.com']).stdout, /there's no toad in this Cloudflare account/);
+  // Still checking: exit 2, with what to do.
+  const waiting = cloudflare(dir, ['cf-https', 'frog', 'frog.example.com']);
+  assert.equal(waiting.status, 2);
+  assert.match(waiting.stdout, /^https: still waiting \(domain initializing, certificate initializing; it goes on once the CNAME reaches Cloudflare/);
+  const set = (d) => { const f = join(dir, 'cloudflare.json'); const st = JSON.parse(readFileSync(f, 'utf8')); Object.assign(st.domains['frog/frog.example.com'], d); writeFileSync(f, JSON.stringify(st)); };
+  set({ status: 'active', validation_data: { status: 'active' } });
+  assert.equal(cloudflare(dir, ['cf-https', 'frog', 'frog.example.com']).stdout, 'https: on\n');
+  set({ status: 'error', verification_data: { status: 'error', error_message: 'CNAME record not found' } });
+  const stuck = cloudflare(dir, ['cf-https', 'frog', 'frog.example.com']);
+  assert.equal(stuck.status, 1);
+  assert.match(stuck.stdout, /^https: stuck \(Cloudflare says the domain is error: CNAME record not found;/);
+  // publish.md adds the domain to the project before the CNAME (or it's a 522).
+  const pub = read(`${REFS}/publish.md`);
+  assert.ok(pub.indexOf('publish.sh cf-domain') < pub.indexOf('publish.sh dns-add <host> <pages.dev'), 'cf-domain comes before dns-add');
+  assert.match(pub, /522/);
+});
+
+test('cloudflare: the secrets go to the repo from stdin, never on a command line', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), CF_ENV);
+  const r = publish(dir, ['cf-repo', 'me/frog', 'https://frog.example.com/']);
+  assert.equal(r.stdout, 'secrets: set (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)\nurl: https://frog.example.com/\n');
+  assert.deepEqual(r.calls, [
+    'secret set CLOUDFLARE_API_TOKEN -R me/frog',
+    'secret set CLOUDFLARE_ACCOUNT_ID -R me/frog',
+    'repo edit me/frog --homepage https://frog.example.com',
+  ]);
+  assert.equal(readFileSync(join(dir, 'gh.log.stdin'), 'utf8'), `CLOUDFLARE_API_TOKEN=CFTOKEN123\nCLOUDFLARE_ACCOUNT_ID=${CF_ACCT}\n`);
+  assert.ok(!/CFTOKEN123/.test(r.stdout + r.stderr));
+});
+
+test('dns: checks and adds a CNAME to a pages.dev address as well as to github.io', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // The check, against the name the CNAME gives.
+  const dns = (cname, a = '') => publish(dir, ['dns', 'frog.example.com', 'frog-7x2.pages.dev'], { env: { PUBLISH_CNAME: cname, PUBLISH_DNS: a } });
+  assert.equal(dns('frog-7x2.pages.dev').stdout, 'dns: ok\n');
+  assert.equal(dns('').stdout, 'dns: missing (add a CNAME record: frog.example.com -> frog-7x2.pages.dev)\n');
+  assert.match(dns('zeveck.github.io').stdout, /^dns: points elsewhere \(zeveck\.github\.io; it needs a CNAME record: frog\.example\.com -> frog-7x2\.pages\.dev\)/);
+  assert.equal(publish(dir, ['dns', 'frog.example.com', 'zeveck']).stdout, 'dns: ok\n', 'a GitHub account still means GitHub Pages');
+  // Adding it at GoDaddy, with the target as given.
+  writeFileSync(join(dir, '.env'), DNS_ENV);
+  const r = godaddy(dir, ['dns-add', 'newgame.synapticnoise.com', 'newgame-7x2.pages.dev']);
+  assert.equal(r.stdout, 'dns: added (CNAME newgame.synapticnoise.com -> newgame-7x2.pages.dev at godaddy); it can take a few minutes to reach everyone\n');
+  assert.deepEqual(r.zone.newgame, [{ type: 'CNAME', data: 'newgame-7x2.pages.dev' }]);
+  assert.match(godaddy(dir, ['dns-add', 'synapticnoise.com', 'x.pages.dev']).stdout, /bare domain, which Cloudflare Pages serves only when the domain itself is on Cloudflare/);
+});
+
+test('dns: a domain on Cloudflare DNS gets just the one CNAME, never overwriting a record', (t) => {
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), `GAMEGEN_DNS=cloudflare\n${CF_ENV}`);
+  const state = { zones: { 'example.com': { id: 'z1', records: [{ type: 'A', name: 'mail.example.com', content: '203.0.113.9' }] } } };
+  const ok = cloudflare(dir, ['dns-provider', 'example.com'], { state });
+  assert.equal(ok.stdout, 'dns provider: cloudflare (can manage example.com)\n');
+  assert.ok(ok.calls.every((c) => c.startsWith('GET ')));
+  assert.match(cloudflare(dir, ['dns-provider', 'example.org']).stdout, /isn't under a domain in your cloudflare account/);
+  const r = cloudflare(dir, ['dns-add', 'frog.example.com', 'frog-7x2.pages.dev']);
+  assert.equal(r.stdout, 'dns: added (CNAME frog.example.com -> frog-7x2.pages.dev at cloudflare); it can take a few minutes to reach everyone\n');
+  assert.deepEqual(r.calls.filter((c) => !c.startsWith('GET ')),
+    ['POST /zones/z1/dns_records {"type": "CNAME", "name": "frog.example.com", "content": "frog-7x2.pages.dev", "ttl": 1, "proxied": false}']);
+  assert.equal(cloudflare(dir, ['dns-add', 'frog.example.com', 'frog-7x2.pages.dev']).stdout, 'dns: already there (CNAME frog.example.com -> frog-7x2.pages.dev)\n');
+  assert.equal(cloudflare(dir, ['dns-add', 'bad.example.com', 'frog-7x2.pages.dev']).stdout, 'cloudflare: Cloudflare said: DNS name is invalid.\n');
+  const taken = cloudflare(dir, ['dns-add', 'mail.example.com', 'frog-7x2.pages.dev']);
+  assert.equal(taken.stdout, 'dns: mail.example.com already has a record (A 203.0.113.9), so it was left alone\n');
+  assert.ok(!/CFTOKEN123/.test(r.stdout + r.stderr + r.calls.join('\n')));
+});
+
+test('cloudflare: the workflow stamps the service worker exactly as pages.yml does, and pins wrangler', { skip: process.platform === 'darwin' && 'the workflow uses GNU sed' }, (t) => {
+  const pages = read('skills/gamegen/templates/web/pages.yml');
+  const cf = read('skills/gamegen/templates/web/cloudflare.yml');
+  const stepOf = (yml) => yml.match(/name: Stamp service worker[\s\S]*?run: \|\n([\s\S]*?)\n\s+- uses:/)[1];
+  assert.equal(stepOf(cf), stepOf(pages), 'the same stamp step');
+  // It runs, and stamps the template.
+  const dir = scratch(); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'sw.js'), read('skills/gamegen/templates/web/sw.js'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+  const step = stepOf(cf).split('\n').map((l) => l.trim()).join('\n');
+  const r = spawnSync('bash', ['-ec', step], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: '0123456789abcdef' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(readFileSync(join(dir, 'sw.js'), 'utf8'), /const VERSION = '0123456789ab';/);
+  // The stamp comes before the upload; wrangler's version is pinned; the keys come from the repo's secrets.
+  assert.ok(cf.indexOf('Stamp service worker') < cf.indexOf('pages deploy'));
+  assert.match(cf, /working-directory: GAME_DIR\n\s+env:[\s\S]*npx --yes wrangler@\d+\.\d+\.\d+ pages deploy \. --project-name=PROJECT_NAME --branch=main/);
+  assert.match(cf, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
+  assert.match(cf, /CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+  assert.doesNotMatch(cf, /deploy-pages|upload-pages-artifact|pages: write/, 'nothing of GitHub Pages');
+  assert.match(cf, /branches: \[main\]/);
+  // One workflow or the other, never both.
+  const pub = read(`${REFS}/publish.md`);
+  assert.match(pub, /never both/);
+  // A game already on Cloudflare stays there, whatever the flag says: a plain
+  // --publish later never turns on GitHub Pages or adds pages.yml beside it.
+  const known = pub.slice(pub.indexOf('2. **Already published?**'), pub.indexOf('**A Pages site gamegen didn\'t set up**'));
+  assert.match(known, /\*\*A game on Cloudflare:\*\*[\s\S]*`\.github\/workflows\/cloudflare\.yml`[\s\S]*whatever `--publish` or `GAMEGEN_HOST` say[\s\S]*"Updating a game\s+on Cloudflare"[\s\S]*never turning on GitHub Pages or adding\s+`pages\.yml`/);
+  assert.match(known, /`--publish github`[\s\S]*can't move a game between hosts yet/);
+  assert.match(known, /no Pages site \(and no\s+`cloudflare\.yml`\), publish into that repo/);
+  // The pages.dev name is a guess until cf-create gives the real one.
+  assert.match(pub, /or a close variant if\s+(> )?Cloudflare gives one/);
+  assert.match(pub, /only against the address\s+`cf-create`\s+prints/);
+});
+
+test('--publish cloudflare is documented everywhere the flag is, with its setting', () => {
+  const row = skill.match(/^\| `--publish` \|.*$/m)[0];
+  assert.match(row, /`cloudflare`/);
+  assert.match(readme.match(/^\| `--publish.*$/m)[0], /cloudflare/i);
+  const help = read(`${REFS}/help.md`);
+  assert.match(help.slice(help.indexOf('## --publish')), /--publish cloudflare/);
+  for (const doc of [readme, help, read('skills/gamegen/templates/env'), skill]) assert.match(doc, /GAMEGEN_HOST/);
+  for (const doc of [readme, read('skills/gamegen/templates/env')]) {
+    assert.match(doc, /CLOUDFLARE_API_TOKEN/);
+    assert.match(doc, /CLOUDFLARE_ACCOUNT_ID/);
+  }
+  const pub = read(`${REFS}/publish.md`);
+  assert.match(pub, /^## Cloudflare Pages$/m);
+  for (const c of ['cf-check', 'cf-project', 'cf-create', 'cf-domain', 'cf-https', 'cf-repo']) {
+    assert.ok(pub.includes(`publish.sh ${c}`), `publish.md uses ${c}`);
+    assert.ok(read('skills/gamegen/scripts/publish.sh').includes(`publish.sh ${c}`), `publish.sh documents ${c}`);
+  }
+  // Found in the live test: an older game's offline worker stops the upload, and Pages
+  // answers a range request with the whole file, which Safari can refuse for streamed media.
+  const cf = pub.slice(pub.indexOf('## Cloudflare Pages'));
+  assert.match(cf, /older offline worker/i);
+  assert.match(cf, /Safari/);
+  assert.match(cf, /decodeAudioData/);
 });

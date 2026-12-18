@@ -408,4 +408,8 @@ when the game is in a subfolder, the site is left alone and the game gets
 its own repo when published. After the repository is on GitHub,
 turning on Pages (Settings, Pages, Source: GitHub Actions) publishes the game
 on every push to `main`.
+Publishing on Cloudflare Pages (`--publish cloudflare`) swaps this
+`pages.yml` for `templates/web/cloudflare.yml`, which stamps the service
+worker the same way (publish.md, "Cloudflare Pages"); a game has one or the
+other, never both.
 

@@ -13,11 +13,15 @@
 #   publish.sh repo <owner/name>           is that repo name free? if not, what's
 #                                          there, and the next free name; a name
 #                                          left by a rename says where it redirects
-#   publish.sh dns <host> <owner>          does <host> point at GitHub Pages yet?
+#   publish.sh dns <host> <owner|target>   does <host> point at GitHub Pages yet?
+#                                          (or, given a target with a dot, such
+#                                          as frog.pages.dev, at that target)
 #   publish.sh dns-provider [domain]       is GAMEGEN_DNS set up, and can its key
 #                                          manage <domain> (default:
 #                                          GAMEGEN_DOMAIN)? Read-only
-#   publish.sh dns-add <host> <owner>      add the CNAME <host> -> <owner>.github.io
+#   publish.sh dns-add <host> <owner|target>
+#                                          add the CNAME <host> -> <owner>.github.io
+#                                          (or -> <target>, such as frog.pages.dev)
 #                                          at the GAMEGEN_DNS provider, if <host>
 #                                          has no record yet (never overwrites)
 #   publish.sh pages <owner/name> [host]   turn on Pages (from the workflow), set
@@ -34,6 +38,33 @@
 #                                          (never changes an existing label)
 #   publish.sh preview <owner/name>        has the repo a custom social preview
 #                                          picture? ("set" or "none")
+#
+# Cloudflare Pages (`--publish cloudflare`; the code and issues stay on
+# GitHub, and the repo's cloudflare.yml uploads the game on each push). The
+# token and account come from the environment or .env (CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID) and are never printed. Add a custom domain to the
+# project (cf-domain) before its CNAME (dns-add), or Cloudflare answers 522.
+#
+#   publish.sh cf-check [game dir]         do the token and account work? Read-
+#                                          only. With a folder: does it fit
+#                                          Cloudflare's limits (25 MiB a file,
+#                                          20,000 files)?
+#   publish.sh cf-project <name>           is that project name free in the
+#                                          account? if not, what's there, and
+#                                          the next free name. Read-only
+#   publish.sh cf-create <name>            make a Direct Upload project (never
+#                                          one that's there); prints its
+#                                          pages.dev address
+#   publish.sh cf-domain <project> <host>  add the custom domain to the project
+#                                          (if it isn't there), and say its
+#                                          status and the CNAME it needs
+#   publish.sh cf-https <project> <host>   wait until Cloudflare has checked the
+#                                          domain and its certificate is ready
+#                                          (PUBLISH_WAIT seconds, default 540)
+#   publish.sh cf-repo <owner/name> <url>  store the token and account as the
+#                                          repo's Actions secrets (from the
+#                                          environment, never the command line),
+#                                          and set the repo's homepage
 set -u
 
 die() { echo "$1"; exit 1; }
@@ -74,6 +105,30 @@ on_pages() {
   done
 }
 
+# The name <host>'s CNAME points at (lowercase, no trailing dot; empty if
+# none), the system's resolver first, then Google's public DNS over HTTPS.
+# PUBLISH_CNAME, when set, stands in for both (for tests).
+resolve_cname() {
+  if [ -n "${PUBLISH_CNAME+x}" ]; then printf '%s' "$PUBLISH_CNAME"; return; fi
+  python3 - "$1" <<'PY'
+import json, socket, sys, urllib.request
+host, target = sys.argv[1], ""
+try:
+    name = socket.gethostbyname_ex(host)[0]
+    if name.lower().rstrip(".") != host.lower().rstrip("."):
+        target = name
+except OSError:
+    pass
+if not target:
+    try:
+        with urllib.request.urlopen(f"https://dns.google/resolve?name={host}&type=CNAME", timeout=10) as r:
+            target = next((a["data"] for a in json.load(r).get("Answer", []) if a.get("type") == 5), "")
+    except Exception:
+        pass
+print(target.lower().rstrip("."))
+PY
+}
+
 # A GAMEGEN_ setting from the environment, or else the nearest .env (only
 # that line is read: never the keys).
 setting() {
@@ -98,13 +153,14 @@ setting() {
 dns_provider() {
   provider="$(setting GAMEGEN_DNS | tr '[:upper:]' '[:lower:]')"
   [ -n "$provider" ] || die "dns provider: not set (GAMEGEN_DNS in .env; without it, publishing says which record to add)"
-  case "$provider" in *[!a-z0-9-]*) die "dns provider: '$provider' isn't one gamegen knows (supported: godaddy)" ;; esac
+  case "$provider" in *[!a-z0-9-]*) die "dns provider: '$provider' isn't one gamegen knows (supported: godaddy, cloudflare)" ;; esac
   script="$(cd "$(dirname "$0")" && pwd)/dns-$provider.sh"
-  [ -f "$script" ] || die "dns provider: '$provider' isn't one gamegen knows (supported: godaddy)"
+  [ -f "$script" ] || die "dns provider: '$provider' isn't one gamegen knows (supported: godaddy, cloudflare)"
   case "$provider" in
     godaddy) GODADDY_API_TOKEN="$(setting GODADDY_API_TOKEN)"
              GODADDY_API_KEY="$(setting GODADDY_API_KEY)"; GODADDY_API_SECRET="$(setting GODADDY_API_SECRET)"
              export GODADDY_API_TOKEN GODADDY_API_KEY GODADDY_API_SECRET ;;
+    cloudflare) CLOUDFLARE_API_TOKEN="$(setting CLOUDFLARE_API_TOKEN)"; export CLOUDFLARE_API_TOKEN ;;
   esac
 }
 
@@ -124,10 +180,75 @@ dns_zone() { # host -> sets domain and name, or exits
   die "dns: $1 isn't under a domain in your $provider account (add its record by hand)"
 }
 
+# Cloudflare: the token and account, from the environment or .env.
+cf_keys() {
+  CLOUDFLARE_API_TOKEN="$(setting CLOUDFLARE_API_TOKEN)"; CLOUDFLARE_ACCOUNT_ID="$(setting CLOUDFLARE_ACCOUNT_ID)"
+  [ -n "$CLOUDFLARE_API_TOKEN" ] \
+    || die "cloudflare: CLOUDFLARE_API_TOKEN isn't set in .env (in the Cloudflare dashboard: My Profile > API Tokens > Create Token > Start from scratch > an Account policy for your account with Cloudflare Pages: Edit)"
+  [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
+    || die "cloudflare: CLOUDFLARE_ACCOUNT_ID isn't set in .env (in the Cloudflare dashboard, press Ctrl+K and choose Copy account ID, or see Workers & Pages > Account Details)"
+  case "$CLOUDFLARE_ACCOUNT_ID" in *[!0-9a-fA-F]*)
+    die "cloudflare: CLOUDFLARE_ACCOUNT_ID doesn't look like an account ID (32 letters and digits, from dash.cloudflare.com)" ;; esac
+}
+
+# The token goes to curl in a private file, so it isn't in the process list.
+cf_setup() {
+  cf_keys
+  cf_tmp="$(mktemp -d)"; trap 'rm -rf "$cf_tmp"' EXIT
+  ( umask 077; printf 'Authorization: Bearer %s\nContent-Type: application/json\n' "$CLOUDFLARE_API_TOKEN" > "$cf_tmp/headers" )
+  cf_base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+}
+
+# cf_api METHOD PATH [BODY]: prints the HTTP status; the reply is in $cf_tmp/body.
+cf_api() {
+  if [ -n "${3:-}" ]; then
+    printf '%s' "$3" | curl -s -o "$cf_tmp/body" -w '%{http_code}' --max-time 30 \
+      -X "$1" -H @"$cf_tmp/headers" --data-binary @- "$cf_base$2"
+  else
+    curl -s -o "$cf_tmp/body" -w '%{http_code}' --max-time 30 -X "$1" -H @"$cf_tmp/headers" "$cf_base$2" < /dev/null
+  fi
+}
+
+# Fields of the reply's result, one line each ("domains" joins a list with
+# ", "), or "reason": Cloudflare's own words for an error.
+cf_get() {
+  python3 - "$cf_tmp/body" "$@" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    d = {}
+for path in sys.argv[2:]:
+    if path == "reason":
+        print("; ".join(e.get("message", "") for e in d.get("errors") or []))
+        continue
+    v = d.get("result")
+    for k in path.split("."):
+        v = v.get(k) if isinstance(v, dict) else None
+    print(", ".join(map(str, v)) if isinstance(v, list) else ("" if v is None else v))
+PY
+}
+
+cf_refused() { # http-code -> exits with a plain reason
+  case "$1" in
+    401) die "cloudflare: the token was refused, or has expired (check CLOUDFLARE_API_TOKEN in .env)" ;;
+    403) die "cloudflare: not allowed ($(cf_get reason)). The token needs Cloudflare Pages: Edit, for the account in CLOUDFLARE_ACCOUNT_ID; check that ID too" ;;
+    400) die "cloudflare: Cloudflare said: $(cf_get reason)" ;;
+    429) die "cloudflare: too many requests just now; try again in a minute" ;;
+    000) die "cloudflare: couldn't reach api.cloudflare.com" ;;
+    *) die "cloudflare: HTTP $1 ($(cf_get reason))" ;;
+  esac
+}
+
+cf_name() { # a project name Cloudflare takes, or exits
+  case "$1" in ""|[!a-z0-9]*|*[!a-z0-9-]*)
+    die "cloudflare: '$1' can't be a project name (lowercase letters, digits and dashes, starting with a letter or digit)" ;; esac
+}
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
   settings)
-    for name in GAMEGEN_DOMAIN GAMEGEN_GALLERY GAMEGEN_PLANS GAMEGEN_REPO GAMEGEN_MAKING_OF GAMEGEN_CREDIT GAMEGEN_DNS; do
+    for name in GAMEGEN_DOMAIN GAMEGEN_HOST GAMEGEN_GALLERY GAMEGEN_PLANS GAMEGEN_REPO GAMEGEN_MAKING_OF GAMEGEN_CREDIT GAMEGEN_DNS; do
       value="$(setting "$name")"
       echo "$name: ${value:-not set}"
     done
@@ -188,7 +309,19 @@ case "$cmd" in
     ;;
 
   dns)
-    host="${1:?dns needs a host}"; owner="${2:?dns needs the GitHub account}"
+    host="${1:?dns needs a host}"; owner="${2:?dns needs the GitHub account, or the CNAME target}"
+    # A target with a dot (frog.pages.dev, for Cloudflare Pages) is checked
+    # as a CNAME; a GitHub account, by GitHub Pages' addresses.
+    case "$owner" in *.*)
+      target="$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')"
+      have="$(resolve_cname "$host")"
+      if [ "$have" = "$target" ]; then echo "dns: ok"; exit 0; fi
+      if [ -n "$have" ]; then echo "dns: points elsewhere ($have; it needs a CNAME record: $host -> $target)"; exit 1; fi
+      if [ -n "$(resolve "$host")" ]; then
+        echo "dns: points elsewhere (it has an address but no CNAME; it needs a CNAME record: $host -> $target, or, if the domain's DNS is on Cloudflare with its proxy on, cf-https says whether it's right)"; exit 1
+      fi
+      echo "dns: missing (add a CNAME record: $host -> $target)"; exit 1 ;;
+    esac
     ips="$(resolve "$host")"
     # A subdomain needs a CNAME; a bare domain needs A records.
     case "$host" in
@@ -216,10 +349,17 @@ case "$cmd" in
     ;;
 
   dns-add)
-    host="${1:?dns-add needs a host}"; owner="${2:?dns-add needs the GitHub account}"
+    host="${1:?dns-add needs a host}"; owner="${2:?dns-add needs the GitHub account, or the CNAME target}"
     dns_provider
-    case "$host" in *.*.*) ;; *) die "dns: $host is a bare domain, which needs A records; add them by hand ($PAGES_IPS)" ;; esac
-    target="$owner.github.io"
+    # A target with a dot is used as it is (frog.pages.dev, for Cloudflare
+    # Pages, added to the project first); a GitHub account means GitHub Pages.
+    case "$owner" in *.*) target="$owner" ;; *) target="$owner.github.io" ;; esac
+    case "$host" in *.*.*) ;; *)
+      case "$owner" in
+        *.*) die "dns: $host is a bare domain, which Cloudflare Pages serves only when the domain itself is on Cloudflare; add it in the Pages project's Custom domains by hand" ;;
+        *) die "dns: $host is a bare domain, which needs A records; add them by hand ($PAGES_IPS)" ;;
+      esac ;;
+    esac
     dns_zone "$host"
     records="$(bash "$script" lookup "$domain" "$name")" || { echo "$records"; exit 1; }
     want="$(printf 'CNAME %s' "$target" | tr '[:upper:]' '[:lower:]')"
@@ -352,5 +492,149 @@ case "$cmd" in
     esac
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner> | dns-provider [domain] | dns-add <host> <owner> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name>" ;;
+  cf-check)
+    cf_setup
+    code="$(cf_api GET "")"
+    [ "$code" = 200 ] || cf_refused "$code"
+    echo "cloudflare: ok (it can manage Pages in this account)"
+    if [ -n "${1:-}" ]; then
+      [ -d "$1" ] || die "files: $1 isn't a folder"
+      # Cloudflare Pages' own limits (on the free plan): 25 MiB a file,
+      # 20,000 files a site.
+      python3 - "$1" <<'PY' || exit 1
+import os, sys
+top, files, big = sys.argv[1], 0, []
+for root, dirs, names in os.walk(top):
+    dirs[:] = [d for d in dirs if d not in (".git", "node_modules")]
+    for n in names:
+        p = os.path.join(root, n)
+        files += 1
+        size = os.path.getsize(p)
+        if size > 25 * 1024 * 1024:
+            big.append((size, os.path.relpath(p, top)))
+if big:
+    size, name = max(big)
+    more = f", and {len(big) - 1} more" if len(big) > 1 else ""
+    print(f"files: too big for Cloudflare Pages ({name} is {size / 1048576:.0f} MiB{more}; it takes files up to 25 MiB)")
+    sys.exit(1)
+if files > 20000:
+    print(f"files: too many for Cloudflare Pages ({files}; it takes up to 20,000)")
+    sys.exit(1)
+print(f"files: ok ({files})")
+PY
+    fi
+    ;;
+
+  cf-project)
+    project="${1:-}"; cf_name "$project"
+    cf_setup
+    lookup() { # name -> 0 if there (details printed), 1 if free
+      local code info
+      code="$(cf_api GET "/$1")"
+      case "$code" in
+        200) info="$(cf_get domains source.type | paste -sd'|' -)"
+             if [ -n "${info#*|}" ]; then printf '%s; connected to %s' "${info%%|*}" "${info#*|}"
+             else printf '%s; Direct Upload' "${info%%|*}"; fi
+             return 0 ;;
+        404) return 1 ;;
+        *) cf_refused "$code" ;;
+      esac
+    }
+    info="$(lookup "$project")"; rc=$?
+    # (lookup runs in a subshell: a refusal there prints its reason and exits 1.)
+    case "$info" in cloudflare:*) echo "$info"; exit 1 ;; esac
+    [ $rc = 1 ] && { echo "free: $project"; exit 0; }
+    echo "taken: $project ($info)"
+    n=2
+    while info="$(lookup "$project-$n")"; do
+      case "$info" in cloudflare:*) echo "$info"; exit 1 ;; esac
+      n=$((n + 1))
+    done
+    case "$info" in cloudflare:*) echo "$info"; exit 1 ;; esac
+    echo "free: $project-$n"
+    ;;
+
+  cf-create)
+    project="${1:-}"; cf_name "$project"
+    cf_setup
+    code="$(cf_api GET "/$project")"
+    case "$code" in
+      200) die "project: $project is already in this Cloudflare account, so it was left alone" ;;
+      404) ;;
+      *) cf_refused "$code" ;;
+    esac
+    # Direct Upload: no Git connection (a project can't switch later), and
+    # main is production, which the workflow deploys.
+    body="$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "production_branch": "main"}))' "$project")"
+    code="$(cf_api POST "" "$body")"
+    [ "$code" = 200 ] || cf_refused "$code"
+    # The pages.dev name can differ from the project's when it's taken
+    # elsewhere: always use the one Cloudflare gives.
+    sub="$(cf_get subdomain)"
+    [ -n "$sub" ] || die "project: created, but Cloudflare didn't say its pages.dev address"
+    echo "project: $project (created)"
+    echo "pages.dev: $sub"
+    echo "url: https://$sub/"
+    ;;
+
+  cf-domain)
+    project="${1:-}"; cf_name "$project"; host="${2:?cf-domain needs a host}"
+    cf_setup
+    code="$(cf_api GET "/$project")"
+    [ "$code" = 404 ] && die "project: there's no $project in this Cloudflare account"
+    [ "$code" = 200 ] || cf_refused "$code"
+    sub="$(cf_get subdomain)"
+    code="$(cf_api GET "/$project/domains/$host")"
+    case "$code" in
+      200) echo "domain: $host (already there)" ;;
+      404)
+        body="$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1]}))' "$host")"
+        code="$(cf_api POST "/$project/domains" "$body")"
+        [ "$code" = 200 ] || cf_refused "$code"
+        echo "domain: $host (added)" ;;
+      *) cf_refused "$code" ;;
+    esac
+    info="$(cf_get status validation_data.status | paste -sd'|' -)"
+    status="${info%%|*}"; cert="${info#*|}"
+    echo "status: ${status:-pending}"
+    echo "certificate: ${cert:-pending}"
+    echo "cname: $host -> $sub"
+    ;;
+
+  cf-https)
+    project="${1:-}"; cf_name "$project"; host="${2:?cf-https needs a host}"
+    cf_setup
+    deadline=$(( $(date +%s) + ${PUBLISH_WAIT:-540} ))
+    while :; do
+      code="$(cf_api GET "/$project/domains/$host")"
+      [ "$code" = 404 ] && die "https: $host isn't on the project $project (run cf-domain first)"
+      [ "$code" = 200 ] || cf_refused "$code"
+      info="$(cf_get status validation_data.status verification_data.error_message validation_data.error_message | paste -sd'|' -)"
+      IFS='|' read -r status cert why why2 <<< "$info"
+      why="${why:-$why2}"
+      if [ "$status" = active ]; then echo "https: on"; exit 0; fi
+      case "$status" in error|blocked|deactivated)
+        echo "https: stuck (Cloudflare says the domain is $status${why:+: $why}; check its CNAME, then remove the domain in the Pages project's Custom domains and add it back)"; exit 1 ;;
+      esac
+      if [ "$(date +%s)" -ge "$deadline" ]; then
+        echo "https: still waiting (domain ${status:-pending}, certificate ${cert:-pending}${why:+: $why}; it goes on once the CNAME reaches Cloudflare: run --publish again in a few minutes)"; exit 2
+      fi
+      sleep "${PUBLISH_POLL:-15}"
+    done
+    ;;
+
+  cf-repo)
+    full="${1:?cf-repo needs owner/name}"; url="${2:?cf-repo needs the game address}"
+    cf_keys
+    # From stdin, so neither value is ever on a command line.
+    printf '%s' "$CLOUDFLARE_API_TOKEN" | gh secret set CLOUDFLARE_API_TOKEN -R "$full" >/dev/null 2>&1 \
+      || die "secrets: couldn't store them in $full (can you change its settings?)"
+    printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID -R "$full" >/dev/null 2>&1 \
+      || die "secrets: couldn't store CLOUDFLARE_ACCOUNT_ID in $full"
+    echo "secrets: set (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)"
+    gh repo edit "$full" --homepage "${url%/}" >/dev/null 2>&1 || true
+    echo "url: $url"
+    ;;
+
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url>" ;;
 esac

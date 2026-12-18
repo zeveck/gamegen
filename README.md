@@ -75,7 +75,7 @@ All optional. Unless you say otherwise, gamegen makes a web game that plays in a
 | `--continue` | Build a `--plan-only` design, or finish a game that was interrupted. | off |
 | `--change <what to change>` | Change something in a finished game, keeping everything else. Or name GitHub issues to fix along with it, such as `--change #12`; they close when you next publish. | off |
 | `--fix #12 #15` or `all` | Fix a finished game's GitHub issues, such as players' reports from "Report a bug". gamegen sorts them first: a small bug gets a plain fix that a second helper checks, a design or art change goes the whole way. Issues filed by someone else wait for your OK, and they close when you next publish. | off |
-| `--publish [address]` | Put a finished game online with GitHub Pages, free: at `<you>.github.io/<game>`, or at your own domain (`--publish example.com` gives `<game>.example.com`). See [Share your game](#share-your-game). | off |
+| `--publish [address]` | Put a finished game online with GitHub Pages, free: at `<you>.github.io/<game>`, or at your own domain (`--publish example.com` gives `<game>.example.com`). `--publish cloudflare [address]` puts it on Cloudflare Pages instead, with its code still on GitHub. See [Share your game](#share-your-game). | off |
 | `--bugcheck` | Check a finished game for bugs worth fixing: fresh reviewers play it and read its code, and you get a short list, most important first. Nothing changes until you pick what to fix; for a published game they can become GitHub issues instead. | off |
 | `--advanced` | With `--help`: lists every option, these and the more options below. | off |
 
@@ -144,10 +144,13 @@ Have your own domain? `/gamegen --publish example.com` puts it at `<game>.exampl
 
 Made a change? `/gamegen --publish` again updates the live game.
 
+Rather have Cloudflare serve it? `/gamegen --publish cloudflare` (or `--publish cloudflare pp3.example.com`) puts the game on Cloudflare Pages, free, at `<game>.pages.dev` or your own address. Its code, README and bug reports stay on GitHub, and each time you publish, GitHub uploads the new version to Cloudflare. You need a Cloudflare account and two things from it in your `.env`: an API token and your account ID. For the token, in the Cloudflare dashboard go to My Profile, then API Tokens, Create Token, and Start from scratch; choose Start with an Account policy, include your account, and give it one permission, Cloudflare Pages: Edit (Edit includes reading). For the account ID, press Ctrl+K (Cmd+K on a Mac) in the dashboard and choose "Copy account ID", or find it under Workers & Pages, Account Details. gamegen keeps them as secrets in the game's GitHub repo, so GitHub can do the upload. `GAMEGEN_HOST=cloudflare` makes Cloudflare the usual choice (`--publish github` still picks GitHub). A game already on GitHub Pages stays there: gamegen can't move one across yet.
+
 To use the same settings every time, put them in your `.env`:
 
 ```
 GAMEGEN_DOMAIN=example.com
+GAMEGEN_HOST=cloudflare
 GAMEGEN_GALLERY=you/my-games
 GAMEGEN_PLANS=example.com/plans
 GAMEGEN_REPO=public
@@ -155,9 +158,11 @@ GAMEGEN_MAKING_OF=on
 GAMEGEN_CREDIT=Your Name
 GAMEGEN_DNS=godaddy
 GODADDY_API_TOKEN=...
+CLOUDFLARE_API_TOKEN=...
+CLOUDFLARE_ACCOUNT_ID=...
 ```
 
-`GAMEGEN_DNS` lets publishing add each game's DNS record on your own domain for you, so a new game goes live at its address in one go. It's off unless you set it, and so far it works with GoDaddy: make a personal access token at [developer.godaddy.com](https://developer.godaddy.com) with just two permissions, `domains.domain:read` and `domains.dns:update`, and add it as above. gamegen only ever adds the one record a game needs, never changes or removes another, and says so before publishing.
+`GAMEGEN_DNS` lets publishing add each game's DNS record on your own domain for you, so a new game goes live at its address in one go. It's off unless you set it, and works with GoDaddy and Cloudflare. For GoDaddy, make a personal access token at [developer.godaddy.com](https://developer.godaddy.com) with just two permissions, `domains.domain:read` and `domains.dns:update`, and add it as above. For a domain whose DNS is on Cloudflare, use `GAMEGEN_DNS=cloudflare` and add a Zone policy to your `CLOUDFLARE_API_TOKEN` for that domain, with two permissions: Zone: Read and DNS: Edit. gamegen only ever adds the one record a game needs, never changes or removes another, and says so before publishing.
 
 `GAMEGEN_CREDIT` is the name your games' credits give for the idea. Without it, gamegen uses your GitHub name, or your git name, and if it can't find one it leaves the credit out rather than guess. Either way, it checks the name with you before the game goes online.
 

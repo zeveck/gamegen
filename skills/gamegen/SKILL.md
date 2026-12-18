@@ -147,7 +147,7 @@ value) is the game description. Flags and defaults:
 | `--fix` | fix a finished game's GitHub issues: `#12 #15`, or `all` open ones, each sized to the issue (`references/change.md`) | off |
 | `--3d` | a 3D game, with models from meshgen | off: 2D |
 | `--stop-motion` | a stop-motion clay game, with models sculpted by claygen: 3D, or 2D with clay sprites when the request is 2D (`references/stop-motion.md`) | off |
-| `--publish` | put a finished web game online: optionally the address (`example.com`, a full host, or `github.io`) (`references/publish.md`) | off |
+| `--publish` | put a finished web game online: optionally `cloudflare` (Cloudflare Pages, code still on GitHub) or `github` first, then the address (`example.com`, a full host, `github.io` or `pages.dev`) (`references/publish.md`) | off |
 | `--gallery` | with `--publish`: the GitHub repo of a gallery of their games, or `none` | none |
 | `--making-of` | the README also tells how the game was made; publishing includes `design/` | off |
 | `--package` | `steam`, `windows` or `linux`: desktop apps of a finished web game (`references/package.md`) | off (`steam` alone) |
@@ -164,7 +164,7 @@ value) is the game description. Flags and defaults:
 | `--advanced` | with `--help`: list every option (`references/help.md`) | off |
 
 `--publish`, `--gallery`, `--plans`, `--repo` and `--making-of` can also be set as defaults in the
-nearest `.env` (`GAMEGEN_DOMAIN`, `GAMEGEN_GALLERY`, `GAMEGEN_PLANS=example.com/plans`, `GAMEGEN_REPO=public`, `GAMEGEN_MAKING_OF=on`);
+nearest `.env` (`GAMEGEN_DOMAIN`, `GAMEGEN_HOST=cloudflare`, `GAMEGEN_GALLERY`, `GAMEGEN_PLANS=example.com/plans`, `GAMEGEN_REPO=public`, `GAMEGEN_MAKING_OF=on`);
 read them with `bash "${CLAUDE_SKILL_DIR}/scripts/publish.sh" settings`, never
 by opening `.env` (it holds the keys). Flags win over these.
 
