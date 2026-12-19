@@ -182,7 +182,8 @@ stand for the game: copy it to `media/trailer.jpg` for the README. Write
 `.gamegen/trailer/page.json` (video.py's `page()` shows the format: the
 game's font and colours, as on the walkthrough; with the plans page on for
 the game, `url`, the address the page will have there, so a shared link shows
-its picture and, in apps that play them, the video) and build it:
+its picture and, in apps that play them, the video, and the page gets a
+Share button: the video's own link, the page's, and a download) and build it:
 
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" page .gamegen/trailer/page.json

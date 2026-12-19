@@ -1894,7 +1894,9 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   assert.equal(pg.status, 0, pg.stderr);
   const html = readFileSync(join(dir, '.gamegen/trailer/index.html'), 'utf8');
   assert.match(html, /<h1>Test &lt;Game&gt;<\/h1><p>Hop &amp; bloom\.<\/p><video controls playsinline preload="metadata" poster="poster\.jpg" width="1920" height="1080"><source src="trailer\.mp4" type="video\/mp4"><\/video>/);
-  assert.match(html, /<a class="play" href="https:\/\/game\.example\.com\/\?a=1&amp;b=2">Play now<\/a><a class="more" href="\.\.\/walkthrough\/">Read the walkthrough<\/a>/);
+  assert.match(html, /<a class="play" href="https:\/\/game\.example\.com\/\?a=1&amp;b=2">Play now<\/a><details class="share">.*<\/details><script>.*<\/script><a class="more" href="\.\.\/walkthrough\/">Read the walkthrough<\/a>/s);
+  // Share: the video's own link, the page's, and the file.
+  assert.match(html, /data-copy="https:\/\/example\.com\/plans\/test\/trailer\/trailer\.mp4">Copy video link<.*data-copy="https:\/\/example\.com\/plans\/test\/trailer\/">Copy page link<.*data-title="Test &lt;Game&gt;: Trailer" hidden>Share….*<a href="trailer\.mp4" download="test-game-trailer\.mp4">Download video</);
   // A shared link shows the picture and the video, by their full addresses.
   for (const tag of ['og:title" content="Test &lt;Game&gt;: Trailer"', 'og:description" content="Hop &amp; bloom."',
     'og:url" content="https://example.com/plans/test/trailer/"', 'og:image" content="https://example.com/plans/test/trailer/poster.jpg"',

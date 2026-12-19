@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.19
+
+- Trailer pages on your plans page have a Share button: copy a link straight
+  to the video, copy the page's link, open the phone's own share menu, or
+  download the video.
+
 ## v2026.12.18.4
 
 - Links to a game's trailer page on your plans page now show a proper

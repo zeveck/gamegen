@@ -92,6 +92,44 @@ def length_of(path, cache={}):
     return cache[path]
 
 
+def share_menu(url, vname, title, bg, fg, accent, head):
+    """The trailer page's Share button and its menu: the video's own link, the
+    page's link, the device's share menu where it has one, and the file.
+    Returns (css, html)."""
+    import html
+    from urllib.parse import quote
+    e = html.escape
+    v = e(url + quote(vname))
+    css = f"""
+.links{{position:relative}}
+.share summary{{display:inline-block;padding:10px 26px;border:2px solid {accent};border-radius:999px;color:{accent};font:bold 20px {head};cursor:pointer;list-style:none}}
+.share summary::-webkit-details-marker{{display:none}}
+.share div{{position:absolute;left:0;bottom:calc(100% + 12px);z-index:2;width:min(300px,100%);padding:8px;border:2px solid {accent};border-radius:16px;background:{bg};box-shadow:0 10px 30px #0008}}
+.share div>*{{display:block;width:100%;padding:11px 14px;border:0;border-radius:10px;background:none;color:{fg};font:inherit;line-height:1.3;text-align:left;text-decoration:none;cursor:pointer}}
+.share div>:hover{{background:color-mix(in srgb,{accent} 22%,transparent)}}
+.share [hidden]{{display:none}}
+.share summary:focus-visible,.share button:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
+    menu = (f'<details class="share"><summary>Share</summary><div>'
+            f'<button type="button" data-copy="{v}">Copy video link</button>'
+            f'<button type="button" data-copy="{e(url)}">Copy page link</button>'
+            f'<button type="button" data-share="{v}" data-title="{e(title)}: Trailer" hidden>Share…</button>'
+            f'<a href="{e(quote(vname))}" download="{e(re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").lower() or "game")}-trailer.mp4">Download video</a>'
+            f'</div></details>' + """<script>
+{ const box = document.querySelector('.share'), send = box.querySelector('[data-share]');
+  send.hidden = !navigator.share;
+  send.addEventListener('click', () => { navigator.share({ title: send.dataset.title, url: send.dataset.share }).catch(() => {}); box.open = false; });
+  box.querySelectorAll('[data-copy]').forEach((b) => { const name = b.textContent; let back;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Link copied'; }
+      catch { prompt('Copy this link:', b.dataset.copy); }
+      clearTimeout(back); back = setTimeout(() => { b.textContent = name; }, 2000);
+    }); });
+  addEventListener('click', (ev) => { if (!box.contains(ev.target)) box.open = false; });
+  addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && box.open) { box.open = false; box.querySelector('summary').focus(); } }); }
+</script>""")
+    return css, menu
+
+
 def page():
     """The trailer's own page: the video, large, with the game's name, a line
     about it, Play now, and a link to the walkthrough. Written next to
@@ -106,7 +144,8 @@ def page():
       "play": "https://bloomhop.example.com/", (optional: the Play now button)
       "walkthrough": "../walkthrough/",        (optional)
       "url": "https://example.com/plans/bloom-hop/trailer/", (optional: where this page will be, so a
-                                                shared link shows the picture and video)
+                                                shared link shows the picture and video,
+                                                and the page has a Share button)
       "font": "game/fonts/Fredoka.ttf",        (optional: headings and buttons)
       "body_font": "game/fonts/Nunito.ttf",    (optional: the line about it)
       "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"}
@@ -180,6 +219,10 @@ def page():
     links = ""
     if m.get("play"):
         links += f'<a class="play" href="{e(m["play"])}">Play now</a>'
+    share_css = ""
+    if url:
+        share_css, menu = share_menu(url, vname, title, bg, fg, accent, head)
+        links += menu
     if m.get("walkthrough"):
         links += f'<a class="more" href="{e(m["walkthrough"])}">Read the walkthrough</a>'
     tall = h > w
@@ -192,7 +235,7 @@ video{{display:block;width:100%;height:auto;border-radius:12px;background:#000}}
 .links{{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-top:24px}}
 .play{{display:inline-block;padding:12px 28px;border-radius:999px;background:{accent};color:{bg};font:bold 20px {head};text-decoration:none}}
 .more{{color:{accent};font-family:{head}}}
-a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
+a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}""" + share_css
     about = f"<p>{e(m['about'])}</p>" if m.get("about") else ""
     share = [("og:type", "video.other"), ("og:title", f"{title}: Trailer")]
     if m.get("about"):
