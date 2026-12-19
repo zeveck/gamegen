@@ -1,0 +1,13 @@
+// The online server for a gamegen game (--online): references/online.md.
+// WORKER_NAME and GAME_ORIGINS are filled in by gamegen when it publishes.
+{
+  "name": "WORKER_NAME",
+  "main": "worker.js",
+  "compatibility_date": "2026-04-07",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "MATCH", "class_name": "Match" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Match"] }],
+  // New rooms per address, per minute.
+  "ratelimits": [{ "name": "NEW_ROOMS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  "vars": { "ALLOWED_ORIGINS": "GAME_ORIGINS" }
+}

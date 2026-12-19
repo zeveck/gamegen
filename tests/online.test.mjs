@@ -1,0 +1,215 @@
+// --online: the shared netplay code, the server's files, publish.sh's
+// online commands, and the docs. The server itself is play-tested with
+// scripts/online-bots.mjs against `wrangler dev` (references/online.md);
+// these tests need no network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, chmodSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SKILL = join(ROOT, 'skills/gamegen');
+const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+const TPL = 'skills/gamegen/templates/online';
+const PUBLISH = join(SKILL, 'scripts/publish.sh');
+const ACCT = '0123456789abcdef0123456789abcdef';
+
+const netplay = await import(pathToFileURL(join(ROOT, TPL, 'netplay.js')));
+
+// A tiny fight, whole numbers only.
+const rules = {
+  init: (seed) => ({ rng: seed >>> 0, t: 0, x: [100, 120], hp: [50, 50] }),
+  step(s, inputs) {
+    s.t++;
+    for (let i = 0; i < 2; i++) {
+      if (inputs[i] & 1) s.x[i] -= 2;
+      if (inputs[i] & 2) s.x[i] += 2;
+      if (inputs[i] & 4 && Math.abs(s.x[0] - s.x[1]) < 40) {
+        s.rng = (Math.imul(s.rng, 1103515245) + 12345) >>> 0;
+        s.hp[1 - i] -= 1 + (s.rng % 3);
+        return [{ sound: 'hit' }];
+      }
+    }
+  },
+  winner: (s) => (s.hp[0] <= 0 ? 1 : s.hp[1] <= 0 ? 0 : s.t >= 600 ? 'draw' : null),
+};
+
+test('online: inputs pack and unpack, and the fingerprint follows the rules', () => {
+  const list = [0, 0, 0, 5, 5, 1, 0, 0];
+  assert.deepEqual(netplay.packInputs(list), [[0, 3], [5, 2], [1, 1], [0, 2]]);
+  assert.deepEqual(netplay.unpackInputs(netplay.packInputs(list)), list);
+  assert.equal(netplay.fingerprint(rules), netplay.fingerprint(rules), 'the same rules, the same fingerprint');
+  const changed = { ...rules, step(s, i) { rules.step(s, i); s.hp[0] += 1; } };
+  assert.notEqual(netplay.fingerprint(changed), netplay.fingerprint(rules), 'changed rules are told apart');
+});
+
+test('online: a player is ready only once they have picked, and stays ready through a reconnect', () => {
+  const sent = [];
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const np = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules, storage });
+  np.ws = { readyState: 1, send: (m) => sent.push(JSON.parse(m)), close() {} };
+  np.status = 'connecting';
+  np.receive({ t: 'room', code: 'BCDFG', you: 1, token: 'tok' });
+  assert.equal(np.status, 'waiting');
+  assert.ok(!sent.some((m) => m.t === 'ready'), 'joining alone sends no ready: the player picks first');
+  np.ready('ember');
+  assert.deepEqual(sent.at(-1), { t: 'ready', pick: 'ember' });
+  // Back after a blip, before the match: ready again, with the same pick.
+  np.status = 'reconnecting';
+  np.receive({ t: 'room', code: 'BCDFG', you: 1, token: 'tok' });
+  assert.equal(np.status, 'waiting');
+  assert.deepEqual(sent.at(-1), { t: 'ready', pick: 'ember' });
+  // After a match the room stays saved, for a reload's rematch.
+  np.receive({ t: 'end', winner: 0, why: 'won', f: 300 });
+  assert.match(store.get('netplay'), /"token":"tok"/);
+  np.leave();
+  assert.equal(store.get('netplay'), undefined);
+});
+
+test('online: rollback ends where playing the same inputs straight through does', () => {
+  // One player's Netplay, fed the other's inputs late and in bursts.
+  const sent = [];
+  const np = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules, storage: null });
+  np.ws = { readyState: 1, send: (m) => sent.push(m) };
+  np.you = 0;
+  np.receive({ t: 'start', seed: 7, picks: [null, null] });
+  let x = 3;
+  const rand = () => (x = (Math.imul(x, 1103515245) + 12345) >>> 0) >>> 16;
+  const theirs = Array.from({ length: 400 }, () => (rand() % 3 === 0 ? 4 : rand() % 3));
+  let delivered = 0, sounds = 0;
+  for (let tick = 0; tick < 400; tick++) {
+    np.tick(rand() & 7);
+    sounds += np.takeEvents().length;
+    // Their inputs arrive 5 frames late, 3 at a time.
+    if (tick % 3 === 2) {
+      const upTo = Math.min(theirs.length, tick - 5);
+      if (upTo > delivered) { np.receive({ t: 'in', f: delivered, i: netplay.packInputs(theirs.slice(delivered, upTo)) }); delivered = upTo; }
+    }
+  }
+  np.receive({ t: 'in', f: delivered, i: netplay.packInputs(theirs.slice(delivered)) });
+  np.tick(0);
+  // Straight through, with the real inputs.
+  const conf = np.confirmed();
+  const s = rules.init(7);
+  for (let f = 0; f < conf - 1; f++) rules.step(s, [np.local[f], theirs[f]], f);
+  assert.ok(conf > 300, `confirmed ${conf} frames`);
+  assert.equal(netplay.checksum(np.snaps.get(conf - 1)), netplay.checksum(s), 'the replayed match matches');
+  assert.ok(sent.some((m) => JSON.parse(m).t === 'sum'), 'checksums go to the referee');
+  assert.ok(sounds > 0, 'events reach the game');
+});
+
+test('online: the server shares the game\'s rules and netplay, and its config fits Cloudflare\'s free plan', () => {
+  const worker = read(`${TPL}/worker.js`);
+  assert.match(worker, /import rules from '\.\.\/game\/rules\.js'/);
+  assert.match(worker, /from '\.\.\/game\/netplay\.js'/);
+  assert.match(worker, /ctx\.acceptWebSocket\(server/, 'hibernation API, so a waiting room costs nothing');
+  const config = JSON.parse(read(`${TPL}/wrangler.jsonc`).replace(/^\s*\/\/.*$/gm, ''));
+  assert.deepEqual(config.migrations, [{ tag: 'v1', new_sqlite_classes: ['Match'] }], 'SQLite Durable Objects (the only kind on the free plan)');
+  assert.equal(config.durable_objects.bindings[0].class_name, 'Match');
+  assert.equal(config.name, 'WORKER_NAME');
+  assert.equal(config.vars.ALLOWED_ORIGINS, 'GAME_ORIGINS');
+  // The deploy pins the same wrangler as the Cloudflare Pages upload.
+  const pin = (f) => read(f).match(/wrangler@([\d.]+)/)[1];
+  assert.equal(pin(`${TPL}/online.yml`), pin('skills/gamegen/templates/web/cloudflare.yml'));
+  assert.equal(pin('skills/gamegen/references/online.md'), pin('skills/gamegen/templates/web/cloudflare.yml'));
+  assert.match(read(`${TPL}/online.yml`), /secrets\.CLOUDFLARE_WORKERS_TOKEN/);
+  // Every placeholder is one online.md says how to fill.
+  const doc = read('skills/gamegen/references/online.md');
+  for (const p of ['WORKER_NAME', 'GAME_ORIGINS', 'ONLINE_SERVER', 'SERVER_DIR', 'GAME_DIR']) assert.ok(doc.includes(p), p);
+  // The bots and the lag proxy parse.
+  for (const f of ['online-bots.mjs', 'lag-proxy.mjs']) {
+    assert.equal(spawnSync(process.execPath, ['--check', join(SKILL, 'scripts', f)]).status, 0, f);
+  }
+});
+
+test('online: only online games read the online guides, and the flag is everywhere', () => {
+  const skill = read('skills/gamegen/SKILL.md');
+  assert.match(skill, /^\| `--online` \|/m);
+  assert.match(skill, /read `references\/online\.md`/);
+  assert.doesNotMatch(skill, /online-rollback|rollback/i, 'SKILL.md has only the gate');
+  assert.match(read('skills/gamegen/references/online.md'), /online-rollback\.md/);
+  assert.match(read('README.md'), /^### Online play$/m);
+  assert.match(read('README.md'), /CLOUDFLARE_WORKERS_TOKEN/);
+  assert.match(read('skills/gamegen/references/help.md'), /^## --online$/m);
+  assert.match(read('skills/gamegen/references/publish.md'), /"Publishing it" in online\.md/);
+});
+
+// publish.sh's online commands, against a pretend Cloudflare.
+function online(dir, args, { state = {} } = {}) {
+  const bin = join(dir, '.stub-bin');
+  mkdirSync(bin, { recursive: true });
+  const file = join(dir, 'cf.json');
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ subdomain: null, scripts: [], ...state }));
+  writeFileSync(join(bin, 'curl'), `#!${process.execPath}
+const fs = require('fs');
+const a = process.argv.slice(2);
+let method = 'GET', url = '', out = '', headers = '', body = '';
+for (let i = 0; i < a.length; i++) {
+  if (a[i] === '-X') method = a[++i];
+  else if (a[i] === '-o') out = a[++i];
+  else if (a[i] === '-H') headers = fs.readFileSync(a[++i].slice(1), 'utf8');
+  else if (a[i] === '--data-binary') body = fs.readFileSync(0, 'utf8');
+  else if (a[i] === '-w' || a[i] === '--max-time') i++;
+  else if (!a[i].startsWith('-')) url = a[i];
+}
+const st = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
+const path = url.replace('https://api.cloudflare.com/client/v4/accounts/${ACCT}/workers', '');
+fs.appendFileSync(${JSON.stringify(join(dir, 'calls.log'))}, method + ' ' + path + (body ? ' ' + body : '') + '\\n');
+const reply = (code, result, errors = []) => { fs.writeFileSync(out, JSON.stringify({ success: code === 200, errors, result })); process.stdout.write(String(code)); };
+if (!/^Authorization: Bearer WKTOKEN$/m.test(headers)) return reply(401, null, [{ code: 10000, message: 'Authentication error' }]);
+if (path === '/scripts') return reply(200, st.scripts.map((id) => ({ id })));
+if (path === '/subdomain') {
+  if (method === 'GET') return st.subdomain ? reply(200, { subdomain: st.subdomain }) : reply(404, null, [{ code: 10007, message: 'This account does not have a workers.dev subdomain.' }]);
+  st.subdomain = JSON.parse(body).subdomain; fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(st));
+  return reply(200, { subdomain: st.subdomain });
+}
+const m = path.match(/^\\/scripts\\/([^/]+)\\/settings$/);
+if (m) return st.scripts.includes(m[1]) ? reply(200, {}) : reply(404, null, [{ code: 10007, message: 'not found' }]);
+reply(405, null, [{ code: 7003, message: 'No route' }]);
+`);
+  chmodSync(join(bin, 'curl'), 0o755);
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh
+echo "$*" >> "${join(dir, 'gh.log')}"
+case "$*" in "secret set"*) printf '%s=%s\\n' "$3" "$(cat)" >> "${join(dir, 'gh.stdin')}" ;; esac
+`);
+  chmodSync(join(bin, 'gh'), 0o755);
+  const r = spawnSync('bash', [PUBLISH, ...args], { cwd: dir, encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir } });
+  const log = join(dir, 'calls.log');
+  return { ...r, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+}
+
+test('online publish: checks its own key read-only, and never prints it', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-online-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.match(online(dir, ['online-check']).stdout, /CLOUDFLARE_WORKERS_TOKEN isn't set in \.env \(README\.md, "Online play"/);
+  writeFileSync(join(dir, '.env'), `CLOUDFLARE_WORKERS_TOKEN=WRONG\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
+  assert.match(online(dir, ['online-check']).stdout, /the token was refused/);
+  writeFileSync(join(dir, '.env'), `CLOUDFLARE_API_TOKEN=PAGESTOKEN\nCLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
+  let r = online(dir, ['online-check', 'frog-duel']);
+  assert.equal(r.stdout, 'online: ok (it can manage Workers in this account)\nsubdomain: none\n');
+  assert.ok(r.calls.every((c) => c.startsWith('GET ')));
+  writeFileSync(join(dir, 'cf.json'), JSON.stringify({ subdomain: 'zeveck', scripts: ['frog-duel'] }));
+  r = online(dir, ['online-check', 'frog-duel']);
+  assert.match(r.stdout, /subdomain: zeveck\nurl: https:\/\/frog-duel\.zeveck\.workers\.dev\n$/);
+  assert.ok(!/WKTOKEN|PAGESTOKEN/.test(r.stdout + r.stderr));
+  // A Worker name that's taken gets the next free one.
+  assert.equal(online(dir, ['online-worker', 'frog-duel']).stdout, 'taken: frog-duel\nfree: frog-duel-2\n');
+  assert.equal(online(dir, ['online-worker', 'toad-duel']).stdout, 'free: toad-duel\n');
+  assert.match(online(dir, ['online-worker', 'Frog_Duel']).stdout, /can't be a Worker name/);
+});
+
+test('online publish: the workers.dev name is set only when there is none, and the secrets go by stdin', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-online-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), `CLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
+  assert.equal(online(dir, ['online-subdomain', 'zeveck']).stdout, 'subdomain: zeveck (set)\n');
+  const again = online(dir, ['online-subdomain', 'someone-else']);
+  assert.equal(again.stdout, "subdomain: this account's is already zeveck, so it was left alone\n");
+  assert.ok(!again.calls.some((c) => c.startsWith('PUT') && c.includes('someone-else')));
+  const r = online(dir, ['online-repo', 'me/frog-duel']);
+  assert.equal(r.stdout, 'secrets: set (CLOUDFLARE_WORKERS_TOKEN, CLOUDFLARE_ACCOUNT_ID)\n');
+  assert.equal(readFileSync(join(dir, 'gh.stdin'), 'utf8'), `CLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
+  assert.ok(!readFileSync(join(dir, 'gh.log'), 'utf8').includes('WKTOKEN'));
+});

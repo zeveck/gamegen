@@ -72,6 +72,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--controls` | Let players change which keys and buttons do what |
 | `--saves [number\|many]` | Several saved games side by side, with a Load screen (default: 3) |
 | `--feedback [on\|hidden\|off]` | A "Report a bug" button that turns players' reports into GitHub issues |
+| `--online` | A live vs mode: play against a friend over the internet, by room code or link |
 | `--rounds <1 to 4>` | Rounds of design review (default: 2) |
 | `--no-confirm` | Don't stop to ask for approvals (publishing, a finish or remake plan) |
 | `--out <folder>` | Where to put the game |
@@ -154,6 +155,24 @@ PlayStation). It works best in Chrome or Edge, and in the desktop apps
 ```
 
 On a game you've already made, `/gamegen --gamepad` adds it.
+
+## --online
+
+**Play against a friend over the internet.** "Play online" makes a room with
+a five-letter code and a link to send; your friend opens it, and you play
+live, each on your own computer or phone. It's made for fast games for two,
+fighting games first: each player's moves count at once, and the game
+quietly catches up when the other player's arrive. If someone drops out,
+the match waits 30 seconds for them. Turn-based games aren't covered yet.
+
+```
+/gamegen a two-player sword-fighting game with paper-cut-out samurai --online
+```
+
+It runs on a small server in your Cloudflare account, free within
+Cloudflare's daily limits, and goes online when you publish (README,
+"Online play", says what to put in your `.env`). On a game you've already
+made, `/gamegen --online` adds it.
 
 ## --controls
 

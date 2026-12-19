@@ -65,6 +65,24 @@
 #                                          repo's Actions secrets (from the
 #                                          environment, never the command line),
 #                                          and set the repo's homepage
+#
+# The online server (`--online`, references/online.md): a Cloudflare Worker
+# at <worker>.<subdomain>.workers.dev, deployed by the repo's online.yml. Its
+# own token, CLOUDFLARE_WORKERS_TOKEN (Workers Scripts: Edit), with the same
+# CLOUDFLARE_ACCOUNT_ID; never printed.
+#
+#   publish.sh online-check [worker]       does the token work? Read-only.
+#                                          Prints the account's workers.dev
+#                                          subdomain (or none) and, given a
+#                                          worker name, its address
+#   publish.sh online-worker <name>        is that Worker name free in the
+#                                          account? if not, the next free one.
+#                                          Read-only
+#   publish.sh online-subdomain <name>     choose the account's workers.dev
+#                                          subdomain, if it has none (never
+#                                          changes one that's set)
+#   publish.sh online-repo <owner/name>    store the token and account as the
+#                                          repo's Actions secrets
 set -u
 
 die() { echo "$1"; exit 1; }
@@ -243,6 +261,46 @@ cf_refused() { # http-code -> exits with a plain reason
 cf_name() { # a project name Cloudflare takes, or exits
   case "$1" in ""|[!a-z0-9]*|*[!a-z0-9-]*)
     die "cloudflare: '$1' can't be a project name (lowercase letters, digits and dashes, starting with a letter or digit)" ;; esac
+}
+
+online_setup() {
+  CLOUDFLARE_WORKERS_TOKEN="$(setting CLOUDFLARE_WORKERS_TOKEN)"; CLOUDFLARE_ACCOUNT_ID="$(setting CLOUDFLARE_ACCOUNT_ID)"
+  [ -n "$CLOUDFLARE_WORKERS_TOKEN" ] \
+    || die "online: CLOUDFLARE_WORKERS_TOKEN isn't set in .env (README.md, \"Online play\", says how to make it: a Cloudflare API token with Workers Scripts: Edit, for your account)"
+  [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
+    || die "online: CLOUDFLARE_ACCOUNT_ID isn't set in .env (in the Cloudflare dashboard, press Ctrl+K and choose Copy account ID, or see Workers & Pages > Account Details)"
+  case "$CLOUDFLARE_ACCOUNT_ID" in *[!0-9a-fA-F]*)
+    die "online: CLOUDFLARE_ACCOUNT_ID doesn't look like an account ID (32 letters and digits, from dash.cloudflare.com)" ;; esac
+  cf_tmp="$(mktemp -d)"; trap 'rm -rf "$cf_tmp"' EXIT
+  ( umask 077; printf 'Authorization: Bearer %s\nContent-Type: application/json\n' "$CLOUDFLARE_WORKERS_TOKEN" > "$cf_tmp/headers" )
+  cf_base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers"
+}
+
+online_refused() { # http-code -> exits with a plain reason
+  case "$1" in
+    401) die "online: the token was refused, or has expired (check CLOUDFLARE_WORKERS_TOKEN in .env)" ;;
+    403) die "online: not allowed ($(cf_get reason)). The token needs Workers Scripts: Edit, for the account in CLOUDFLARE_ACCOUNT_ID; check that ID too" ;;
+    400|409) die "online: Cloudflare said: $(cf_get reason)" ;;
+    429) die "online: too many requests just now; try again in a minute" ;;
+    000) die "online: couldn't reach api.cloudflare.com" ;;
+    *) die "online: HTTP $1 ($(cf_get reason))" ;;
+  esac
+}
+
+online_name() { # a Worker name Cloudflare takes, or exits
+  case "$1" in ""|[!a-z0-9]*|*[!a-z0-9-]*|*-)
+    die "online: '$1' can't be a Worker name (lowercase letters, digits and dashes, starting and ending with a letter or digit)" ;; esac
+  [ "${#1}" -le 63 ] || die "online: '$1' is too long for a Worker name (63 characters at most)"
+}
+
+online_subdomain() { # prints the account's workers.dev subdomain, or nothing
+  local code
+  code="$(cf_api GET "/subdomain")"
+  case "$code" in
+    200) cf_get subdomain ;;
+    404) ;;
+    *) online_refused "$code" ;;
+  esac
 }
 
 cmd="${1:-}"; shift || true
@@ -636,5 +694,62 @@ PY
     echo "url: $url"
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url>" ;;
+  online-check)
+    [ -z "${1:-}" ] || online_name "$1"
+    online_setup
+    code="$(cf_api GET "/scripts")"
+    [ "$code" = 200 ] || online_refused "$code"
+    echo "online: ok (it can manage Workers in this account)"
+    sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
+    echo "subdomain: ${sub:-none}"
+    [ -n "${1:-}" ] && [ -n "$sub" ] && echo "url: https://$1.$sub.workers.dev"
+    exit 0
+    ;;
+
+  online-worker)
+    name="${1:-}"; online_name "$name"
+    online_setup
+    lookup() { # name -> 0 if there, 1 if free
+      local code
+      code="$(cf_api GET "/scripts/$1/settings")"
+      case "$code" in 200) return 0 ;; 404) return 1 ;; *) online_refused "$code" ;; esac
+    }
+    info="$(lookup "$name")"; rc=$?
+    case "$info" in online:*) echo "$info"; exit 1 ;; esac
+    [ $rc = 1 ] && { echo "free: $name"; exit 0; }
+    echo "taken: $name"
+    n=2
+    while info="$(lookup "$name-$n")"; do
+      case "$info" in online:*) echo "$info"; exit 1 ;; esac
+      n=$((n + 1))
+    done
+    case "$info" in online:*) echo "$info"; exit 1 ;; esac
+    echo "free: $name-$n"
+    ;;
+
+  online-subdomain)
+    name="${1:-}"; online_name "$name"
+    online_setup
+    sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
+    [ -z "$sub" ] || die "subdomain: this account's is already $sub, so it was left alone"
+    body="$(python3 -c 'import json,sys; print(json.dumps({"subdomain": sys.argv[1]}))' "$name")"
+    code="$(cf_api PUT "/subdomain" "$body")"
+    [ "$code" = 200 ] || online_refused "$code"
+    echo "subdomain: $(cf_get subdomain) (set)"
+    ;;
+
+  online-repo)
+    full="${1:?online-repo needs owner/name}"
+    CLOUDFLARE_WORKERS_TOKEN="$(setting CLOUDFLARE_WORKERS_TOKEN)"; CLOUDFLARE_ACCOUNT_ID="$(setting CLOUDFLARE_ACCOUNT_ID)"
+    [ -n "$CLOUDFLARE_WORKERS_TOKEN" ] || die "online: CLOUDFLARE_WORKERS_TOKEN isn't set in .env"
+    [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || die "online: CLOUDFLARE_ACCOUNT_ID isn't set in .env"
+    # From stdin, so neither value is ever on a command line.
+    printf '%s' "$CLOUDFLARE_WORKERS_TOKEN" | gh secret set CLOUDFLARE_WORKERS_TOKEN -R "$full" >/dev/null 2>&1 \
+      || die "secrets: couldn't store them in $full (can you change its settings?)"
+    printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID -R "$full" >/dev/null 2>&1 \
+      || die "secrets: couldn't store CLOUDFLARE_ACCOUNT_ID in $full"
+    echo "secrets: set (CLOUDFLARE_WORKERS_TOKEN, CLOUDFLARE_ACCOUNT_ID)"
+    ;;
+
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name>" ;;
 esac

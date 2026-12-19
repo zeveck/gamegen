@@ -46,6 +46,8 @@ A table per targeted platform:
 The Gamepad column is required, covering every menu too, when the game has
 controller support (see gamepad.md).
 
+A game with online play also has an **Online** section (see online.md).
+
 For touch, say where each control sits on screen, how big it is, and that it
 never hides the action. Say the phone orientation (landscape, portrait or
 either) and why, and, for a web game mainly meant for phones, whether the

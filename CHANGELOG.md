@@ -4,6 +4,21 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.19.2
+
+- New `--online`: a live vs mode. "Play online" makes a room with a
+  five-letter code and a link to send a friend, and the two of you play
+  against each other, each on your own computer or phone. Made for fast
+  games for two, fighting games first: your presses count at once, and the
+  game quietly catches up when your friend's arrive (rollback, as online
+  fighting games do). A small server on your Cloudflare account passes the
+  presses along, plays the match too and decides who won, so nobody wins by
+  changing their copy. A dropped connection or a reload comes back by
+  itself; away for 30 seconds, and the other player wins. It's tested with
+  two players at once, with lag, and with players dropping out, and it runs
+  free within Cloudflare's daily limits (about 200 to 300 fights a day).
+  Turn-based games aren't covered yet.
+
 ## v2026.12.19
 
 - Trailer pages on your plans page have a Share button: copy a link straight

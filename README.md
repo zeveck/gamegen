@@ -20,6 +20,7 @@ The more of your idea you describe, the more of it ends up in the game: every me
   - [Options](#options)
   - [Change your game](#change-your-game)
   - [Share your game](#share-your-game)
+  - [Online play](#online-play)
 - [What you get](#what-you-get)
   - [Playing it](#playing-it)
 - [Install](#install)
@@ -88,6 +89,7 @@ All optional. Unless you say otherwise, gamegen makes a web game that plays in a
 | `--controls` | A Controls screen where players change which keys (and controller buttons) do what. Every prompt in the game follows their choice, and it's remembered. Pausing and the menu keys always stay put, so nobody gets locked out. | off |
 | `--saves [number or many]` | Save slots: several saved games side by side, with a Load screen, so people sharing a computer each keep their own, and anyone can start over or try another ending without losing a game. Give a number (2 to 20), or `many` (or `infinite`) for no limit. On a finished game it adds them, and anyone's saved game moves into the first slot. Without it, a game keeps one save. | off (`3` if given alone) |
 | `--feedback [on, hidden or off]` | A "Report a bug" button in the game's pause menu and settings, plus Ctrl+Shift+F to report from anywhere, even when the game is stuck (if the game already uses Ctrl and Shift together, it picks another letter and tells you). Players' reports open as GitHub issues in the game's repo, with the game's details and a screenshot to paste, ready for `--fix #12`. `hidden` shows the button only to people who open the game with `?feedback` on its address (the shortcut works for testers either way). Players need a GitHub account. In a private repo the button stays, but only people with access to the repo can file a report, and gamegen warns you about that. | off (`on` if given alone) |
+| `--online` | A live vs mode: one player makes a room and sends a friend the link or its five-letter code, and they play against each other, each on their own computer or phone. Made for fast games for two, fighting games first (turn-based games aren't covered yet). The game still plays on its own. Online play runs on a small server in your Cloudflare account, free within its daily limits; see [Online play](#online-play). | off |
 | `--rounds <1 to 4>` | How many rounds of design review. More rounds, more polish, a bit more time. | `2` |
 | `--no-confirm` | Don't stop to ask for approvals you'd give anyway: publishing's "Go ahead?", and the plan before finishing or remaking a game you started. gamegen still says what it's doing, and still stops if anything looks wrong. | off |
 | `--out <folder>` | Where to put the game. | here, or a new folder if this one isn't empty |
@@ -165,6 +167,21 @@ CLOUDFLARE_ACCOUNT_ID=...
 `GAMEGEN_DNS` lets publishing add each game's DNS record on your own domain for you, so a new game goes live at its address in one go. It's off unless you set it, and works with GoDaddy and Cloudflare. For GoDaddy, make a personal access token at [developer.godaddy.com](https://developer.godaddy.com) with just two permissions, `domains.domain:read` and `domains.dns:update`, and add it as above. For a domain whose DNS is on Cloudflare, use `GAMEGEN_DNS=cloudflare` and add a Zone policy to your `CLOUDFLARE_API_TOKEN` for that domain, with two permissions: Zone: Read and DNS: Edit. gamegen only ever adds the one record a game needs, never changes or removes another, and says so before publishing.
 
 `GAMEGEN_CREDIT` is the name your games' credits give for the idea. Without it, gamegen uses your GitHub name, or your git name, and if it can't find one it leaves the credit out rather than guess. Either way, it checks the name with you before the game goes online.
+
+### Online play
+
+`--online` adds a vs mode played over the internet: "Play online" makes a room, with a five-letter code and a link to send a friend, and the two of you play live, each on your own device. Fast games feel instant because each player's game plays the match itself and quietly corrects when the other player's presses arrive (rollback, as online fighting games do); a small server passes the presses between you, plays the match too, and decides who won, so nobody wins by changing their copy. If someone's connection drops, the match pauses while they come back; away for 30 seconds, and the other player wins. While gamegen makes and tests the game, the server runs on your computer; it goes online when you publish.
+
+The server runs on Cloudflare, whether the game is on GitHub Pages or Cloudflare Pages, at a free `workers.dev` address. You need a Cloudflare account (free: sign up at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up)) and, in your `.env`, your account ID (as above) and its own API token, for anything your games run on a server (online play now; chat or shared scores later would add a permission to this same token, never a new one):
+
+```
+CLOUDFLARE_WORKERS_TOKEN=...
+CLOUDFLARE_ACCOUNT_ID=...
+```
+
+For the token, in the Cloudflare dashboard go to My Profile, then API Tokens, Create Token, and Start from scratch; choose Start with an Account policy, include your account, and give it one permission, Workers Scripts: Edit. The first time, gamegen asks you to pick your account's `workers.dev` name (your online games' servers are at `<game>.<that name>.workers.dev`).
+
+Cloudflare's free plan covers about 200 to 300 three-minute fights a day; past that, online play says it isn't available until the next day, and it never charges you. If a game gets popular, Cloudflare's paid plan ($5 a month) covers about 120 hours of matches a month and then costs under a cent an hour; set a spending limit so it never goes past what you choose (open [your Billing page](https://dash.cloudflare.com/?to=/:account/billing), then Spend Management, and in the Durable Objects row choose Edit the spending limit).
 
 ## What you get
 

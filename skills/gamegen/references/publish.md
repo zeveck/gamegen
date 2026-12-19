@@ -21,8 +21,10 @@ web games and stop.
 
 ## 1. Check, and work out where it goes
 
-Change nothing until the person confirms in step 2. First, two things that
-stop publishing before anything else:
+Change nothing until the person confirms in step 2. **A game with online
+play** (`Online: yes` in `design/STATUS.md`) also puts its server online:
+follow "Publishing it" in online.md alongside these steps, on either host.
+First, two things that stop publishing before anything else:
 
 - **The game must be in `game/`.** Publishing serves only that folder (it's
   what keeps `design/`, notes and everything else offline). If the project
@@ -208,7 +210,8 @@ correction: adjust, show the line again, and ask again.
 
 ## 3. Get the repository ready
 
-1. **What goes in:** the game (`game/`), `README.md`, `media/`, `LICENSE` if
+1. **What goes in:** the game (`game/`), its online server (`server/`, for
+   a game with online play), `README.md`, `media/`, `LICENSE` if
    there is one, `.gitignore`, `.gitattributes` (add it from
    `${CLAUDE_SKILL_DIR}/templates/gitattributes` if it's missing),
    `.github/workflows/pages.yml`, and
@@ -232,7 +235,8 @@ correction: adjust, show the line again, and ask again.
    their runner is too. The README's "Replaying the tests" section says how
    to use them.
 2. **What never goes in:** `.gitignore` keeps out `.env`, `.gamegen/`,
-   `.anim8gen/`, `assets/anim8gen/`, `.playwright/` and `.*-history.jsonl`.
+   `.anim8gen/`, `assets/anim8gen/`, `.playwright/`, `.wrangler/` (the
+   local online server's scratch) and `.*-history.jsonl`.
 3. **The Pages workflow** is at the repository's root with `GAME_DIR` set to
    `game`.
 4. **The GitHub preview image.** `media/github-social.png` (or `.jpg`) exists

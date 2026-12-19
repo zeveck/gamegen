@@ -130,6 +130,7 @@ value) is the game description. Flags and defaults:
 | `--controls` | players can change which keys (and buttons) do what, on a Controls screen (`references/controls.md`) | off |
 | `--saves` | save slots with a Load screen: a number (2 to 20), or `many` (`infinite`) for no limit (`references/saves.md`) | off: one save (`3` alone) |
 | `--feedback` | `on`, `hidden` or `off`: a "Report a bug" button that files GitHub issues (`references/feedback.md`) | off (`on` alone) |
+| `--online` | a live vs mode with a friend, by room code or link, on a Cloudflare server: fast games for two, fighting games first (`references/online.md`) | off |
 | `--style` | a description, or a URL (a game, store page, screenshot, video); repeatable | a look that suits the idea |
 | `--target` | `web`, or an engine or language (`godot`, `unity`, `unreal`, `pygame`, `love2d`…) | `web` |
 | `--scope` | `small`, `medium`, `large` | sized from the request |
@@ -253,6 +254,11 @@ read `references/feedback.md` when you write the design: the design places
 the button, and the shortcut's letter if it isn't F. Any of these alone
 on a finished game is a change: add it (or, for `--feedback hidden` or
 `off`, switch it) as change.md says.
+
+**Online play.** With `--online` (or a request for a vs mode over the
+internet in words), read `references/online.md` when you write the design:
+it covers the design, the build, the play-test and publishing, and says
+which games it suits. Alone on a finished game, it's a change.
 
 **The art sheet.** `--art-sheet` on its own, on a finished game, makes (or
 updates) the page showing all its art: follow `references/art-sheet.md`, and

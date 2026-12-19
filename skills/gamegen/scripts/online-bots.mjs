@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+// Play an --online game's matches with bots, through its real server
+// (references/online.md, "Play-testing it"). Each bot is the game's own
+// netplay.js and rules.js, pressing random buttons; the server referees.
+//
+//   node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787]
+//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|away|leave|cheat|limits]
+//
+// --fast N runs N frames a tick (only with the server's SPEED_CHECK=off).
+// Exits 1 if any check failed. Needs Node 22 or later (its own WebSocket).
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const opt = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : dflt; };
+const dir = args[0] && !args[0].startsWith('--') ? args[0] : null;
+if (!dir || typeof WebSocket === 'undefined') {
+  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|away|leave|cheat|limits]\n(Node 22 or later.)');
+  process.exit(2);
+}
+const server = opt('server', 'ws://127.0.0.1:8787');
+const matches = +opt('matches', 4);
+const parallel = +opt('parallel', 2);
+const fast = +opt('fast', 1);
+const test = opt('test', 'all');
+const { Netplay, fingerprint } = await import(pathToFileURL(path.resolve(dir, 'netplay.js')));
+const rules = (await import(pathToFileURL(path.resolve(dir, 'rules.js')))).default;
+
+let failures = 0;
+const fail = (what) => { failures++; console.log('  FAIL: ' + what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function integersOnly(v, where = 'state') {
+  if (typeof v === 'number') { if (!Number.isInteger(v)) throw new Error(`${where} is ${v}: not a whole number`); return; }
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) integersOnly(x, where + '.' + k);
+}
+
+// A bot: holds a random set of buttons for a random while.
+function bot(np, label, { tamper } = {}) {
+  const b = { np, label, held: 0, left: 0, ticks: 0, holds: 0, rollbacks: 0, deepest: 0, sounds: 0, end: null, errors: [] };
+  if (tamper) { // a changed copy: gives itself an edge the server's copy doesn't
+    np.rules = { ...rules, step(s, inputs, f) { const e = rules.step(s, inputs, f); s.__edge = (s.__edge || 0) + 1; return e; } };
+  }
+  const origTick = np.tick.bind(np);
+  np.tick = (input) => {
+    const before = np.rollbackFrom < np.frame ? np.frame - np.rollbackFrom : 0;
+    if (before) { b.rollbacks++; b.deepest = Math.max(b.deepest, before); }
+    return origTick(input);
+  };
+  np.on('end', (e) => { b.end = e; });
+  np.on('error', (e) => { b.errors.push(e.why); });
+  b.step = () => {
+    if (np.status !== 'playing' && np.status !== 'paused') return;
+    if (b.left-- <= 0) { b.held = Math.floor(Math.random() * 256); b.left = 5 + Math.floor(Math.random() * 40); }
+    if (!np.tick(b.held)) b.holds++;
+    b.ticks++;
+    b.sounds += np.takeEvents().length;
+    if (np.status === 'playing' && np.frame % 60 === 0 && np.snaps.get(np.frame)) {
+      try { integersOnly(np.snaps.get(np.frame)); } catch (e) { b.errors.push(e.message); }
+    }
+  };
+  return b;
+}
+
+// Run bots' loops at 60 frames a second (times --fast) until done().
+async function run(bots, done, limitMs = 30 * 60 * 1000) {
+  const t0 = Date.now();
+  let next = performance.now();
+  while (!done() && Date.now() - t0 < limitMs) {
+    const now = performance.now();
+    while (next <= now) { for (let k = 0; k < fast; k++) for (const b of bots) b.step(); next += 1000 / 60; }
+    await sleep(Math.max(1, next - performance.now()));
+  }
+}
+
+async function pair(opts = {}) {
+  const a = new Netplay({ server, rules });
+  const b = new Netplay({ server, rules });
+  const ba = bot(a, 'p0', opts.a), bb = bot(b, 'p1', opts.b);
+  const room = await a.create();
+  a.ready('a');
+  await b.join(room.code);
+  b.ready('b');
+  await run([ba, bb], () => a.status === 'playing' && b.status === 'playing', 10000);
+  return { a, b, ba, bb, code: room.code };
+}
+
+function summary(x) {
+  return `${x.label}: ${x.np.frame} frames, ${x.rollbacks} replays (deepest ${x.deepest}), held ${x.np.held.waiting} waiting + ${x.np.held.evening} evening, ${x.sounds} sounds, ${(x.np.messages / (x.np.frame / 60)).toFixed(1)} messages a second, ping ${x.np.ping} ms`;
+}
+
+async function playMatch(n) {
+  const { a, b, ba, bb } = await pair();
+  if (a.status !== 'playing') { fail(`match ${n}: didn't start (${a.status}/${b.status})`); return; }
+  await run([ba, bb], () => ba.end && bb.end);
+  const ea = ba.end, eb = bb.end;
+  console.log(`match ${n}: ${ea ? `${ea.why}, winner ${ea.winner}` : 'no end'}; ${summary(ba)}; ${summary(bb)}`);
+  if (!ea || !eb) return fail(`match ${n}: no result`);
+  if (ea.why !== 'won') fail(`match ${n}: ended "${ea.why}", not won${ea.who !== undefined ? ` (player ${ea.who}'s copy disagreed)` : ''}`);
+  if (ea.winner !== eb.winner) fail(`match ${n}: the players were told different winners`);
+  for (const x of [ba, bb]) {
+    if (x.errors.length) fail(`match ${n} ${x.label}: ${x.errors.join('; ')}`);
+    // The player's own copy, at the frame the server decided it, agrees.
+    const s = x.np.snaps.get(ea.frame);
+    if (!s) fail(`match ${n} ${x.label}: its copy of frame ${ea.frame} is gone`);
+    else if (rules.winner(s) !== ea.winner) fail(`match ${n} ${x.label}: its own copy shows another result`);
+  }
+  a.leave(); b.leave();
+}
+
+async function dropAndReturn(reload) {
+  const what = reload ? 'reload' : 'drop';
+  const { a, b, ba, bb } = await pair();
+  await run([ba, bb], () => a.frame > 240, 20000);
+  let paused = false;
+  a.on('gone', () => { paused = true; });
+  const framesBefore = b.frame;
+  let bb2 = bb;
+  if (reload) { // a fresh page: a new Netplay, the same sessionStorage
+    const storage = b.storage;
+    b.left = true; b.ws.close(); b.status = 'idle';
+    await sleep(3000);
+    const b2 = new Netplay({ server, rules, storage });
+    bb2 = bot(b2, 'p1 (reloaded)');
+    await b2.rejoin();
+  } else {
+    b.ws.close(); // Netplay comes back by itself
+    await sleep(3000);
+  }
+  await run([ba, bb2], () => bb2.np.status === 'playing' && a.status === 'playing' && bb2.np.frame > framesBefore + 60, 20000);
+  console.log(`${what}: other player saw the pause: ${paused}; back at frame ${bb2.np.frame} (was ${framesBefore}); ${summary(ba)}; ${summary(bb2)}`);
+  if (!paused) fail(`${what}: the other player wasn't told`);
+  if (bb2.np.status !== 'playing') fail(`${what}: didn't get back in (${bb2.np.status})`);
+  await run([ba, bb2], () => ba.end && bb2.end);
+  if (!ba.end || ba.end.why !== 'won') fail(`${what}: the match didn't finish normally after the return (${ba.end?.why})`);
+  a.leave(); bb2.np.leave();
+}
+
+// A hidden tab: the page stops running, but its connection stays open.
+async function hide() {
+  const { a, b, ba, bb } = await pair();
+  await run([ba, bb], () => a.frame > 240, 20000);
+  let gone = false, back = false;
+  a.on('gone', () => { gone = true; });
+  a.on('back', () => { back = true; });
+  await run([ba], () => gone, 8000);
+  console.log(`hide: the other player was told after a quiet spell: ${gone}`);
+  if (!gone) fail('hide: a player gone quiet should count as gone after a few seconds');
+  await run([ba, bb], () => back && a.status === 'playing', 5000);
+  console.log(`hide: back when the page ran again: ${back}`);
+  if (!back) fail('hide: the quiet player coming back should resume the match');
+  await run([ba, bb], () => ba.end && bb.end);
+  if (!ba.end || ba.end.why !== 'won') fail(`hide: the match didn't finish normally (${ba.end?.why})`);
+  a.leave(); b.leave();
+}
+
+// Away (a phone in another app) until the match ended without them: on
+// their return they're told how it ended, not left reconnecting.
+async function away() {
+  const { a, b, ba, bb } = await pair();
+  await run([ba, bb], () => a.frame > 240, 20000);
+  const storage = b.storage;
+  b.left = true; b.ws.close(); b.status = 'idle';
+  await run([ba], () => ba.end, 45000);
+  const b2 = new Netplay({ server, rules, storage });
+  const bb2 = bot(b2, 'p1 (back)');
+  await b2.rejoin().catch(() => {});
+  await run([bb2], () => bb2.end, 5000);
+  console.log(`away: back after it ended: ${b2.status}${bb2.end ? `, told ${bb2.end.why}` : ''}`);
+  if (!bb2.end || bb2.end.why !== 'forfeit') fail('away: a player back after the match ended should be told it ended');
+  a.leave(); b2.leave();
+}
+
+async function leave() {
+  const { a, b, ba, bb } = await pair();
+  await run([ba, bb], () => a.frame > 240, 20000);
+  b.leave();
+  const t = Date.now();
+  await run([ba], () => ba.end, 45000);
+  const s = ((Date.now() - t) / 1000).toFixed(0);
+  console.log(`leave: ${ba.end ? `${ba.end.why}, winner ${ba.end.winner}, after ${s} s` : 'no end after 45 s'}`);
+  if (!ba.end || ba.end.why !== 'forfeit' || ba.end.winner !== 0) fail('leave: the one who stayed should win by forfeit after 30 s');
+  a.leave();
+}
+
+async function rematch() {
+  const { a, b, ba, bb } = await pair();
+  await run([ba, bb], () => ba.end && bb.end);
+  const first = a.seed;
+  ba.end = bb.end = null;
+  a.rematch(); b.rematch();
+  await run([ba, bb], () => a.status === 'playing' && b.status === 'playing', 5000);
+  console.log(`rematch: ${a.status === 'playing' ? `started again (new seed: ${a.seed !== first})` : 'did not start'}`);
+  if (a.status !== 'playing' || b.status !== 'playing') fail('rematch: both asking should start a new match');
+  // A dropped connection in the rematch comes back too.
+  await run([ba, bb], () => a.frame > 120, 5000);
+  b.ws.close();
+  await sleep(2000);
+  await run([ba, bb], () => a.status === 'playing' && b.status === 'playing' && b.frame > 240, 15000);
+  console.log(`rematch: back after a drop: ${b.status}`);
+  if (b.status !== 'playing') fail('rematch: a dropped connection in a rematch should come back');
+  a.leave(); b.leave();
+}
+
+async function cheat() {
+  const { a, b, ba, bb } = await pair({ b: { tamper: true } });
+  await run([ba, bb], () => ba.end, 10000);
+  console.log(`cheat: ${ba.end ? `${ba.end.why}, player ${ba.end.who}'s copy` : 'not caught in 10 s'}`);
+  if (!ba.end || ba.end.why !== 'desync' || ba.end.who !== 1) fail('cheat: a changed copy should be caught within a few seconds');
+  a.leave(); b.leave();
+}
+
+function raw(pathname) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(server + pathname);
+    const got = [];
+    ws.onmessage = (e) => got.push(e.data === 'pong' ? e.data : JSON.parse(e.data));
+    ws.onclose = (e) => resolve({ got, code: e.code, ws });
+    ws.onerror = () => {};
+    setTimeout(() => resolve({ got, code: 'open', ws }), 3000);
+  });
+}
+
+async function limits() {
+  const v = fingerprint(rules);
+  const old = await raw('/room/BBBBB?v=0');
+  const update = old.got.find((m) => m.t === 'refused');
+  console.log(`limits: another version of the game: ${update?.why}`);
+  if (update?.why !== 'update') fail('limits: a copy with other rules should be told to update');
+
+  const r1 = await raw('/room/BBBBB?v=' + v);
+  const unknown = r1.got.find((m) => m.t === 'refused');
+  console.log(`limits: unknown code: ${unknown?.why}`);
+  if (unknown?.why !== 'unknown') fail('limits: an unknown code should be refused as unknown');
+
+  const { a, b, ba, bb, code } = await pair();
+  const r2 = await raw('/room/' + code + '?v=' + v);
+  const full = r2.got.find((m) => m.t === 'refused');
+  console.log(`limits: third player: ${full?.why}`);
+  if (full?.why !== 'full') fail('limits: a third player should be told the room is full');
+
+  // Out-of-range inputs: the server closes that player.
+  let closed = null;
+  b.ws.addEventListener('close', (e) => { closed = e.code; });
+  b.ws.send(JSON.stringify({ t: 'in', f: b.sent, i: [[999, 1]] }));
+  await run([ba], () => closed !== null, 3000);
+  console.log(`limits: bad inputs closed with ${closed}`);
+  if (closed !== 1008) fail('limits: bad inputs should close the connection (1008)');
+  a.leave(); b.leave();
+}
+
+const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'away', 'leave'] : [test];
+for (const t of tests) {
+  console.log(`-- ${t}`);
+  try {
+    if (t === 'play') {
+      let n = 0;
+      const worker = async () => { while (n < matches) await playMatch(++n); };
+      await Promise.all(Array.from({ length: Math.min(parallel, matches) }, worker));
+    } else if (t === 'drop') await dropAndReturn(false);
+    else if (t === 'reload') await dropAndReturn(true);
+    else if (t === 'leave') await leave();
+    else if (t === 'hide') await hide();
+    else if (t === 'away') await away();
+    else if (t === 'cheat') await cheat();
+    else if (t === 'rematch') await rematch();
+    else if (t === 'limits') await limits();
+    else { console.error('Unknown test: ' + t); process.exit(2); }
+  } catch (e) { fail(`${t}: ${e.message}`); if (process.env.DEBUG) console.log(e.stack); }
+}
+console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
+process.exit(failures ? 1 : 0);

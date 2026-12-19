@@ -4,9 +4,9 @@ The game isn't done until it's been played: every screen, every level, at
 every targeted size, with no errors. This guide is for web games; for other
 targets, see other-targets.md.
 
-Games with a controller, a "Report a bug" button or save slots get extra
-checks: the "Play-testing it" sections of gamepad.md, feedback.md and
-saves.md.
+Games with a controller, a "Report a bug" button, save slots or online
+play get extra checks: the "Play-testing it" sections of gamepad.md,
+feedback.md, saves.md and online.md.
 
 ## Set up once
 
