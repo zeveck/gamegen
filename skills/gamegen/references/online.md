@@ -153,6 +153,34 @@ another app for more than 3 seconds counts as gone: the 30 seconds start
    np.code, you: np.you, frame: np.frame, ping: np.ping, quality:
    np.quality })` to `window.__game`.
 
+## Adding it to a finished game
+
+`--online` on a finished game is a change (change.md), with a design review
+round on its Online section. The new part is moving the match into
+`rules.js`, and how big that is depends on the game, so look first:
+
+1. **Measure the job,** against online-rollback.md's checklist: where the
+   match's logic lives, whether it steps at a fixed rate or by elapsed
+   time, whether it uses fractions, `Math.random()` or clocks, and what it
+   keeps outside a plain state (objects with methods, timers, the drawing
+   code's own positions). A match that's already one plain state stepped
+   60 times a second is a small job; one spread through drawing code with
+   time-based movement is a rewrite of the match. Say which in an update,
+   with the reason, before starting.
+2. **Keep the game playing as it does.** The controls stay as they are.
+   Speeds, jumps, reach and hitboxes keep their values, in whole units at
+   a scale that holds them exactly (1/16 pixel, say); time-based movement
+   becomes its per-frame amount at 60 a second. For a fighting game, write
+   down each move's frames before (startup, active, recovery, hit stun)
+   and check they're the same after. The local modes then use `rules.js`
+   too, and the game's recorded solutions or replays must still pass
+   (change.md's last row: it can alter how the whole game plays).
+3. **Then add the online screens and the server,** as above.
+
+A published game gets its server the next time it's published: the report
+ends with "Run `/gamegen --publish` to put this version online", and
+"Publishing it" below adds the server then.
+
 ## The server's limits
 
 In `worker.js`, so a popular game stays within Cloudflare's free plan and

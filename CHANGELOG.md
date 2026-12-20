@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.20
+
+- Adding `--online` to a game you've already made now starts by sizing up
+  the job and saying how big it is, and keeps the game playing exactly as
+  it did: the same controls, speeds, jumps and moves.
+
 ## v2026.12.19.2
 
 - New `--online`: a live vs mode. "Play online" makes a room with a
