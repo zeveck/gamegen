@@ -5,12 +5,14 @@
 // - pictures (an <img>, a new Image(), three.js's TextureLoader): up to 3 more tries, before the game hears
 //   of the failure (a game that handles a picture that never comes still does, after the last try);
 // - a code file or style sheet that doesn't come (a <script>, a module it imports, a <link>): the page is
-//   loaded again, after what did arrive is cached, up to 3 times; then it says so, in plain words.
+//   loaded again (what did arrive is cached), up to 3 times running without getting further, 12 in all;
+//   then it says so, in plain words. A script marked data-optional (the Report a bug form's) is left be:
+//   the game plays without it.
 // Only the game's own files (the same origin), and only GET requests: nothing it sends is ever sent twice.
 //
 // Paste it whole into a <script> in index.html's <head>, before every other script but the install one
 // (web-target.md): inline, because a file holding it could be refused too. Replace GAME-SLUG with the game's
-// slug. window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
+// slug, and mark a script the game plays without data-optional. window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
 (function () {
   'use strict';
   var KEY = 'GAME-SLUG-load-tries', TRIES = 3;
@@ -64,12 +66,30 @@
 
   // ---------------------------------------------------------------- code
   var done = false;
+  // how far this load got: the game's own files that arrived (a load that got further than the last one
+  // starts its count of tries again, so a long chain of modules can arrive a link at a time)
+  function arrived() {
+    try {
+      return performance.getEntriesByType('resource').filter(function (e) {
+        return own(e.name) && (e.responseStatus === undefined ? e.decodedBodySize > 0 : e.responseStatus > 0 && e.responseStatus < 400);
+      }).length;
+    } catch (e) { return 0; }
+  }
   function failed() {
     if (done) return;
     done = true;
-    var n = TRIES;
-    try { n = +(sessionStorage.getItem(KEY) || 0); sessionStorage.setItem(KEY, String(n + 1)); } catch (e) { /* can't count, so never loop */ }
-    if (n < TRIES) { setTimeout(function () { location.reload(); }, 800 * (n + 1)); return; }
+    var st = null;
+    try { st = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* can't count, so never loop */ }
+    if (st) {
+      var got = arrived();
+      if (got > (st.best || 0)) { st.best = got; st.tries = 0; }
+      st.tries = (st.tries || 0) + 1; st.loads = (st.loads || 0) + 1;
+      if (st.tries <= TRIES && st.loads <= 12) {
+        try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* */ }
+        setTimeout(function () { location.reload(); }, 800 * st.tries);
+        return;
+      }
+    }
     try { sessionStorage.removeItem(KEY); } catch (e) { /* */ }
     var say = function () {
       var p = document.createElement('div');
@@ -84,6 +104,7 @@
   addEventListener('error', function (e) {
     var t = e.target;
     if (!t || t === window) return;
+    if (t.hasAttribute && t.hasAttribute('data-optional')) return;
     var tag = t.tagName, url = tag === 'SCRIPT' ? t.src : tag === 'LINK' && /stylesheet|modulepreload/.test(t.rel) ? t.href : '';
     if (url && own(url)) failed();
   }, true);

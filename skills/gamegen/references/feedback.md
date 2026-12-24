@@ -51,12 +51,15 @@ before the game and an error in the game can't stop it. Load the component
 and add the element once, at the end of `<body>`:
 
 ```html
-<script type="module" src="vendor/gh-feedback.js"></script>
+<script type="module" src="vendor/gh-feedback.js" data-optional></script>
 <gh-feedback id="report" trigger="none" repo="" template="bug.yml"
   heading="Report a bug" types="bug,feature" theme="dark" color="#e0a030"></gh-feedback>
 ```
 
 - `trigger="none"`: there's no floating button. The game opens it.
+- `data-optional`: the game plays without the form, so if the host refuses
+  it the page isn't loaded again for it ("Files the host refuses" in
+  web-target.md). `report.js` stays required: the game calls it.
 - `repo` stays empty until publishing fills it in (see publish.md). Empty
   means no button and no shortcut.
 - `theme` and `color` (and `popup-color`) match the game's UI: dark or light,

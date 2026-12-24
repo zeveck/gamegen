@@ -2271,19 +2271,50 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
   t = make(() => 404);
   await t.w.fetch('missing.json');
   assert.equal(t.asked.length, 1, 'a missing file is not asked for again');
-  // a code file that didn't come: the page is loaded again up to 3 times, then it says so
-  t = make(() => 200);
-  const codeError = () => t.w.listeners.error[0]({ target: { tagName: 'SCRIPT', src: 'https://game.example/src/main.js' } });
-  codeError();
-  assert.equal(t.reloads.length, 1);
-  assert.equal(t.store['GAME-SLUG-load-tries'], '1');
-  for (const n of [1, 2, 3]) { t.store['GAME-SLUG-load-tries'] = String(n); const u = make(() => 200); Object.assign(u.store, t.store); u.w.listeners.error[0]({ target: { tagName: 'SCRIPT', src: 'https://game.example/src/main.js' } }); if (n < 3) assert.equal(u.reloads.length, 1); else { assert.equal(u.reloads.length, 0, 'never a fourth reload'); assert.match(u.w.said, /didn.t arrive\. Check your connection, then reload the page\./); } }
-  t = make(() => 200);
-  t.w.listeners.error[0]({ target: { tagName: 'SCRIPT', src: 'https://other.example/analytics.js' } });
-  assert.equal(t.reloads.length, 0, "another site's script never reloads the game");
+  // a code file that didn't come: the page is loaded again, up to 3 times running that get no further, then it says so
+  const KEY = 'GAME-SLUG-load-tries', store = {};
+  // (make() ran the template before performance was set: run it again with it)
+  const loadFresh = (got, tag) => {
+    const asked = [], u = { reloads: [], store: { ...store } };
+    const w = {
+      location: { href: 'https://game.example/', origin: 'https://game.example', reload: () => u.reloads.push(1) },
+      URL, Promise, String, Object, JSON,
+      setTimeout: (f) => { f(); return 0; },
+      sessionStorage: { getItem: (k) => (k in u.store ? u.store[k] : null), setItem: (k, v) => { u.store[k] = v; }, removeItem: (k) => { delete u.store[k]; } },
+      performance: { getEntriesByType: () => Array.from({ length: got }, (_, k) => ({ name: `https://game.example/f${k}.js`, responseStatus: 200 })) },
+      listeners: {}, addEventListener: (ty, f) => { (w.listeners[ty] ||= []).push(f); },
+      document: { body: { appendChild(p) { u.said = p.textContent; } }, createElement: () => ({ setAttribute() {}, style: {} }) },
+      fetch: () => Promise.resolve({ status: 200 }),
+    };
+    w.window = w;
+    vm.runInNewContext(src, w);
+    w.listeners.error[0]({ target: tag || { tagName: 'SCRIPT', src: 'https://game.example/src/main.js', hasAttribute: () => false } });
+    for (const k of Object.keys(store)) delete store[k];
+    Object.assign(store, u.store);
+    return u;
+  };
+  // a long chain of modules arrives a link at a time: each load that gets further starts the count again
+  for (const got of [3, 6, 9, 12, 15]) assert.equal(loadFresh(got).reloads.length, 1, `reloads while it gets further (${got})`);
+  // three loads running that get no further, then the message, with the count cleared for a later visit
+  assert.equal(loadFresh(15).reloads.length, 1);
+  assert.equal(loadFresh(15).reloads.length, 1);
+  const last = loadFresh(15);
+  assert.equal(last.reloads.length, 0, 'no fourth reload without progress');
+  assert.match(last.said, /didn.t arrive\. Check your connection, then reload the page\./);
+  assert.equal(store[KEY], undefined);
+  // and never more than 12 reloads in all, however it goes
+  let n = 0, said = null;
+  for (let got = 1; got < 40 && !said; got++) { const u = loadFresh(got); n += u.reloads.length; said = u.said; }
+  assert.equal(n, 12, 'twelve reloads, then the message');
+  assert.ok(said);
+  for (const k of Object.keys(store)) delete store[k];
+  // left be: another site's script, and one marked data-optional (the Report a bug form's)
+  assert.equal(loadFresh(5, { tagName: 'SCRIPT', src: 'https://other.example/analytics.js', hasAttribute: () => false }).reloads.length, 0);
+  assert.equal(loadFresh(5, { tagName: 'SCRIPT', src: 'https://game.example/vendor/gh-feedback.js', hasAttribute: (a) => a === 'data-optional' }).reloads.length, 0);
   assert.match(web, /templates\/web\/load-retry\.js`\s+whole into a `<script>` in the `<head>`/);
   assert.match(web, /Inline, never as a file of its own/);
   assert.match(read(`${REFS}/playtest-guide.md`), /## Files the host refuses[\s\S]*scripts\/refuse-check\.cjs/);
   assert.match(read(`${REFS}/publish.md`), /no copy of `templates\/web\/load-retry\.js`/);
+  assert.match(read(`${REFS}/feedback.md`), /src="vendor\/gh-feedback\.js" data-optional/, 'the form is optional; report.js is not');
   new vm.Script(read('skills/gamegen/scripts/refuse-check.cjs'), { filename: 'refuse-check.cjs' });
 });

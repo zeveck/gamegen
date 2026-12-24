@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.24.2
+
+- Bigger games now get there too when several of their files are turned
+  away: the page keeps reloading for as long as each try gets further. The
+  Report a bug form no longer reloads a game that plays fine without it.
+
 ## v2026.12.24
 
 - Games no longer get stuck on their loading screen when the host refuses a

@@ -8,7 +8,8 @@
 //
 //   node refuse-check.cjs <url> <out-prefix> [--ready "<js>"] [--secs 60] [--code src/some.js]
 //
-// --code names the code file for run 3 (default: the first own script the page asks for after itself).
+// --code names the code file for run 3 (default: the first own script the page asks for after itself, but
+// the Report a bug form's, which the game plays without).
 // Exit code 0 when run 2 reaches ready and run 3 shows the message. Playwright comes with playwright-cli:
 // $(npm root -g)/@playwright/cli/node_modules/playwright-core.
 'use strict';
@@ -38,7 +39,7 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
       const u = new URL(r.request().url());
       if (u.origin !== new URL(url).origin) return r.continue();
       const f = u.pathname, n = (asked[f] = (asked[f] || 0) + 1);
-      if (!code && f !== page0 && r.request().resourceType() === 'script') code = f;
+      if (!code && f !== page0 && r.request().resourceType() === 'script' && !/gh-feedback|report\.js/.test(f)) code = f;
       if (f !== page0 && refuse(f, n)) { refused++; return r.fulfill({ status: 503, body: 'Service Unavailable' }); }
       return r.continue();
     });
