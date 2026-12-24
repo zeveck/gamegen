@@ -464,7 +464,10 @@ Then:
    installs, and its `FILES` is a list, not a map of hashes), bring in the
    current `sw.js`, `pwa.js` and their wiring, as "Install and offline" in
    web-target.md says, and replace `pages.yml` with the current template at
-   the same time: the older workflow can't stamp the new worker.
+   the same time: the older workflow can't stamp the new worker. If its
+   `index.html` has no copy of `templates/web/load-retry.js` ("Files the
+   host refuses" in web-target.md), add it, and check it as the play-test
+   does.
 2. If it moved: add its DNS record first if the confirmation said so
    (step 4.2), then `publish.sh pages <owner>/<repo> <host>`, with the Bash
    tool's timeout set to 600000 (step 4.3).

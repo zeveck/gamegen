@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.24
+
+- Games no longer get stuck on their loading screen when the host refuses a
+  file. GitHub Pages now and then turns a request away, mostly just after
+  an update, and one missing file could leave a game loading for ever.
+  Each game now asks again for anything that doesn't arrive, and if part of
+  its code still won't come, it says so in plain words instead of sitting
+  there. The play-test checks it, and publishing an update adds it to games
+  made before.
+
 ## v2026.12.20
 
 - Adding `--online` to a game you've already made now starts by sizing up

@@ -1,0 +1,92 @@
+// load-retry.js: when the host refuses a file. GitHub Pages (and other hosts) now and then answer a request
+// with an error (a 503, mostly just after an update, about 1 file in 100), and a game that loads many files
+// would sit on its loading screen for ever over one of them. This asks again instead:
+// - fetch() of the game's own files (data, models, sounds): up to 3 more tries, 0.5, 1 and 1.5 s apart;
+// - pictures (an <img>, a new Image(), three.js's TextureLoader): up to 3 more tries, before the game hears
+//   of the failure (a game that handles a picture that never comes still does, after the last try);
+// - a code file or style sheet that doesn't come (a <script>, a module it imports, a <link>): the page is
+//   loaded again, after what did arrive is cached, up to 3 times; then it says so, in plain words.
+// Only the game's own files (the same origin), and only GET requests: nothing it sends is ever sent twice.
+//
+// Paste it whole into a <script> in index.html's <head>, before every other script but the install one
+// (web-target.md): inline, because a file holding it could be refused too. Replace GAME-SLUG with the game's
+// slug. window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
+(function () {
+  'use strict';
+  var KEY = 'GAME-SLUG-load-tries', TRIES = 3;
+  var own = function (url) { try { return new URL(url, location.href).origin === location.origin; } catch (e) { return false; } };
+  var later = function (n) { return new Promise(function (r) { setTimeout(r, 500 * n); }); };
+
+  // ---------------------------------------------------------------- fetch
+  if (window.fetch) {
+    var ask = window.fetch.bind(window);
+    window.fetch = function (what, opts) {
+      var url = typeof what === 'string' || what instanceof URL ? String(what) : what && what.url;
+      var method = ((opts && opts.method) || (what && what.method) || 'GET').toUpperCase();
+      if (!own(url) || method !== 'GET') return ask(what, opts);
+      var n = 0;
+      var go = function () {
+        var again = function () { n++; return later(n).then(go); };
+        return ask(what && what.clone ? what.clone() : what, opts).then(
+          function (r) { return r.status >= 500 && n < TRIES ? again() : r; },
+          function (e) { if (n < TRIES && !(e && e.name === 'AbortError')) return again(); throw e; });
+      };
+      return go();
+    };
+  }
+
+  // ---------------------------------------------------------------- pictures
+  // At its own element a capturing listener runs before onerror and the game's own listeners, so a retry
+  // is made before the game hears of the failure, and the game only hears of the last one.
+  var img = window.HTMLImageElement && Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  if (img && img.set) {
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      configurable: true, enumerable: img.enumerable, get: img.get,
+      set: function (v) {
+        var el = this, url = String(v);
+        if (!own(url) || /^(data|blob):/.test(url)) { el.__retry = null; return img.set.call(el, v); }
+        el.__retry = { url: url, n: 0 };
+        if (!el.__retryOn) {
+          el.__retryOn = true;
+          el.addEventListener('error', function (e) {
+            var r = el.__retry;
+            if (!r || r.n >= TRIES) return;
+            e.stopImmediatePropagation();
+            r.n++;
+            var n = r.n;
+            setTimeout(function () { if (el.__retry === r) img.set.call(el, r.url + (r.url.indexOf('?') < 0 ? '?' : '&') + 'retry=' + n); }, 500 * n);
+          }, true);
+        }
+        return img.set.call(el, v);
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- code
+  var done = false;
+  function failed() {
+    if (done) return;
+    done = true;
+    var n = TRIES;
+    try { n = +(sessionStorage.getItem(KEY) || 0); sessionStorage.setItem(KEY, String(n + 1)); } catch (e) { /* can't count, so never loop */ }
+    if (n < TRIES) { setTimeout(function () { location.reload(); }, 800 * (n + 1)); return; }
+    try { sessionStorage.removeItem(KEY); } catch (e) { /* */ }
+    var say = function () {
+      var p = document.createElement('div');
+      p.setAttribute('role', 'alert');
+      p.style.cssText = 'position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147483647;max-width:min(90vw,520px);padding:12px 18px;border-radius:10px;background:rgba(20,20,28,0.88);color:#fff;font:600 16px/1.4 system-ui,sans-serif;text-align:center';
+      p.textContent = 'Part of the game didn\u2019t arrive. Check your connection, then reload the page.';
+      document.body.appendChild(p);
+    };
+    if (document.body) say(); else addEventListener('DOMContentLoaded', say);
+  }
+  // a script, a module it imports, or a style sheet of the game's own that didn't come
+  addEventListener('error', function (e) {
+    var t = e.target;
+    if (!t || t === window) return;
+    var tag = t.tagName, url = tag === 'SCRIPT' ? t.src : tag === 'LINK' && /stylesheet|modulepreload/.test(t.rel) ? t.href : '';
+    if (url && own(url)) failed();
+  }, true);
+  addEventListener('load', function () { if (!done) { try { sessionStorage.removeItem(KEY); } catch (e) { /* */ } } });
+  window.gameLoad = { failed: failed };
+})();

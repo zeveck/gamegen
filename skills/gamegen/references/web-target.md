@@ -16,6 +16,7 @@ game/
   manifest.webmanifest  install as an app
   sw.js                 offline play, and updates that download only what changed
   pwa.js                installing as an app, and "Update ready: Restart"
+                        (and templates/web/load-retry.js, pasted into index.html: see "The page")
   favicon.png  apple-touch-icon.png  icon-192.png  icon-512.png  icon-maskable-512.png
   social-card.jpg       1200x630, for link previews
   fonts/                any font used, bundled, with its license file
@@ -42,6 +43,17 @@ it's vendored into `game/` (no CDNs), and only when it saves a lot of work; a
   scroll the page otherwise).
 - A theme color, favicon, apple-touch-icon and manifest link, plus the title,
   description and link-preview tags (see "Sharing and search" below).
+- **Files the host refuses.** GitHub Pages now and then answers a request
+  with an error (a 503, mostly just after an update; about 1 file in 100 in
+  one test), and a game would sit on its loading screen for ever over one
+  missing file. Paste `${CLAUDE_SKILL_DIR}/templates/web/load-retry.js`
+  whole into a `<script>` in the `<head>`, right after the install script
+  ("Install and offline"), before every other script, and replace
+  `GAME-SLUG` with the game's slug. Inline, never as a file of its own: that
+  file could be refused too. It asks again for the game's own files (anything
+  loaded with `fetch`, and pictures), and loads the page again if a code file or
+  style sheet doesn't come, saying so in plain words if it still doesn't. The
+  play-test checks it ("Files the host refuses" in playtest-guide.md).
 
 ## Drawing and scaling
 

@@ -342,6 +342,26 @@ in web-target.md). A fade-in as the title appears is fine. The connection is
 slowed to make those changes easy to see; how long the load takes on it
 isn't a problem in itself.
 
+## Files the host refuses
+
+Check that the game still starts when the host refuses files (the copy of
+`templates/web/load-retry.js` in `index.html`: "Files the host refuses" in
+web-target.md), with the game served as for the rest of the play-test:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/refuse-check.cjs" http://127.0.0.1:8123/ design/screenshots/refused
+```
+
+It opens the game as it is, then with every one of its files refused once,
+then with one code file refused every time, and prints PASS when the second
+reaches the first screen and the third ends on the plain "didn't arrive"
+message. It waits for the debug hook's screen; give `--ready "<js>"` if the
+game says it's ready another way. Look at `refused-plain.png` and
+`refused-refused-once.png`: the same screen, with all its art and sound. A
+picture or sound that's missing only in the second is one the game loads
+some other way (a CSS background, an `<audio>` element): load it through
+`fetch` or an `Image` instead.
+
 ## Screen changes, frame by frame
 
 A screen that flashes for a frame or two between two others (the game map

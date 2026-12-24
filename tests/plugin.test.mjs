@@ -2237,3 +2237,53 @@ test('--publish cloudflare is documented everywhere the flag is, with its settin
   // GAMEGEN_PUBLISH: github (the default) or cloudflare; anything else stops.
   assert.match(pub, /`GAMEGEN_PUBLISH` is `github` \(the default, also when it isn't set\) or\s+`cloudflare`; anything else is a mistake/);
 });
+
+test('files the host refuses: load-retry.js asks again, and the instructions (v2026.12.24)', async () => {
+  const src = read('skills/gamegen/templates/web/load-retry.js'), web = read(`${REFS}/web-target.md`);
+  assert.match(src, /var KEY = 'GAME-SLUG-load-tries'/);
+  // fetch: the game's own GET files are asked for again after a 503 or a dropped connection, up to 3 more times
+  const make = (plan) => {
+    const asked = [], timers = [], store = {}, reloads = [];
+    const w = {
+      location: { href: 'https://game.example/', origin: 'https://game.example', reload: () => reloads.push(1) },
+      URL, Promise, String, Object,
+      setTimeout: (f) => { timers.push(f); f(); return 0; },
+      sessionStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+      listeners: {}, addEventListener: (t, f) => { (w.listeners[t] ||= []).push(f); },
+      document: { body: { appendChild(p) { w.said = p.textContent; } }, createElement: () => ({ setAttribute() {}, style: {} }) },
+      fetch: (what, opts) => { const u = String(what); asked.push([u, (opts && opts.method) || 'GET']); const r = plan(u, asked.filter((a) => a[0] === u).length); return r instanceof Error ? Promise.reject(r) : Promise.resolve({ status: r }); },
+    };
+    w.window = w;
+    vm.runInNewContext(src, w);
+    return { w, asked, store, reloads };
+  };
+  let t = make((u, n) => (n < 3 ? 503 : 200));
+  assert.equal((await t.w.fetch('data/level.json')).status, 200, 'refused twice, then served');
+  assert.equal(t.asked.length, 3);
+  t = make(() => 503);
+  assert.equal((await t.w.fetch('data/level.json')).status, 503, 'gives up after 3 more tries');
+  assert.equal(t.asked.length, 4);
+  t = make((u, n) => (n === 1 ? new TypeError('Failed to fetch') : 200));
+  assert.equal((await t.w.fetch('a.glb')).status, 200, 'a dropped connection is asked again');
+  t = make(() => 503);
+  await t.w.fetch('https://other.example/x.json'); await t.w.fetch('save', { method: 'POST' });
+  assert.equal(t.asked.length, 2, 'never another site, never a POST');
+  t = make(() => 404);
+  await t.w.fetch('missing.json');
+  assert.equal(t.asked.length, 1, 'a missing file is not asked for again');
+  // a code file that didn't come: the page is loaded again up to 3 times, then it says so
+  t = make(() => 200);
+  const codeError = () => t.w.listeners.error[0]({ target: { tagName: 'SCRIPT', src: 'https://game.example/src/main.js' } });
+  codeError();
+  assert.equal(t.reloads.length, 1);
+  assert.equal(t.store['GAME-SLUG-load-tries'], '1');
+  for (const n of [1, 2, 3]) { t.store['GAME-SLUG-load-tries'] = String(n); const u = make(() => 200); Object.assign(u.store, t.store); u.w.listeners.error[0]({ target: { tagName: 'SCRIPT', src: 'https://game.example/src/main.js' } }); if (n < 3) assert.equal(u.reloads.length, 1); else { assert.equal(u.reloads.length, 0, 'never a fourth reload'); assert.match(u.w.said, /didn.t arrive\. Check your connection, then reload the page\./); } }
+  t = make(() => 200);
+  t.w.listeners.error[0]({ target: { tagName: 'SCRIPT', src: 'https://other.example/analytics.js' } });
+  assert.equal(t.reloads.length, 0, "another site's script never reloads the game");
+  assert.match(web, /templates\/web\/load-retry\.js`\s+whole into a `<script>` in the `<head>`/);
+  assert.match(web, /Inline, never as a file of its own/);
+  assert.match(read(`${REFS}/playtest-guide.md`), /## Files the host refuses[\s\S]*scripts\/refuse-check\.cjs/);
+  assert.match(read(`${REFS}/publish.md`), /no copy of `templates\/web\/load-retry\.js`/);
+  new vm.Script(read('skills/gamegen/scripts/refuse-check.cjs'), { filename: 'refuse-check.cjs' });
+});
