@@ -83,7 +83,10 @@
     done = true;
     var st = null;
     try { st = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* can't count, so never loop */ }
+    // the count is for this run of reloads: one that ended a minute ago (the game got going) starts afresh
+    if (st && !(Date.now() - (st.at || 0) < 60000)) st = {};
     if (st) {
+      st.at = Date.now();
       var got = arrived();
       if (got > (st.best || 0)) { st.best = got; st.tries = 0; }
       st.tries = (st.tries || 0) + 1; st.loads = (st.loads || 0) + 1;
@@ -118,6 +121,5 @@
     var u = (m.match(/(https?:\/\/\S+)/) || [])[1];
     if (!u || own(u)) failed();
   });
-  addEventListener('load', function () { if (!done) { try { sessionStorage.removeItem(KEY); } catch (e) { /* */ } } });
   window.gameLoad = { failed: failed };
 })();

@@ -19,7 +19,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const [url, out] = args;
 if (!url || !out) { console.error('usage: node refuse-check.cjs <url> <out-prefix> [--ready "<js>"] [--secs 60] [--code src/x.js]'); process.exit(2); }
-const READY = opt('--ready', "window.__game && window.__game.state && (function (s) { return s && s.screen && !/load|boot/i.test(s.screen); })(window.__game.state())");
+const READY = opt('--ready', "window.__game && window.__game.state && (function (s) { var n = s && (s.screen || s.scene); return n && !/load|boot/i.test(n); })(window.__game.state())");
 const SECS = +opt('--secs', 60), RATE = +opt('--rate', 1);
 // --rate p: in run 2, each file is refused on its first ask with chance p (a fixed sequence), not always
 let seed = 7; const chance = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -50,7 +50,7 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
     let ready = false, message = '';
     while (Date.now() - t0 < SECS * 1000) {
       await page.waitForTimeout(700);
-      const s = await page.evaluate(`[!!(${READY}), [...document.querySelectorAll('[role=alert]')].filter((e) => e.offsetParent !== null && /arrive/i.test(e.textContent)).map((e) => e.textContent)[0] || '']`).catch(() => [false, '']);
+      const s = await page.evaluate(`[!!(${READY}), [...document.querySelectorAll('[role=alert]')].filter((e) => e.getClientRects().length > 0 && /arrive/i.test(e.textContent)).map((e) => e.textContent)[0] || '']`).catch(() => [false, '']);
       ready = s[0]; message = s[1];
       if (ready || message) break;
     }

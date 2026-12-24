@@ -2273,12 +2273,13 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
   assert.equal(t.asked.length, 1, 'a missing file is not asked for again');
   // a code file that didn't come: the page is loaded again, up to 3 times running that get no further, then it says so
   const KEY = 'GAME-SLUG-load-tries', store = {};
+  let clock = 1e6;
   // (make() ran the template before performance was set: run it again with it)
   const loadFresh = (got, tag) => {
     const asked = [], u = { reloads: [], store: { ...store } };
     const w = {
       location: { href: 'https://game.example/', origin: 'https://game.example', reload: () => u.reloads.push(1) },
-      URL, Promise, String, Object, JSON,
+      URL, Promise, String, Object, JSON, Date: { now: () => clock },
       setTimeout: (f) => { f(); return 0; },
       sessionStorage: { getItem: (k) => (k in u.store ? u.store[k] : null), setItem: (k, v) => { u.store[k] = v; }, removeItem: (k) => { delete u.store[k]; } },
       performance: { getEntriesByType: () => Array.from({ length: got }, (_, k) => ({ name: `https://game.example/f${k}.js`, responseStatus: 200 })) },
@@ -2307,6 +2308,15 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
   for (let got = 1; got < 40 && !said; got++) { const u = loadFresh(got); n += u.reloads.length; said = u.said; }
   assert.equal(n, 12, 'twelve reloads, then the message');
   assert.ok(said);
+  for (const k of Object.keys(store)) delete store[k];
+  // a game that fails late, after the page has loaded, still stops: the count isn't cleared by the page loading
+  for (const k of Object.keys(store)) delete store[k];
+  let late = 0, lateSaid = null;
+  for (let i = 0; i < 40 && !lateSaid; i++) { clock += 5000; const u = loadFresh(i + 1); late += u.reloads.length; lateSaid = u.said; }
+  assert.equal(late, 12, 'twelve reloads at most, then the message');
+  // and a later visit (a minute on) starts afresh
+  clock += 61000;
+  assert.equal(loadFresh(1).reloads.length, 1);
   for (const k of Object.keys(store)) delete store[k];
   // left be: another site's script, and one marked data-optional (the Report a bug form's)
   assert.equal(loadFresh(5, { tagName: 'SCRIPT', src: 'https://other.example/analytics.js', hasAttribute: () => false }).reloads.length, 0);
