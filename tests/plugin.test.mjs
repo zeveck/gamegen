@@ -2319,7 +2319,10 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
   assert.equal(later('Failed to fetch dynamically imported module: https://other.example/x.js'), 0, 'not ours');
   assert.equal(later('Cannot read properties of undefined'), 0, "a game's own error is the game's");
   assert.match(web, /<script src="other-devices\.js" data-optional>/);
-  assert.match(web, /templates\/web\/load-retry\.js`\s+whole into a `<script>` in the `<head>`/);
+  assert.match(web, /at the very top of the `<head>`, right after\s+`<meta charset>`, before every `<link>`/, 'first: a style sheet before it would go unnoticed');
+  assert.match(web, /call `window\.gameLoad\.failed\(\)`\s+in that catch/);
+  assert.match(web, /<script src="pwa\.js" data-optional><\/script>/);
+  assert.match(web, /templates\/web\/load-retry\.js`\s+whole into a `<script>`/);
   assert.match(web, /Inline, never as a file of its own/);
   assert.match(read(`${REFS}/playtest-guide.md`), /## Files the host refuses[\s\S]*scripts\/refuse-check\.cjs/);
   assert.match(read(`${REFS}/publish.md`), /no copy of `templates\/web\/load-retry\.js`/);

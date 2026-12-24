@@ -6,7 +6,7 @@
 // Each run waits until `ready` is true in the page (default: the debug hook's screen is up and isn't a
 // loading one), up to `secs`, and saves a screenshot. Compare runs 1 and 2: the same screen, in its art.
 //
-//   node refuse-check.cjs <url> <out-prefix> [--ready "<js>"] [--secs 60] [--code src/some.js]
+//   node refuse-check.cjs <url> <out-prefix> [--ready "<js>"] [--secs 60] [--code src/some.js] [--rate 0.05]
 //
 // --code names the code file for run 3 (default: the first own script the page asks for after itself, but
 // the Report a bug form's, which the game plays without).
@@ -20,7 +20,9 @@ const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1
 const [url, out] = args;
 if (!url || !out) { console.error('usage: node refuse-check.cjs <url> <out-prefix> [--ready "<js>"] [--secs 60] [--code src/x.js]'); process.exit(2); }
 const READY = opt('--ready', "window.__game && window.__game.state && (function (s) { return s && s.screen && !/load|boot/i.test(s.screen); })(window.__game.state())");
-const SECS = +opt('--secs', 60);
+const SECS = +opt('--secs', 60), RATE = +opt('--rate', 1);
+// --rate p: in run 2, each file is refused on its first ask with chance p (a fixed sequence), not always
+let seed = 7; const chance = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 let pw;
 for (const t of [process.env.PLAYWRIGHT_CORE, 'playwright-core', path.join(execSync('npm root -g').toString().trim(), '@playwright/cli/node_modules/playwright-core')].filter(Boolean)) { try { pw = require(t); break; } catch (e) { /* next */ } }
 if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); process.exit(2); }
@@ -39,7 +41,7 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
       const u = new URL(r.request().url());
       if (u.origin !== new URL(url).origin) return r.continue();
       const f = u.pathname, n = (asked[f] = (asked[f] || 0) + 1);
-      if (!code && f !== page0 && r.request().resourceType() === 'script' && !/gh-feedback|report\.js|other-devices/.test(f)) code = f;
+      if (!code && f !== page0 && r.request().resourceType() === 'script' && !/gh-feedback|report\.js|other-devices|pwa\.js/.test(f)) code = f;
       if (f !== page0 && refuse(f, n)) { refused++; return r.fulfill({ status: 503, body: 'Service Unavailable' }); }
       return r.continue();
     });
@@ -48,7 +50,7 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
     let ready = false, message = '';
     while (Date.now() - t0 < SECS * 1000) {
       await page.waitForTimeout(700);
-      const s = await page.evaluate(`[!!(${READY}), (document.querySelector('[role=alert]') || {}).textContent || '']`).catch(() => [false, '']);
+      const s = await page.evaluate(`[!!(${READY}), [...document.querySelectorAll('[role=alert]')].filter((e) => e.offsetParent !== null && /arrive/i.test(e.textContent)).map((e) => e.textContent)[0] || '']`).catch(() => [false, '']);
       ready = s[0]; message = s[1];
       if (ready || message) break;
     }
@@ -60,11 +62,13 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
     return { ready, message };
   };
   result.plain = await run('plain', () => false);
-  result.once = await run('refused-once', (f, n) => n === 1);
+  const pick = {};
+  result.once = await run('refused-once', (f, n) => n === 1 && (RATE >= 1 || (pick[f] ??= chance() < RATE)));
   result.never = code ? await run('code-never', (f) => f === code) : { message: '' };
   if (code) console.log(`(run 3 refused ${code} every time)`);
   await browser.close();
-  const ok = result.plain.ready && result.once.ready && !!result.never.message;
+  const ok = result.plain.ready && result.once.ready && (!code || !!result.never.message);
+  if (!code) console.log('(no code file of its own to refuse: run 3 skipped)');
   console.log(ok ? 'PASS' : 'FAIL');
   process.exit(ok ? 0 : 1);
 })();

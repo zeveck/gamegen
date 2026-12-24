@@ -4,6 +4,13 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.24.4
+
+- The protection now sits at the very top of each game's page, so a style
+  sheet the host turns away is caught too, and a game that starts its own
+  code in its own way hands a failure to it. Installing as an app is
+  optional too: a game never reloads for it.
+
 ## v2026.12.24.3
 
 - Code a game loads only when it needs it (a later level, the 3D models)

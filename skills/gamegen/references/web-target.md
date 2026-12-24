@@ -47,10 +47,13 @@ it's vendored into `game/` (no CDNs), and only when it saves a lot of work; a
   with an error (a 503, mostly just after an update; about 1 file in 100 in
   one test), and a game would sit on its loading screen for ever over one
   missing file. Paste `${CLAUDE_SKILL_DIR}/templates/web/load-retry.js`
-  whole into a `<script>` in the `<head>`, right after the install script
-  ("Install and offline"), before every other script, and replace
-  `GAME-SLUG` with the game's slug. Inline, never as a file of its own: that
-  file could be refused too. It asks again for the game's own files (anything
+  whole into a `<script>` at the very top of the `<head>`, right after
+  `<meta charset>`, before every `<link>` and every other `<script>`, and
+  replace `GAME-SLUG` with the game's slug. Inline, never as a file of its
+  own: that file could be refused too. If the game starts its own code with
+  `import()` and catches the failure itself, call `window.gameLoad.failed()`
+  in that catch. Mark scripts the game plays without `data-optional`
+  (`pwa.js`, the other-devices notice, the Report a bug form). It asks again for the game's own files (anything
   loaded with `fetch`, and pictures), and loads the page again if a code file or
   style sheet doesn't come, saying so in plain words if it still doesn't. The
   play-test checks it ("Files the host refuses" in playtest-guide.md).
@@ -254,7 +257,7 @@ The play-test checks these (see playtest-guide.md).
   replace `GAME-SLUG` in both with the game's slug. The Pages workflow (below)
   stamps `sw.js` with each deploy's version, build time and files, each with a
   hash of its content, so an update downloads only the files that changed.
-  `pwa.js` is a plain script: load it with `<script src="pwa.js"></script>`
+  `pwa.js` is a plain script: load it with `<script src="pwa.js" data-optional></script>`
   before the game's own script (or `import './pwa.js'` first thing in a
   module), so `window.gamePwa` exists when the game starts.
 - **The first script in `index.html`** catches the browser's install offer

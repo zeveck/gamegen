@@ -11,10 +11,11 @@
 //   the game plays without it.
 // Only the game's own files (the same origin), and only GET requests: nothing it sends is ever sent twice.
 //
-// Paste it whole into a <script> in index.html's <head>, before every other script but the install one
-// (web-target.md): inline, because a file holding it could be refused too. Replace GAME-SLUG with the game's
+// Paste it whole into a <script> at the top of index.html's <head>, right after <meta charset>, before every
+// <link> and <script> (web-target.md): inline, because a file holding it could be refused too. A game that
+// starts its code with import() and catches a failure itself calls window.gameLoad.failed() there. Replace GAME-SLUG with the game's
 // slug, and mark a script the game plays without data-optional (the Report a bug form, the notice for
-// other devices). window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
+// other devices, pwa.js). window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
 (function () {
   'use strict';
   var KEY = 'GAME-SLUG-load-tries', TRIES = 3;
