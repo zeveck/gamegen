@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.24.3
+
+- Code a game loads only when it needs it (a later level, the 3D models)
+  now gets a second chance too, and the notice for other devices, like the
+  Report a bug form, never reloads a game that plays fine without it.
+
 ## v2026.12.24.2
 
 - Bigger games now get there too when several of their files are turned

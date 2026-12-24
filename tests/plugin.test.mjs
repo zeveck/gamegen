@@ -2311,6 +2311,14 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
   // left be: another site's script, and one marked data-optional (the Report a bug form's)
   assert.equal(loadFresh(5, { tagName: 'SCRIPT', src: 'https://other.example/analytics.js', hasAttribute: () => false }).reloads.length, 0);
   assert.equal(loadFresh(5, { tagName: 'SCRIPT', src: 'https://game.example/vendor/gh-feedback.js', hasAttribute: (a) => a === 'data-optional' }).reloads.length, 0);
+  // code the game loads later with import(), when the game doesn't catch the failure itself
+  const later = (msg) => { const u = make(() => 200); u.w.performance = { getEntriesByType: () => [] }; u.w.listeners.unhandledrejection[0]({ reason: { message: msg } }); return u.reloads.length; };
+  assert.equal(later('Failed to fetch dynamically imported module: https://game.example/src/models.js'), 1, 'Chrome');
+  assert.equal(later('error loading dynamically imported module: https://game.example/src/models.js'), 1, 'Firefox');
+  assert.equal(later('Importing a module script failed.'), 1, 'Safari');
+  assert.equal(later('Failed to fetch dynamically imported module: https://other.example/x.js'), 0, 'not ours');
+  assert.equal(later('Cannot read properties of undefined'), 0, "a game's own error is the game's");
+  assert.match(web, /<script src="other-devices\.js" data-optional>/);
   assert.match(web, /templates\/web\/load-retry\.js`\s+whole into a `<script>` in the `<head>`/);
   assert.match(web, /Inline, never as a file of its own/);
   assert.match(read(`${REFS}/playtest-guide.md`), /## Files the host refuses[\s\S]*scripts\/refuse-check\.cjs/);

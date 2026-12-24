@@ -4,7 +4,8 @@
 // - fetch() of the game's own files (data, models, sounds): up to 3 more tries, 0.5, 1 and 1.5 s apart;
 // - pictures (an <img>, a new Image(), three.js's TextureLoader): up to 3 more tries, before the game hears
 //   of the failure (a game that handles a picture that never comes still does, after the last try);
-// - a code file or style sheet that doesn't come (a <script>, a module it imports, a <link>): the page is
+// - a code file or style sheet that doesn't come (a <script>, a module it imports, a <link>, or code the
+//   game loads later with import() and doesn't catch a failure of): the page is
 //   loaded again (what did arrive is cached), up to 3 times running without getting further, 12 in all;
 //   then it says so, in plain words. A script marked data-optional (the Report a bug form's) is left be:
 //   the game plays without it.
@@ -12,7 +13,8 @@
 //
 // Paste it whole into a <script> in index.html's <head>, before every other script but the install one
 // (web-target.md): inline, because a file holding it could be refused too. Replace GAME-SLUG with the game's
-// slug, and mark a script the game plays without data-optional. window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
+// slug, and mark a script the game plays without data-optional (the Report a bug form, the notice for
+// other devices). window.gameLoad.failed() shows the message (a game's own boot can call it when it gives up).
 (function () {
   'use strict';
   var KEY = 'GAME-SLUG-load-tries', TRIES = 3;
@@ -108,6 +110,13 @@
     var tag = t.tagName, url = tag === 'SCRIPT' ? t.src : tag === 'LINK' && /stylesheet|modulepreload/.test(t.rel) ? t.href : '';
     if (url && own(url)) failed();
   }, true);
+  // code loaded later with import(): a failure the game doesn't catch itself (each browser words it its own way)
+  addEventListener('unhandledrejection', function (e) {
+    var m = String((e.reason && e.reason.message) || e.reason || '');
+    if (!/dynamically imported module|Importing a module script failed/i.test(m)) return;
+    var u = (m.match(/(https?:\/\/\S+)/) || [])[1];
+    if (!u || own(u)) failed();
+  });
   addEventListener('load', function () { if (!done) { try { sessionStorage.removeItem(KEY); } catch (e) { /* */ } } });
   window.gameLoad = { failed: failed };
 })();

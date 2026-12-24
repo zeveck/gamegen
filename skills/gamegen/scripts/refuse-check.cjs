@@ -39,7 +39,7 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
       const u = new URL(r.request().url());
       if (u.origin !== new URL(url).origin) return r.continue();
       const f = u.pathname, n = (asked[f] = (asked[f] || 0) + 1);
-      if (!code && f !== page0 && r.request().resourceType() === 'script' && !/gh-feedback|report\.js/.test(f)) code = f;
+      if (!code && f !== page0 && r.request().resourceType() === 'script' && !/gh-feedback|report\.js|other-devices/.test(f)) code = f;
       if (f !== page0 && refuse(f, n)) { refused++; return r.fulfill({ status: 503, body: 'Service Unavailable' }); }
       return r.continue();
     });

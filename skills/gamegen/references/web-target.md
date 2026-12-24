@@ -143,7 +143,8 @@ a centred column, not a "turn your phone" message: that overlay is for
 touch devices only.
 
 Copy `${CLAUDE_SKILL_DIR}/templates/web/other-devices.js` into the game
-unchanged, load it before the game's code, and call it as the game starts,
+unchanged, load it before the game's code (`<script src="other-devices.js" data-optional>`:
+the game plays without it), and call it as the game starts,
 with the game waiting on its title screen behind it:
 
 ```js
