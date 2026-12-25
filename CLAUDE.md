@@ -39,6 +39,13 @@ audiogen plugins for art and sound, and meshgen for 3D games.
   `add-cname`; see `dns-godaddy.sh`), and `publish.sh dns-add` only ever adds
   a record, never overwrites one. To add a provider: a new script, its keys
   in `dns_provider` in `publish.sh`, the template, README and help, and tests.
+- `--arcade` (references/arcade.md): `templates/arcade/index.html` is the
+  page, copied into a gallery's site with a `games.json`; it plays each game
+  from its own address in a frame named `arcade:<what it was picked with>`,
+  which `other-devices.js` and the games' touch controls read.
+  `scripts/arcade.py` reads games' pages and checks a finished arcade.
+  synapticnoise.com/arcade is the owner's: after changing the template, the
+  copy there needs the change too.
 - `--package` (references/package.md): `scripts/package.sh` wraps an
   unchanged copy of `game/` in the Electron app in `templates/desktop/` for
   Windows and Linux; `templates/steam/` has the SteamPipe upload files. The

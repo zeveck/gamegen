@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ARCADE_TITLE</title>
+<meta name="description" content="ARCADE_DESCRIPTION">
+<meta property="og:title" content="ARCADE_TITLE">
+<meta property="og:description" content="ARCADE_DESCRIPTION">
+<!-- The arcade: pick a game from its card and play it full screen, move
+     between games and come back, with a controller, a keyboard, a mouse or a
+     finger. The games are the ones in games.json, each played from its own
+     address. Colors and fonts: match the gallery's here. -->
+<style>
+  :root { --bg: #10121b; --bg2: #1b2036; --panel: #1f2230; --text: #f2f2f5; --muted: #b3b7c8; --accent: #ffb238; --on-accent: #1a1205;
+          --font: system-ui, -apple-system, "Segoe UI", sans-serif; --title-font: var(--font); --title-weight: 700; --edge: clamp(16px, 3vw, 64px); }
+  * { box-sizing: border-box; margin: 0; }
+  html { font-size: clamp(15px, 0.5vw + 9px, 26px); }
+  body { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; color: var(--text);
+         background: linear-gradient(135deg, var(--bg), var(--bg2)); font: 1rem/1.45 var(--font); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  [hidden] { display: none !important; }
+  body[data-input="pad"] { cursor: none; }
+
+  header { display: flex; align-items: center; gap: 1.2rem 2rem; flex-wrap: wrap; padding: 1.2rem var(--edge) .8rem; }
+  h1 { font: var(--title-weight) 1.9rem/1.1 var(--title-font); display: flex; align-items: center; gap: .6rem; }
+  #filters { display: flex; align-items: center; gap: .3rem; margin-left: auto; }
+  #filters button { padding: .4rem 1rem; border-radius: 99px; color: var(--muted); }
+  #filters button[aria-pressed="true"] { background: rgba(255,255,255,.14); color: var(--text); font-weight: 600; }
+  #full { padding: .4rem .9rem; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); color: var(--muted); }
+  :is(#filters button, #full):hover { color: var(--text); }
+  :is(#filters button, #full, .go):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: .8rem var(--edge) 1.6rem; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+  #grid { display: grid; gap: 1.3rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); list-style: none; padding: 0; }
+  .card { position: relative; scroll-margin: 1.2rem; display: flex; }
+  .card a { flex: 1; min-width: 0; border-radius: .8rem; overflow: hidden; background: var(--panel); color: inherit; text-decoration: none; outline: 0 solid var(--accent);
+            transition: transform .14s ease, box-shadow .14s ease; }
+  .card img { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; background: #000; }
+  .card b { display: flex; gap: .5rem; padding: .6rem .9rem .7rem; font-weight: 600; }
+  .card b i { font: 500 .78rem/1.5rem var(--font); color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .card a:focus { outline-width: 4px; transform: scale(1.035); box-shadow: 0 1rem 2.4rem rgba(0,0,0,.55); }
+  .card:has(a:focus) { z-index: 1; }
+  .card .star, .card .film { position: absolute; height: 2.3rem; border-radius: 99px; background: rgba(10,10,18,.72); opacity: 0; transition: opacity .14s; }
+  .card .star { top: .55rem; right: .55rem; width: 2.3rem; font-size: 1.2rem; line-height: 2.3rem; padding: 0; }
+  .card .film { bottom: .35rem; right: .55rem; padding: 0 .9rem; font-size: .85rem; background: #3a4060; }
+  .card:hover :is(.star, .film), .card .star.on { opacity: 1; }
+  .card .star.on { color: var(--accent); }
+  body[data-input="pad"] .card .film, body[data-input="pad"] .card .star:not(.on) { opacity: 0; }
+  body[data-input="touch"] .card :is(.star, .film) { opacity: 1; }
+  body[data-input="touch"] .card:has(.film) b { padding-right: 6.2rem; }
+  #none { padding: 4rem 1rem; text-align: center; color: var(--muted); }
+  .go { padding: .6rem 1.5rem; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 700; margin-top: 1rem; }
+
+  footer { display: flex; align-items: center; gap: .8rem 2.4rem; padding: .9rem var(--edge) max(1rem, env(safe-area-inset-bottom)); background: rgba(8,9,15,.55); min-height: 5.4rem; }
+  #about { flex: 1; min-width: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #about strong { color: var(--text); }
+  #legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem 1.3rem; flex: none; max-width: 60%; }
+  #legend > span { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; }
+  body[data-input="touch"] #legend { display: none; }
+  @media (max-width: 760px) { #legend { display: none; } #filters { margin-left: 0; } h1 { font-size: 1.5rem; } }
+
+  /* A button's name, as it's drawn on the controller or keyboard. */
+  .k { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 .5rem; border-radius: .4rem; background: rgba(255,255,255,.14);
+       border: 1px solid rgba(255,255,255,.35); font-size: .82rem; font-weight: 700; line-height: 1; }
+  .k.round { border-radius: 50%; padding: 0; width: 1.7rem; }
+  .k svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  #stage { position: fixed; inset: 0; background: #000; z-index: 10; }
+  #stage iframe, #stage video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  #cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.4rem; background: #0a0b12; transition: opacity .35s; pointer-events: none; color: var(--muted); }
+  #cover img { width: min(70vw, 46rem); border-radius: 1rem; }
+  #cover.gone { opacity: 0; }
+  /* Over the game while a controller plays: hides the mouse pointer, and
+     notices when the mouse moves. */
+  #guard { position: absolute; inset: 0; cursor: none; }
+  body:not([data-input="pad"]) #guard { display: none; }
+  #hint, #toast { position: fixed; left: 50%; bottom: 6vh; transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; padding: .6rem 1.3rem; border-radius: 99px;
+                  background: rgba(10,10,18,.88); border: 1px solid rgba(255,255,255,.25); z-index: 30; transition: opacity .3s; pointer-events: none; max-width: 92vw; }
+  #hint.gone, #toast.gone { opacity: 0; }
+  #hint.holding { transition: none; background: linear-gradient(90deg, var(--accent) var(--held), rgba(10,10,18,.92) var(--held)); font-weight: 700; }
+  #hint.holding .k { background: rgba(10,10,18,.75); color: #fff; }
+  #film { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 1rem; padding: 3rem 1rem 1.4rem; background: linear-gradient(transparent, rgba(0,0,0,.75)); transition: opacity .4s; }
+  #film.gone { opacity: 0; }
+  #film button { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem 1.1rem; border-radius: 99px; background: rgba(10,10,18,.75); border: 1px solid rgba(255,255,255,.3); }
+  #film button:focus-visible { outline: 3px solid var(--accent); }
+
+  #ask { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; background: rgba(5,6,12,.8); text-align: center; }
+  #ask > div { padding: 2rem 2.6rem; border-radius: 1.2rem; background: var(--panel); }
+  #ask .go { margin: 1.2rem .4rem 0; } .go.quiet { background: rgba(255,255,255,.14); color: var(--text); }
+
+  #learn { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; padding: 1rem; background: rgba(5,6,12,.85); text-align: center; }
+  #learn > div { max-width: 34rem; padding: 2rem 2.2rem; border-radius: 1.2rem; background: var(--panel); }
+  #learn h2 { margin-bottom: .6rem; } #learn p { color: var(--muted); }
+  #bar { height: .7rem; margin-top: 1.4rem; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body data-input="keys">
+<header>
+  <h1>ARCADE_TITLE</h1>
+  <nav id="filters" aria-label="Which games to show"></nav>
+  <button id="full" type="button">Full screen</button>
+</header>
+<main><ul id="grid"></ul><div id="none" hidden></div></main>
+<footer><p id="about"></p><div id="legend"></div></footer>
+<div id="stage" hidden></div>
+<div id="hint" class="gone" role="status"></div>
+<div id="toast" class="gone" role="status"></div>
+<div id="learn" role="dialog" aria-modal="true" aria-labelledby="learn-h" hidden><div>
+  <h2 id="learn-h">Pick your way back</h2>
+  <p>This controller has buttons the arcade doesn't know. Hold down two buttons together for a second: holding those two will bring you back here from any game. Pick two you wouldn't hold together while playing.</p>
+  <div id="bar"><i></i></div>
+</div></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } },
+};
+const HOLD = 1000;         // ms the button is held to leave a game
+const NEW_DAYS = 30;       // how long a game is in "New"
+let data = { games: [] }, games = [], shown = [], filter = 'All';
+let mode = 'pick';         // pick, trailer, game or learn
+let now = null;            // the game being played, or whose trailer is on
+let at = null;             // the card chosen
+
+// ---------------------------------------------------------------- the games
+// A host now and then refuses a file: ask again before giving up.
+async function load() {
+  for (let i = 0; i < 5; i++) {
+    try { const r = await fetch('games.json', { cache: i ? 'reload' : 'no-cache' }); if (r.ok) return await r.json(); } catch { /* again */ }
+    await wait(500 * 2 ** i);
+  }
+  return null;
+}
+const starsKey = () => data.starsKey || 'arcade-stars';
+const stars = () => store.get(starsKey(), []);
+const isNew = (g) => !!g.released && Date.now() - new Date(g.released + 'T00:00').getTime() < NEW_DAYS * 864e5;
+const FILTERS = {
+  All: () => true,
+  Starred: (g) => stars().includes(g.title),
+  New: isNew,
+  Controller: (g) => g.controller !== false,
+  Keyboard: (g) => g.keyboard !== false,
+};
+// Only the filters that would show some of the games, but not all of them.
+const useful = () => Object.keys(FILTERS).filter((f) => {
+  const n = games.filter(FILTERS[f]).length;
+  return f === 'All' || f === filter || (n > 0 && n < games.length);
+});
+function drawFilters() {
+  const list = useful();
+  $('#filters').replaceChildren(...(list.length < 2 ? [] : list.map((f) => {
+    const b = el('button', { type: 'button', textContent: f, onclick: () => choose(f) });
+    b.setAttribute('aria-pressed', f === filter);
+    return b;
+  })));
+}
+function choose(f) { filter = f; draw(); legend(); }
+function turn(step) { const list = useful(); choose(list[(list.indexOf(filter) + step + list.length) % list.length]); }
+
+function card(g) {
+  const img = el('img', { src: g.image, alt: '', loading: 'lazy' });
+  let tries = 0;
+  img.onerror = () => { if (tries++ < 3) setTimeout(() => { img.src = g.image + (g.image.includes('?') ? '&' : '?') + 'again=' + tries; }, 800 * tries); };
+  const name = el('b', {}, g.title);
+  if (g.controller === false) name.append(el('i', { textContent: 'Needs a keyboard' }));
+  else if (g.keyboard === false) name.append(el('i', { textContent: 'Needs a controller' }));
+  const a = el('a', { href: g.url, onfocus: () => pick(g), onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); play(g); } }, img, name);
+  const star = el('button', { type: 'button', className: 'star', tabIndex: -1, onclick: () => { a.focus(); toggleStar(g); } });
+  const li = el('li', { className: 'card', onpointermove: (e) => { if (e.pointerType === 'mouse' && moved(e) && at !== g) a.focus({ preventScroll: true }); } }, a, star);
+  if (g.trailer) li.append(el('button', { type: 'button', className: 'film', tabIndex: -1, textContent: 'Trailer', onclick: () => { a.focus(); trailer(g); } }));
+  g.a = a; g.star = star; drawStar(g);
+  return li;
+}
+function drawStar(g) {
+  const on = stars().includes(g.title);
+  g.star.classList.toggle('on', on); g.star.textContent = on ? '★' : '☆';
+  g.star.setAttribute('aria-label', (on ? 'Unstar ' : 'Star ') + g.title); g.star.setAttribute('aria-pressed', on);
+}
+function toggleStar(g) {
+  const list = stars().filter((t) => t !== g.title);
+  if (!stars().includes(g.title)) list.push(g.title);
+  store.set(starsKey(), list); drawStar(g); drawFilters(); legend();
+}
+// Starred games first, then the order in games.json.
+function draw() {
+  const s = stars();
+  shown = games.filter(FILTERS[filter]).sort((a, b) => s.includes(b.title) - s.includes(a.title));
+  $('#grid').replaceChildren(...shown.map(card));
+  drawFilters();
+  const g = shown.includes(at) ? at : shown[0];
+  if (g) g.a.focus(); else { at = null; $('#about').textContent = ''; }
+}
+function pick(g) {
+  at = g;
+  $('#about').replaceChildren(el('strong', { textContent: g.title }), g.text ? ' ' + g.text : '');
+  legend();
+}
+function move(dx, dy) {
+  if (!shown.length) return;
+  const i = Math.max(0, shown.indexOf(at));
+  const cols = Math.max(1, shown.filter((g) => Math.abs(g.a.closest('li').offsetTop - shown[0].a.closest('li').offsetTop) < 4).length);
+  let j = i + dx;
+  if (dy < 0) j = i - cols >= 0 ? i - cols : i;
+  if (dy > 0) j = Math.floor(i / cols) < Math.floor((shown.length - 1) / cols) ? Math.min(i + cols, shown.length - 1) : i;
+  j = Math.max(0, Math.min(shown.length - 1, j));
+  const g = shown[j];
+  g.a.focus({ preventScroll: true });
+  g.a.closest('li').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+// ------------------------------------------------------------- full screen
+// The arcade itself goes full screen, so it stays full from game to game.
+const wantFull = () => store.get('arcade-full', true);
+async function goFull() {
+  if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    // Escape reaches the game, to pause it; holding it still leaves full screen.
+    navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+  } catch { toast('For full screen, press a key or click once.'); }
+}
+function toggleFull() {
+  const on = !document.fullscreenElement;
+  store.set('arcade-full', on);
+  if (on) goFull(); else document.exitFullscreen().catch(() => {});
+}
+$('#full').onclick = toggleFull;
+$('#full').hidden = !document.documentElement.requestFullscreen;
+document.addEventListener('fullscreenchange', () => { $('#full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; legend(); });
+let toastEnd = 0;
+function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.remove('gone'); clearTimeout(toastEnd); toastEnd = setTimeout(() => t.classList.add('gone'), 5000); }
+
+// A controller doesn't count as using the computer, so a screen would dim.
+let lock = null;
+async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed: fine */ } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode !== 'pick') awake(); });
+
+// ------------------------------------------------- playing a game, and back
+function stage(...kids) {
+  if (!history.state?.arcade) history.pushState({ arcade: true }, '');
+  $('#stage').append(...kids); $('#stage').hidden = false;
+  for (const s of ['header', 'main', 'footer']) $(s).inert = true;
+  awake();
+}
+let frame = null;
+// `again`: what the game was picked with, when a reload brings it back.
+function play(g, again) {
+  const p = lastPad();
+  if (input === 'pad' && p && !combo(p)) { now = g; learn(); return; }
+  if (input === 'pad' && g.controller === false) toast(g.title + ' needs a keyboard.');
+  mode = 'game'; now = g;
+  if (wantFull()) again ? fullSoon() : goFull();
+  // The game sees only its own presses, so its frame's name says what it was
+  // picked with: a touchscreen computer with a controller isn't a phone.
+  const how = again || { pad: 'gamepad', keys: 'keyboard' }[input] || input;
+  frame = el('iframe', { title: g.title, name: 'arcade:' + how, allow: 'gamepad; autoplay; fullscreen; keyboard-map; clipboard-write; screen-wake-lock; accelerometer; gyroscope; web-share' });
+  const cover = el('div', { id: 'cover' }, el('img', { src: g.image, alt: '' }), 'Loading ' + g.title);
+  const f = frame, uncover = () => { cover.classList.add('gone'); setTimeout(() => cover.remove(), 400); };
+  f.onload = () => {
+    // The game's own link home loads the gallery here: come back instead. (Only
+    // a page on this site can be read; any other address throws.)
+    try { const here = f.contentWindow.location.href; if (here !== 'about:blank' && !here.startsWith(new URL(g.url, location.href).href)) { back(); return; } } catch { /* the game */ }
+    uncover(); if (!$('#ask')) handOver(f);
+  };
+  setTimeout(uncover, 8000);
+  const guard = el('div', { id: 'guard' });
+  guard.onpointermove = (e) => { if (moved(e)) setInput(e.pointerType === 'mouse' ? 'mouse' : 'touch'); };
+  guard.onpointerdown = () => setInput('touch');
+  f.src = g.url;
+  stage(f, cover, guard);
+  history.replaceState({ arcade: true, game: { title: g.title, url: g.url, image: g.image, how } }, '');
+  f.focus(); wayBack();
+}
+// After a reload the browser wants a press before it goes full screen again:
+// the first one will do, in the game or on the controller.
+function fullSoon() {
+  const t = setInterval(() => {
+    if (mode !== 'game' || document.fullscreenElement) clearInterval(t);
+    else if (navigator.userActivation?.isActive && !$('#ask')) { clearInterval(t); goFull(); }
+  }, 200);
+}
+// The keyboard goes to the game. A game from another address loses it as it
+// loads, though the frame still counts as focused: so let go, then focus again.
+function handOver(f) { f.blur(); f.focus(); }
+// Said once, ever, and only to a controller player, who couldn't guess it.
+// Leaving full screen, or going Back, needs no telling.
+let hintEnd = 0;
+function wayBack() {
+  const p = lastPad(), h = $('#hint');
+  if (input !== 'pad' || !p || store.get('arcade-pad-told', false)) return;
+  store.set('arcade-pad-told', true);
+  h.replaceChildren('Hold ', ...comboKeys(p), ' to go back to the arcade');
+  h.className = ''; clearTimeout(hintEnd);
+  hintEnd = setTimeout(() => h.classList.add('gone'), 5000);
+}
+// A game that went full screen itself is full screen on top of the arcade:
+// step out of that one first, or closing it would end both.
+async function close(f) {
+  const full = !!document.fullscreenElement;
+  if (f && document.fullscreenElement === f) await Promise.race([document.exitFullscreen().catch(() => {}), wait(600)]);
+  f?.remove();
+  if (full && !document.fullscreenElement) goFull();
+}
+// Nothing of the arcade's sits on top of a game. A game gets every key pressed
+// in it, so the arcade never sees them, but it does see full screen end, however
+// that was done (F11, or holding Escape): then it asks. Without full screen there's the browser's
+// own Back, on a phone too.
+function onBack() {
+  if (history.state?.arcade) return;
+  if (mode === 'game' || mode === 'trailer') back();
+  else if (mode === 'pick') history.back();   // the spare step left by a game already closed
+}
+addEventListener('popstate', onBack);
+function ask() {
+  if ($('#ask') || !frame) return;
+  const stay = () => { $('#ask')?.remove(); if (wantFull()) goFull(); frame?.focus(); };
+  for (const st of pads.values()) st.wait = true;
+  const go = el('button', { className: 'go', type: 'button', textContent: 'Back to the arcade', onclick: back });
+  const box = el('div', { id: 'ask' }, el('div', {}, el('h2', { textContent: now.title }), go, el('button', { className: 'go quiet', type: 'button', textContent: 'Keep playing', onclick: stay })));
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  box.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape' && !e.repeat) stay();
+    else if (e.key.startsWith('Arrow')) { const b = [...box.querySelectorAll('button')]; b[b[0] === document.activeElement ? 1 : 0].focus(); }
+  };
+  $('#stage').append(box); $('#hint').className = 'gone';
+  // The browser can go on sending keys to the game though the button looks
+  // focused: moving to the game and back makes it notice. Again a little later,
+  // as the game can take the keyboard back while the screen changes size.
+  const take = () => {
+    if (!box.isConnected) return;
+    const b = box.contains(document.activeElement) ? document.activeElement : go;
+    frame?.focus(); window.focus(); b.focus();
+  };
+  take(); for (const ms of [120, 400, 900]) setTimeout(take, ms);
+}
+document.addEventListener('fullscreenchange', () => { if (mode === 'game' && !document.fullscreenElement) ask(); });
+function back() {
+  const f = frame; frame = null;
+  if (history.state?.game) history.replaceState({ arcade: true }, '');
+  for (const k of [...$('#stage').children]) if (k !== f) k.remove();
+  if (f) f.onload = null;
+  close(f); $('#stage').hidden = true; $('#hint').className = 'gone';
+  for (const s of ['header', 'main', 'footer']) $(s).inert = false;
+  lock?.release().catch(() => {}); lock = null;
+  for (const st of pads.values()) { st.wait = true; st.hold = 0; }
+  mode = 'pick'; now = null;
+  window.focus(); (at || shown[0])?.a.focus();
+}
+
+// ---------------------------------------------------------------- trailers
+let filmEnd = 0;
+function trailer(g) {
+  if (!g.trailer) return;
+  if (wantFull()) goFull();
+  mode = 'trailer'; now = g;
+  const v = el('video', { src: g.trailer, poster: g.image, playsInline: true, autoplay: true });
+  const bar = el('div', { id: 'film' });
+  bar.append(el('button', { type: 'button', onclick: () => { back(); play(g); } }), el('button', { type: 'button', onclick: back }));
+  v.onended = back;
+  v.onerror = () => { back(); toast("That trailer didn't load. Try it again."); };
+  stage(v, bar); filmBar();
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); toast('Press a key or click for sound.'); });
+}
+function filmBar() {
+  const b = $('#film'); if (!b) return;
+  const [go, no] = b.children;
+  go.replaceChildren(...(input === 'touch' ? [] : [key('play')]), 'Play the game'); no.replaceChildren(...(input === 'touch' ? [] : [key('back')]), 'Back');
+  b.classList.remove('gone'); clearTimeout(filmEnd); filmEnd = setTimeout(() => b.classList.add('gone'), 3500);
+}
+$('#stage').addEventListener('pointermove', () => { if (mode === 'trailer') filmBar(); });
+function unmute() { const v = $('#stage video'); if (v?.muted) v.muted = false; }
+
+// ------------------------------------------------ what's being played with
+// Windows is a computer, whatever its browser says about touch: Chrome there can
+// claim a touchscreen that isn't there, and no mouse. A real touch still counts.
+let input = !/Windows NT/.test(navigator.userAgent) && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+document.body.dataset.input = input;
+function setInput(i) {
+  if (i === input) return;
+  input = i; document.body.dataset.input = i;
+  legend(); filmBar();
+  if (mode === 'game') { $('#hint').className = 'gone'; wayBack(); }
+}
+// A page scrolling under a still mouse, or a hand on the table, isn't a move.
+let px = null, py = null;
+function moved(e) {
+  const far = px !== null && Math.hypot(e.screenX - px, e.screenY - py) > 3;
+  if (px === null || far) { px = e.screenX; py = e.screenY; }
+  return far;
+}
+addEventListener('pointermove', (e) => { if (mode !== 'game' && e.pointerType === 'mouse' && input !== 'mouse' && Math.hypot(e.movementX, e.movementY) > 3) setInput('mouse'); });
+addEventListener('pointerdown', (e) => { unmute(); setInput(e.pointerType === 'mouse' ? 'mouse' : 'touch'); }, true);
+
+const ID = {
+  xbox: /045e|xbox|xinput/i, ps4: /05c4|09cc|dualshock/i, ps: /054c|dualsense|playstation|wireless controller/i, nin: /057e|pro controller|joy-con/i,
+};
+const family = (p) => (ID.xbox.test(p.id) ? 'xbox' : ID.ps4.test(p.id) ? 'ps4' : ID.ps.test(p.id) ? 'ps' : ID.nin.test(p.id) ? 'nin' : 'other');
+const shape = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const PS = [shape('<path d="M5 5l14 14M19 5L5 19"/>'), shape('<circle cx="12" cy="12" r="8.5"/>'), shape('<rect x="4" y="4" width="16" height="16"/>'), shape('<path d="M12 4l9 16H3z"/>')];
+const PSN = ['Cross', 'Circle', 'Square', 'Triangle'];
+const NAMES = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB'], other: ['A', 'B', 'X', 'Y', 'LB', 'RB'], nin: ['B', 'A', 'Y', 'X', 'L', 'R'], ps: [, , , , 'L1', 'R1'], ps4: [, , , , 'L1', 'R1'] };
+const MIDDLE = { ps: ['Create', 'Options'], ps4: ['Share', 'Options'], xbox: ['View', 'Menu'], nin: ['−', '+'], other: ['Select', 'Start'] };
+function buttonKey(p, i) {
+  const f = p ? family(p) : 'other', k = el('span', { className: 'k' });
+  if (p && p.mapping !== 'standard' && i > 3) { k.textContent = 'Button ' + (i + 1); return k; }
+  if ((f === 'ps' || f === 'ps4') && i < 4) { k.classList.add('round'); k.innerHTML = PS[i]; k.setAttribute('role', 'img'); k.setAttribute('aria-label', PSN[i]); return k; }
+  if (i < 4) k.classList.add('round');
+  k.textContent = i > 7 ? MIDDLE[f][i - 8] ?? 'Button ' + (i + 1) : NAMES[f][i] ?? 'Button ' + (i + 1);
+  return k;
+}
+const comboKeys = (p) => (combo(p) || [9]).flatMap((i, n) => (n ? [' + ', buttonKey(p, i)] : [buttonKey(p, i)]));
+const ACTS = { play: [0, 'Enter'], back: [1, 'Esc'], star: [2, 'S'], trailer: [3, 'T'], prev: [4, 'Q'], next: [5, 'E'], full: [9, 'F'] };
+const key = (act) => (input === 'pad' ? buttonKey(lastPad(), ACTS[act][0]) : el('span', { className: 'k', textContent: ACTS[act][1] }));
+function legend() {
+  if (!at) return $('#legend').replaceChildren();
+  const row = [[[key('play')], 'Play']];
+  if (at.trailer) row.push([[key('trailer')], 'Trailer']);
+  row.push([[key('star')], stars().includes(at.title) ? 'Unstar' : 'Star']);
+  if (useful().length > 1) row.push([[key('prev'), key('next')], 'Filter']);
+  const p = lastPad(), leave = input === 'pad' && p && combo(p) && comboKeys(p);
+  if (!$('#full').hidden) row.push([[key('full')], document.fullscreenElement ? 'Leave full screen' : 'Full screen']);
+  if (leave) row.push([['In a game, hold', ...leave], 'to come back']);
+  $('#legend').replaceChildren(...row.map(([k, t]) => el('span', {}, ...k, t)));
+}
+
+const KEYS = { ArrowLeft: () => move(-1, 0), ArrowRight: () => move(1, 0), ArrowUp: () => move(0, -1), ArrowDown: () => move(0, 1),
+  t: () => at && trailer(at), s: () => at && toggleStar(at), q: () => turn(-1), e: () => turn(1), f: toggleFull };
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  unmute();
+  if (!['Shift', 'Tab'].includes(k)) setInput('keys');
+  if (mode === 'learn') { if (k === 'Escape') unlearn(); return; }
+  if (mode === 'trailer') {
+    if (k === 'Escape' || k === 'Backspace' || k === 't') { e.preventDefault(); back(); }
+    else if (k === 'Enter' && document.activeElement.closest('#film') === null) { e.preventDefault(); const g = now; back(); play(g); }
+    return;
+  }
+  if (mode === 'game' && frame && !$('#ask')) handOver(frame);   // a key that should have gone to the game
+  if (mode !== 'pick' || !KEYS[k] || (e.repeat && !k.startsWith('Arrow'))) return;
+  e.preventDefault(); KEYS[k]();
+});
+
+// ------------------------------------------------------------- controllers
+const pads = new Map();    // by index: what was held last time, and for how long
+let lastIndex = null, lastId = null;
+const lastPad = () => { const all = navigator.getGamepads?.() || []; return (lastIndex !== null && all[lastIndex]) || [...all].find((p) => p?.connected) || null; };
+// What's held to leave a game: Options (Menu, +, Start) by itself, which games
+// only pause on. Not its neighbour Create too: many games mute on that, and
+// remember it. For a controller without the usual layout, the two its player chose.
+const combo = (p) => (p.mapping === 'standard' && p.buttons.length > 9 ? [9] : store.get('arcade-back', {})[p.id] || null);
+
+function learn() { mode = 'learn'; $('#learn').hidden = false; for (const st of pads.values()) { st.wait = true; st.hold = 0; } }
+function unlearn() { $('#learn').hidden = true; $('#bar i').style.width = '0'; mode = 'pick'; now = null; at?.a.focus(); }
+
+function press(i) {
+  if (mode === 'trailer') { if (i === 0) { const g = now; back(); play(g); } else if (i === 1 || i === 3) back(); return; }
+  if (i === 0) at && play(at);
+  else if (i === 2) at && toggleStar(at);
+  else if (i === 3) at && trailer(at);
+  else if (i === 4) turn(-1);
+  else if (i === 5) turn(1);
+  else if (i === 9) toggleFull();
+}
+function readPad(p, dt) {
+  let st = pads.get(p.index);
+  const held = p.buttons.map((b) => b.pressed || b.value > 0.5);
+  const x = p.axes[0] || 0, y = p.axes[1] || 0, far = Math.hypot(x, y);
+  // A controller appears with its first press held: that only wakes it.
+  const fresh = !st || st.id !== p.id;
+  if (fresh) pads.set(p.index, st = { id: p.id, held, wait: true, hold: 0, dir: null });
+  const pushed = held.some((h, i) => h && (fresh || !st.held[i]));
+  if (pushed || (far > 0.6 && !st.wait)) {
+    const other = lastId !== p.id; lastIndex = p.index; lastId = p.id;
+    if (input === 'pad' && other) { legend(); filmBar(); } else setInput('pad');   // another controller: its own names
+  }
+
+  if (mode === 'game') {
+    const c = combo(p), all = c && c.every((i) => held[i]);
+    // Counted in frames that really ran, so a stall never adds up to a hold.
+    // Held since before the game began (just chosen): let go first.
+    if (!all) st.wait = false;
+    st.hold = all && !st.wait ? st.hold + Math.min(dt, 100) : 0;
+    const h = $('#hint');
+    if (st.hold > 300) {   // longer than a press to pause
+      if (!h.classList.contains('holding')) { h.replaceChildren('Keep holding ', ...comboKeys(p)); h.className = 'holding'; }
+      h.style.setProperty('--held', Math.min(100, (st.hold / HOLD) * 100) + '%');
+    } else if (!all && h.classList.contains('holding')) h.className = 'gone';
+    const hit = held.findIndex((h, i) => h && !st.held[i]), box = $('#ask');
+    st.held = held; if (st.hold >= HOLD) back();
+    else if (box && !st.wait) {
+      const [go, stay] = box.querySelectorAll('button');
+      if (hit === 0) (stay === document.activeElement ? stay : go).click();
+      else if (hit === 1) stay.click();
+      else if (hit > 11) (stay === document.activeElement ? go : stay).focus();
+    }
+    return;
+  }
+  if (st.wait) { st.held = held; if (!held.some(Boolean) && far < 0.4) st.wait = false; return; }
+  if (mode === 'learn') {
+    const on = held.flatMap((h, i) => (h ? [i] : []));
+    st.hold = on.length === 2 && on.every((i) => st.held[i]) ? st.hold + Math.min(dt, 100) : 0;
+    $('#bar i').style.width = Math.min(100, (st.hold / HOLD) * 100) + '%';
+    st.held = held;
+    if (st.hold >= HOLD) { store.set('arcade-back', { ...store.get('arcade-back', {}), [p.id]: on }); const g = now; unlearn(); st.wait = true; play(g); }
+    return;
+  }
+  const before = st.held; st.held = held;
+  for (let i = 0; i < held.length && i < 10; i++) if (held[i] && !before[i]) { press(i); return; }
+  if (mode === 'trailer') { if (pushed) filmBar(); return; }
+  // One step, then after 350 ms one every 120 ms while held (a stall doesn't count).
+  const lean = st.dir ? 0.35 : 0.5;
+  const d = held[12] ? 'u' : held[13] ? 'd' : held[14] ? 'l' : held[15] ? 'r' : far < lean ? null : Math.abs(x) > Math.abs(y) ? (x < 0 ? 'l' : 'r') : y < 0 ? 'u' : 'd';
+  if (d !== st.dir) { st.dir = d; st.left = 350; if (d) step(d); }
+  else if (d && (st.left -= Math.min(dt, 60)) <= 0) { st.left = 120; step(d); }
+}
+const step = (d) => move(d === 'l' ? -1 : d === 'r' ? 1 : 0, d === 'u' ? -1 : d === 'd' ? 1 : 0);
+let last = 0;
+function tick(t) {
+  const dt = last ? t - last : 0; last = t;
+  let all = []; try { all = [...(navigator.getGamepads?.() || [])]; } catch { /* not allowed here */ }
+  for (const p of all) if (p?.connected) readPad(p, dt);
+  for (const i of pads.keys()) if (!all[i]?.connected) pads.delete(i);
+  requestAnimationFrame(tick);
+}
+
+// For play-tests.
+window.__arcade = { state: () => ({ mode, input, game: now?.title ?? null, at: at?.title ?? null, filter, shown: shown.map((g) => g.title), full: !!document.fullscreenElement }) };
+
+// Reloaded in a game: the same game again. Now, not once the list is in: a frame
+// added before this page has loaded is reloaded the way the page was, so a hard
+// reload (Ctrl+Shift+R) fetches the game afresh too.
+if (history.state?.game) play(history.state.game, history.state.game.how || input);
+
+load().then((d) => {
+  if (!d?.games?.length) {
+    $('#none').hidden = false;
+    $('#none').append("The arcade's games didn't load.", el('br'), el('button', { className: 'go', type: 'button', textContent: 'Try again', onclick: () => location.reload() }));
+    return;
+  }
+  data = d; games = d.games;
+  if (now) at = games.find((g) => g.title === now.title) || null;
+  draw(); requestAnimationFrame(tick);
+});
+</script>
+</body>
+</html>

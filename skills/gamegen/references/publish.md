@@ -408,6 +408,14 @@ where the confirmation said. If the gallery has a `sitemap.xml`, add the
 game's address to it. Commit ("Add Pomegranate Panic 3"), push, and check the
 live gallery shows the new game (it can take a few minutes).
 
+**Its arcade.** If the gallery has an `arcade/games.json` (arcade.md), the
+game goes in there in the same commit, first, with what its entry in the
+gallery says, plus `released` (today) and its trailer if it has one: when
+`include` is `all`, or is `controller` or `keyboard` and the game can be
+played with that. With `named`, leave it out, and say in the report that
+`/gamegen --arcade` can add it. A game already in it gets the same changes
+as its entry in the gallery.
+
 ## 6. Report
 
 Short and happy: the game's address, first and on its own line; the repo; the
@@ -479,7 +487,7 @@ Then:
 6. Check the live page and look at the live game (steps 4.6 and 4.7), then Play now on the walkthrough and trailer (step 4.8).
 7. If it moved, the title, tagline or social card changed, or
    `design/STATUS.md` says the gallery is waiting for HTTPS, update its entry
-   in the gallery, or add it if it isn't there (step 5). If it was never in
+   in the gallery and its arcade, or add it if it isn't there (step 5). If it was never in
    one and a gallery is now set, add it, or start it (step 5).
 8. Report as in step 6.
 

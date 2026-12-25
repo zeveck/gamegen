@@ -86,7 +86,8 @@ asks "is jump pressed?".
   triangle, in white or the game's UI color), not as text: many game fonts
   have no ✕ or △. Prompts ("✕ Jump", "Press ○ to go back") switch to
   keyboard keys the moment a key is pressed, and back when the controller is
-  used: whatever the player touched last.
+  used: whatever the player touched last. The touch controls go the same way
+  ("What's being played with decides" in web-target.md).
 - **Unplugged mid-game.** On `gamepaddisconnected`, pause, with "Controller
   disconnected" on the pause screen, until it's back or a key is pressed.
 - **Rumble (optional, small):** on a hit or a landing,
@@ -130,7 +131,11 @@ play-test:
 2. **Xbox:** reload, `__pad.connect('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')`,
    and check the prompts say A, B, X, Y.
 3. **Switching:** press a key: prompts show keys. Press a button: they show
-   the controller again.
+   the controller again. Then in a phone session on its side
+   (`--device "iPhone 15 landscape"`), as a touchscreen computer with only a
+   controller: after one press there are no touch controls, no "turn your
+   phone" and no "Made for a computer", and the game plays. A touch brings
+   the touch controls back (in a game that has them).
 4. **Unplugged:** `__pad.disconnect()` mid-level pauses the game and says so.
 5. **Recorded solutions** keep working by keyboard; also replay the first
    level's solution with the pretend controller, translated from its keys.

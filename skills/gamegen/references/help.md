@@ -89,6 +89,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--trailer` | A trailer for your game: a short video of real play, with its sound and music |
 | `--video <description>` | A short video of real play, as you describe it |
 | `--gallery <repo>` or `none` | With `--publish`: add the game to a gallery of your games |
+| `--arcade [names, controller or keyboard]` | A page where all your published games can be picked and played full screen, even with only a controller |
 | `--making-of` | Show in the README how the game was made |
 | `--plans` or `--plans none` | Put this game's plan on your plans page (`GAMEGEN_PLANS`), or leave it off |
 | `--repo public`, `private` or a name | Put a game on GitHub now, before it's finished (no website yet) |
@@ -538,6 +539,30 @@ To use it every time, put `GAMEGEN_GALLERY=you/my-games` in your `.env`;
 Each game's title screen also gets a small link to the gallery in its
 lower-left corner. Either way, every publish ends with the game's link, title, description and
 picture, for adding it to any other site yourself.
+
+## --arcade
+
+**All your games on one page, to pick and play full screen,** without going
+back to the computer between them: with only a controller, or a keyboard, a
+mouse or a finger. Choose a game's card to play it, hold Options (or Start)
+on the controller, or use the browser's Back, to return and pick another.
+Trailers play from the cards too.
+
+```
+/gamegen --arcade
+/gamegen --arcade "Bloom Hop, Snake Style"
+/gamegen --arcade controller
+```
+
+The first has every game in your gallery, the second just those, and the
+third only the games you can play with a controller (`keyboard` works too).
+It goes at `/arcade` on your gallery's site, with a link to it from the
+gallery (see `/gamegen help gallery` to start one), and gamegen asks before
+it goes online. Games you publish later are added by themselves, unless you
+named the ones you want; run it again to bring it up to date or change which
+games it has.
+
+It plays your games from the web, so it needs the internet.
 
 ## --plans
 

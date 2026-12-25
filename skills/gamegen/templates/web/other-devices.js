@@ -12,12 +12,23 @@
   // Listen from the start, so the notice sees a key before any game listener.
   addEventListener('keydown', (e) => { if (close) onKey(e); }, true);
 
-  // A desktop-only game shows it on touch-only devices: never a touchscreen
-  // laptop, never the desktop app. A mobile-only game, on devices with no
-  // touch at all. It tests the device, not the window's width.
+  // A controller counts, as a keyboard does. The browser shows one only after
+  // a press, so an arcade page that opened the game with one says so in its
+  // frame's name ("arcade:gamepad"; "arcade:keyboard", "arcade:mouse").
+  const pad = () => { try { return [...(navigator.getGamepads?.() || [])].some((p) => p?.connected); } catch { return false; } };
+  const picked = () => /^arcade:(gamepad|keyboard|mouse)$/.test(window.name || '');
+
+  // Windows is a computer, whatever the browser says about touch: some claim
+  // a touchscreen that isn't there, and no mouse.
+  const windows = () => /Windows NT/.test(navigator.userAgent);
+
+  // A desktop-only game shows it on touch-only devices: never on Windows,
+  // never with a controller, never the desktop app. A mobile-only
+  // game, on devices with no touch at all. It tests the device, not the
+  // window's width.
   const wrongDevice = (kind) => (kind === 'mobile-only'
     ? navigator.maxTouchPoints === 0
-    : navigator.maxTouchPoints > 0 && !fine().matches) && !window.desktop;
+    : navigator.maxTouchPoints > 0 && !windows() && !fine().matches && !pad() && !picked()) && !window.desktop;
 
   window.otherDevices = {
     // kind: 'desktop-only' or 'mobile-only'; heading, text: the design's
@@ -80,6 +91,11 @@
 
       const mq = fine();
       const onPointer = () => { if (mq.matches && o.kind !== 'mobile-only') close(false); };
+      // A controller's first press, or a mouse moving, shows it isn't needed.
+      // The game needn't do anything for this.
+      const onInput = (e) => {
+        if (o.kind !== 'mobile-only' && (e.type === 'gamepadconnected' || e.pointerType === 'mouse')) close?.(false);
+      };
       // Any key or controller button dismisses it, except Tab and the modifier
       // keys (which move between its buttons) and Enter or Space (which press
       // the focused one). The press that dismisses it never reaches the game.
@@ -94,6 +110,7 @@
       };
       close = (dismissed) => {
         mq.removeEventListener?.('change', onPointer);
+        for (const t of ['gamepadconnected', 'pointermove']) removeEventListener(t, onInput, true);
         root.remove();
         css.remove();
         close = null;
@@ -103,6 +120,7 @@
       };
       quiet.addEventListener('click', () => close(true));
       mq.addEventListener?.('change', onPointer);
+      for (const t of ['gamepadconnected', 'pointermove']) addEventListener(t, onInput, true);
       document.body.append(root);
       main.focus();
       return true;

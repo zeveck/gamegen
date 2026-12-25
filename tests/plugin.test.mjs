@@ -824,7 +824,7 @@ test('games handle the device they were not made for (#25)', () => {
   assert.match(web, /^## On other devices$/m);
   assert.match(web, /templates\/web\/other-devices\.js/);
   // The template, in a stand-in page.
-  const page = ({ touch = 5, fine = false, desktop } = {}) => {
+  const page = ({ touch = 5, fine = false, desktop, pads = [null], name = '', ua = 'iPhone' } = {}) => {
     const keys = [], store = new Map(), mq = { matches: fine, fns: [],
       addEventListener(t, f) { this.fns.push(f); }, removeEventListener() { this.fns = []; } };
     const node = (tagName = 'DIV') => ({ tagName, kids: [], attrs: {}, fns: {}, parent: null,
@@ -836,13 +836,13 @@ test('games handle the device they were not made for (#25)', () => {
     const doc = { body: node('BODY'), head: node('HEAD'), activeElement: null,
       createElement: (t) => node(t.toUpperCase()), querySelector: () => null };
     doc.head.prepend = doc.head.append;
-    const w = { document: doc, navigator: { maxTouchPoints: touch }, desktop, location: { origin: 'https://g.example', pathname: '/' },
+    const w = { document: doc, navigator: { maxTouchPoints: touch, userAgent: ua, getGamepads: () => pads }, name, desktop, location: { origin: 'https://g.example', pathname: '/' },
       matchMedia: () => mq, localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
       addEventListener: (t, f) => keys.push(f), removeEventListener: (t, f) => keys.splice(keys.indexOf(f), 1) };
     w.window = w;
     vm.runInNewContext(read('skills/gamegen/templates/web/other-devices.js'), w);
     const press = (key) => { const e = { key, stopped: false, preventDefault() {}, stopImmediatePropagation() { this.stopped = true; } }; keys.slice().forEach((f) => f(e)); return e; };
-    return { w, doc, mq, store, press, api: w.otherDevices };
+    return { w, doc, mq, store, press, keys, api: w.otherDevices };
   };
   const opts = { kind: 'desktop-only', key: 'g', heading: 'Made for a computer', text: '…' };
   assert.equal(page({ fine: true }).api.show(opts), false, 'never on a touchscreen laptop');
@@ -863,10 +863,29 @@ test('games handle the device they were not made for (#25)', () => {
   // A mouse turning up hides it, without remembering.
   const m = page(); m.api.show(opts); m.mq.matches = true; m.mq.fns.forEach((f) => f());
   assert.deepEqual([m.api.isOpen(), m.store.has('g-other-devices')], [false, false]);
+  // Windows is a computer, though some browsers there claim touch and no mouse (#82). An iPad says it's a Mac.
+  assert.equal(page({ ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }).api.show(opts), false, 'never on Windows');
+  assert.equal(page({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }).api.show(opts), true, 'an iPad');
+  assert.match(web, /Windows NT/);
+  assert.match(web, /html:not\(\.pc\)/);
+  assert.match(read(`${REFS}/playtest-guide.md`), /wrongly claims touch and no mouse/);
+  // What's being played with decides (#82): a controller is as good as a keyboard, and the game needn't call anything.
+  assert.equal(page({ pads: [null, { connected: true }] }).api.show(opts), false, 'not with a controller connected');
+  for (const [name, shows] of [['arcade:gamepad', false], ['arcade:keyboard', false], ['arcade:mouse', false], ['arcade:touch', true], ['', true]]) {
+    assert.equal(page({ name }).api.show(opts), shows, `picked in an arcade page: ${name || 'no'}`);
+  }
+  assert.equal(page({ touch: 0, name: 'arcade:gamepad' }).api.show({ ...opts, kind: 'mobile-only' }), true);
+  for (const [e, gone] of [[{ type: 'gamepadconnected' }, true], [{ type: 'pointermove', pointerType: 'mouse' }, true], [{ type: 'pointermove', pointerType: 'touch' }, false]]) {
+    const q = page(); q.api.show(opts); const before = q.keys.length;
+    q.keys.slice(1).forEach((f) => f(e));   // the first is the key listener
+    assert.deepEqual([q.api.isOpen(), q.store.has('g-other-devices')], [!gone, false], JSON.stringify(e));
+    if (gone) assert.ok(q.keys.length < before, 'and it stops listening');
+  }
+  assert.match(web, /What's being played with decides/);
+  assert.match(read(`${REFS}/gamepad.md`), /no "turn your\s+phone" and no "Made for a computer"/);
   const guide = read(`${REFS}/playtest-guide.md`);
   assert.match(guide, /\*\*The other kind of device\*\*/);
   assert.match(guide, /after a reload it stays gone/);
-  assert.match(guide, /Don't try to emulate a\s+touchscreen laptop/);
   assert.match(read(`${REFS}/readme-template.md`), /For `desktop`: "No install\. Made for a\s+computer/);
 });
 

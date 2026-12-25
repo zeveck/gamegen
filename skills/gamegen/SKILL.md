@@ -7,7 +7,7 @@ description: >-
   web game for desktop and phones unless asked otherwise), play-tests every
   part of it, and reports when it's ready to play.
 argument-hint: "<your game idea> [--scope small|medium|large] [--3d] | --change <what> | --continue | --fix | --publish | help"
-allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(playwright-cli *)"
+allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/arcade.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(playwright-cli *)"
 ---
 
 # /gamegen — make a game from a description
@@ -150,6 +150,7 @@ value) is the game description. Flags and defaults:
 | `--stop-motion` | a stop-motion clay game, with models sculpted by claygen: 3D, or 2D with clay sprites when the request is 2D (`references/stop-motion.md`) | off |
 | `--publish` | put a finished web game online: optionally `cloudflare` (Cloudflare Pages, code still on GitHub) or `github` first, then the address (`example.com`, a full host, `github.io` or `pages.dev`) (`references/publish.md`) | off |
 | `--gallery` | with `--publish`: the GitHub repo of a gallery of their games, or `none` | none |
+| `--arcade` | one page, on the gallery's site, to pick and play their games full screen, even with only a controller: all of them, or the ones named after it, or `controller` or `keyboard` (`references/arcade.md`) | off (every game alone) |
 | `--making-of` | the README also tells how the game was made; publishing includes `design/` | off |
 | `--package` | `steam`, `windows` or `linux`: desktop apps of a finished web game (`references/package.md`) | off (`steam` alone) |
 | `--bugcheck` | check a finished game for bugs worth fixing; report first, change nothing (`references/bugcheck.md`) | off |
@@ -271,6 +272,13 @@ through and makes (or updates) a page that follows that run: follow
 **Trailers and videos.** `--trailer` or `--video "<description>"` on its own,
 on a finished game, records it and makes the mp4: follow
 `references/video.md`, and do nothing else.
+
+**The arcade.** `--arcade` (with names, `controller` or `keyboard`, and
+`--gallery`) makes, or updates, the page where all their published games can
+be picked and played: follow `references/arcade.md`, and do nothing else (no
+setup check: nothing is generated). Everything after it is which games to
+have, not a game description. "An arcade game" in a description is only a
+game.
 
 **Checking for bugs.** `--bugcheck` on its own checks a finished game with
 fresh reviewers and reports what's worth fixing: follow

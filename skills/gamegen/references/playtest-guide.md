@@ -94,10 +94,10 @@ there too, and check its notice (see "On other devices" in web-target.md).
   - Clear it (`eval "localStorage.clear()"`), reload, and dismiss it with a
     key press. The game must not also start. With controller support, try
     the pretend controller too (gamepad.md).
-  - It never shows in the desktop sessions. Don't try to emulate a
-    touchscreen laptop (a desktop session with touch turned on): Playwright
-    drops the mouse then, so the notice shows, where a real laptop with a
-    trackpad wouldn't.
+  - It never shows in the desktop sessions, nor on a Windows computer whose
+    browser wrongly claims touch and no mouse. Try that in any game, not only
+    these: a page with `hasTouch: true`, `isMobile: true` and a Windows
+    `userAgent` shows the same words and layout as the desktop session.
 - **A mobile game, in a desktop session:** it plays with a mouse, or says
   why it can't, and a portrait game shows as a centred column with no "turn
   your phone" message.

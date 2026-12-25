@@ -107,6 +107,24 @@ pressed?".
   or `matchMedia('(pointer: coarse)')`). At least 64 CSS pixels each, placed
   where thumbs rest, semi-transparent, and never over the important action.
   Use pointer events and support several fingers at once.
+- **What's being played with decides, not what the screen could do.** A
+  computer with a touchscreen, or a tablet with a controller, isn't a phone.
+  Nor is a Windows computer whose browser claims touch and no mouse: Chrome
+  has done that on a desktop with no touchscreen, while the mouse was moving
+  (`maxTouchPoints` 10, `pointer: coarse`, no `any-pointer: fine`, no hover).
+  So on Windows (`/Windows NT/.test(navigator.userAgent)`) start as on any
+  computer, whatever those say: no touch controls, "Tap" wording, phone
+  layout or "turn your phone", and nothing hidden (keyboard help, a mode). A
+  real touch brings the touch controls. Style rules can't see this, so set a
+  class at the top of `<head>`
+  (`if (/Windows NT/.test(navigator.userAgent)) document.documentElement.classList.add('pc')`)
+  and start each phone-only rule with `html:not(.pc)`.
+  Touch controls, touch wording ("Tap to start") and "turn your phone" go
+  the moment a key, the mouse or a controller is used, and a touch brings
+  them back: a variable that every input sets, never a `const` worked out
+  once at load. An arcade page that opens the game in a frame names the
+  frame after what the game was picked with, so start without them when
+  `/^arcade:(gamepad|keyboard|mouse)$/.test(window.name)`.
 - **Menus:** clickable and tappable, not only keyboard-driven.
 - **No taps through onto a new card.** A card that appears where a touch
   control sits (a "Next level" button under the jump button) gets pressed by
@@ -157,7 +175,8 @@ window.otherDevices?.show({ kind: 'desktop-only', key: 'pp3',
 ```
 
 It decides who sees it (the device, not the window's width: never a
-touchscreen laptop or the desktop app; hidden again if a mouse turns up),
+Windows computer, a device with a controller, or the desktop app; hidden
+again by itself if a mouse turns up or a controller's button is pressed),
 draws an HTML overlay with phone-sized text and 44 px buttons, shares or
 copies the game's clean address (or shows it to copy by hand), lets Tab,
 Enter and Space work its buttons while any other key or Escape dismisses it

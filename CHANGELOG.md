@@ -4,6 +4,22 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.25
+
+- New: `/gamegen --arcade` makes one page where all your published games can
+  be picked and played full screen, one after another, even with only a
+  controller. Have every game in your gallery, just the ones you name, or the
+  ones that work with a controller or a keyboard. It goes at `/arcade` on
+  your gallery's site, and games you publish later join it by themselves.
+- A Windows computer is never taken for a phone. Chrome can tell a game that
+  a computer with no touchscreen has one, and no mouse, and games believed
+  it: a "Made for a computer" notice on a computer, touch buttons, "Tap"
+  instead of "Click", hidden keyboard help. New games start as they should,
+  and the play-test checks for it (#82).
+- On a touchscreen, touch buttons go away when a key, the mouse or a
+  controller is used, and a touch brings them back. The notice for other
+  devices stays away while a controller is connected.
+
 ## v2026.12.24.5
 
 - A game whose code goes missing after its page has finished loading now

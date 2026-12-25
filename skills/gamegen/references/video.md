@@ -215,6 +215,10 @@ trailers page the same order: `"order": {"script": ..., "from": ...}`
 daily shuffle. Nothing links to it unless the person asks (the
 gallery's own page is theirs to change): give its address in the report.
 
+**The arcade.** If the gallery has an `arcade/games.json` with this game in
+it (arcade.md), put the mp4's address there as its `trailer`, in the same
+commit, so it can be watched from the game's card.
+
 ## Afterwards
 
 Put it in `design/STATUS.md` ("Trailer: media/trailer.mp4, page: <link>",
