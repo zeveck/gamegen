@@ -72,6 +72,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--controls` | Let players change which keys and buttons do what |
 | `--saves [number\|many]` | Several saved games side by side, with a Load screen (default: 3) |
 | `--feedback [on\|hidden\|off]` | A "Report a bug" button that turns players' reports into GitHub issues |
+| `--feedback-server [off]` | Players' reports filed by the game itself, with no GitHub account needed (on when `FEEDBACK_GITHUB_TOKEN` is set) |
 | `--online` | A live vs mode: play against a friend over the internet, by room code or link |
 | `--rounds <1 to 4>` | Rounds of design review (default: 2) |
 | `--no-confirm` | Don't stop to ask for approvals (publishing, a finish or remake plan) |
@@ -210,7 +211,8 @@ and when the game saves stays the same.
 ## --feedback
 
 **A "Report a bug" button in the game**, in its pause menu and settings.
-Players say what went wrong, and GitHub opens with an issue already filled
+Players say what went wrong (typed, or spoken: in Chrome, Edge and Safari
+there's a Speak button), and GitHub opens with an issue already filled
 in: what they wrote, plus where they were in the game, their browser and
 any errors. A screenshot of the moment is copied, ready to paste. Then
 `/gamegen --fix #12` fixes it.
@@ -225,14 +227,42 @@ any errors. A screenshot of the moment is copied, ready to paste. Then
 /gamegen --feedback hidden
 ```
 
+**With a controller** (`--gamepad`), the whole report works without a
+keyboard: pick it from the pause menu (or hold Select for 2 seconds, if the
+game doesn't use Select), hold Y (△) and say what went wrong, then press
+Start to send it.
+
 **Ctrl+Shift+F** (Ctrl on a Mac too) opens the report from anywhere, even
 when the game is stuck and you can't reach its menus. (If the game already
 uses Ctrl and Shift together, it picks another letter and says which.) It works with `hidden`
 too, and in the desktop apps, so testers can use it.
 
 Run it on its own to add the button to a game, or to switch between `on` and
-`hidden` later. Players need a GitHub account to report, and the button
-appears once the game is published (its repo must be public).
+`hidden` later. Players need a GitHub account to report (unless `--feedback-server`
+is set up), and the button appears once the game is published.
+
+## --feedback-server
+
+**Reports without a GitHub account.** With `--feedback`, the game can file
+players' reports itself: they press Send, and it's an issue in the game's
+repo, with a screenshot, with no GitHub account and no new tab. It goes through a small
+server in your Cloudflare account (free), which holds a GitHub token, so
+the token is never in the game.
+
+The Speak button then works in Firefox and the desktop apps too. It's on for every game with "Report a bug" once you've set it up, once,
+in `.env` (the README's "Reports without a GitHub account" says how):
+
+```
+FEEDBACK_GITHUB_TOKEN=...
+```
+
+with the Cloudflare key that online play uses. Reports show as filed by
+that token's GitHub account, so you can make one just for this
+("gamefeedback") and keep your name off them. It needs a public repo:
+in a private one, reports open GitHub as before.
+
+`--feedback-server off` keeps a game on GitHub links. Run
+`/gamegen --publish` to switch a published game over.
 
 ## --style
 

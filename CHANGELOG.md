@@ -4,6 +4,27 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.25.2
+
+- New: `--feedback-server`. "Report a bug" can file players' reports itself,
+  so they need no GitHub account and never leave the game: they press Send,
+  and it's an issue in the game's repo, with a screenshot of the moment. A
+  small server in your Cloudflare account (free) holds a GitHub token, from
+  an account you can make just for this, so reports don't show your name.
+  It's on for every game you publish once `FEEDBACK_GITHUB_TOKEN` is in your
+  `.env`; the README's "Reports without a GitHub account" says how (#83,
+  #84).
+- Players can speak their report: a Speak button types what they say. It
+  uses the browser's own speech-to-text in Chrome, Edge and Safari, and,
+  with a report server, works in Firefox and the desktop apps too, through
+  Cloudflare's speech model (#85, #86).
+- With a controller, the whole report works without a keyboard: pick it
+  from the pause menu (or hold Select for 2 seconds, in a game that doesn't
+  use Select), hold Y and say what went wrong, and press Start to send it
+  (#87).
+- `--fix` asks before acting on any report filed from the game, whichever
+  account filed it.
+
 ## v2026.12.25
 
 - New: `/gamegen --arcade` makes one page where all your published games can

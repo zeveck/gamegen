@@ -84,6 +84,20 @@
 #   publish.sh online-repo <owner/name>    store the token and account as the
 #                                          repo's Actions secrets
 set -u
+#
+# Reports filed by the game itself (`Feedback server`, references/feedback.md):
+# a Cloudflare Worker, <worker>.<subdomain>.workers.dev, runs gh-feedback's
+# worker.js with the report account's GitHub token (FEEDBACK_GITHUB_TOKEN,
+# never printed) as its secret. Same Workers token and account as online play.
+#
+#   publish.sh feedback-check              do both keys work? prints the report
+#                                          account's GitHub name and its token's
+#                                          kind. Read-only
+#   publish.sh feedback-server <worker> <owner/name> <origins>
+#                                          deploy (or update) the report server
+#                                          for that repo, from those origins
+#                                          (comma-separated), store the token,
+#                                          and check it answers; prints its url
 
 die() { echo "$1"; exit 1; }
 
@@ -300,6 +314,35 @@ online_subdomain() { # prints the account's workers.dev subdomain, or nothing
     200) cf_get subdomain ;;
     404) ;;
     *) online_refused "$code" ;;
+  esac
+}
+
+# The report account's token, checked with GitHub: sets fb_login and fb_kind
+# (classic or fine-grained), or exits with a plain reason.
+feedback_token() {
+  FEEDBACK_GITHUB_TOKEN="$(setting FEEDBACK_GITHUB_TOKEN)"
+  [ -n "$FEEDBACK_GITHUB_TOKEN" ] \
+    || die "feedback: FEEDBACK_GITHUB_TOKEN isn't set in .env (README.md, \"Reports without a GitHub account\", says how to make it: a classic GitHub token with public_repo, from the account reports come from)"
+  ( umask 077; printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\n' "$FEEDBACK_GITHUB_TOKEN" > "$cf_tmp/gh" )
+  local code
+  code="$(curl -s -o "$cf_tmp/user" -D "$cf_tmp/user-headers" -w '%{http_code}' --max-time 30 -H @"$cf_tmp/gh" "${FEEDBACK_GITHUB_API:-https://api.github.com}/user" < /dev/null)"
+  case "$code" in
+    200) ;;
+    401) die "feedback: GitHub refused FEEDBACK_GITHUB_TOKEN (mistyped, expired or deleted: make a new one)" ;;
+    000) die "feedback: couldn't reach api.github.com" ;;
+    *) die "feedback: GitHub answered HTTP $code for FEEDBACK_GITHUB_TOKEN" ;;
+  esac
+  fb_login="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("login") or "")' "$cf_tmp/user" 2>/dev/null)"
+  [ -n "$fb_login" ] || die "feedback: couldn't read the token's GitHub account"
+  case "$FEEDBACK_GITHUB_TOKEN" in
+    github_pat_*) fb_kind=fine-grained ;;
+    *)
+      fb_kind=classic
+      local scopes
+      scopes="$(grep -i '^x-oauth-scopes:' "$cf_tmp/user-headers" | cut -d: -f2- | tr -d ' \r')"
+      case ",$scopes," in *,public_repo,*|*,repo,*) ;;
+        *) die "feedback: the token can't open issues: in its settings on GitHub, tick public_repo" ;; esac
+      ;;
   esac
 }
 
@@ -751,5 +794,78 @@ PY
     echo "secrets: set (CLOUDFLARE_WORKERS_TOKEN, CLOUDFLARE_ACCOUNT_ID)"
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name>" ;;
+  feedback-check)
+    online_setup
+    code="$(cf_api GET "/scripts")"
+    [ "$code" = 200 ] || online_refused "$code"
+    echo "online: ok (it can manage Workers in this account)"
+    feedback_token
+    echo "account: $fb_login"
+    echo "token: $fb_kind"
+    sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
+    echo "subdomain: ${sub:-none}"
+    ;;
+
+  feedback-server)
+    name="${1:-}"; online_name "$name"
+    full="${2:-}"; case "$full" in */*) ;; *) die "usage: publish.sh feedback-server <worker> <owner/name> <origins>" ;; esac
+    origins="${3:-}"; [ -n "$origins" ] || die "usage: publish.sh feedback-server <worker> <owner/name> <origins>"
+    # Browsers send an origin as scheme and host only: one with a path or a
+    # slash would pass the check below and then refuse every player.
+    origins="$(printf '%s' "$origins" | tr -d ' ')"
+    IFS=, read -ra list <<< "$origins"
+    for o in "${list[@]}"; do
+      [[ "$o" =~ ^(https?|app)://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
+        || die "feedback: '$o' isn't an origin (scheme and host only, such as https://zeveck.github.io: no path, no slash at the end)"
+    done
+    online_setup
+    feedback_token
+    # The report account must see the repo, and it must be public (GitHub
+    # answers 404 for a private repo it can't see).
+    code="$(curl -s -o "$cf_tmp/repo" -w '%{http_code}' --max-time 30 -H @"$cf_tmp/gh" "${FEEDBACK_GITHUB_API:-https://api.github.com}/repos/$full" < /dev/null)"
+    case "$code" in
+      200) ;;
+      404) die "feedback: $fb_login can't see $full (is it private? reports from the game need a public repo)" ;;
+      *) die "feedback: GitHub answered HTTP $code for $full" ;;
+    esac
+    priv="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("private"))' "$cf_tmp/repo" 2>/dev/null)"
+    [ "$priv" = False ] || die "feedback: $full is private, so reports from the game can't be filed there (they open GitHub instead)"
+    [ "$fb_kind" = classic ] || [ "$fb_login" = "${full%%/*}" ] \
+      || die "feedback: FEEDBACK_GITHUB_TOKEN is a fine-grained token, which can't open issues on $full (owned by ${full%%/*}): make a classic one with public_repo"
+    sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
+    [ -n "$sub" ] || die "feedback: this account has no workers.dev name yet (publish.sh online-subdomain <name>)"
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    dir="$cf_tmp/server"; mkdir -p "$dir"
+    cp "$here/templates/feedback/worker.js" "$dir/worker.js"
+    python3 - "$here/templates/feedback/wrangler.jsonc" "$dir/wrangler.jsonc" "$name" "$full" "$origins" <<'PY'
+import json, sys
+src, out, name, repo, origins = sys.argv[1:]
+t = open(src).read()
+# json.dumps(...)[1:-1]: each value safe inside its JSON string.
+for k, v in (("WORKER_NAME", name), ("GAME_REPO", repo), ("GAME_ORIGINS", origins)):
+    t = t.replace(k, json.dumps(v)[1:-1])
+open(out, "w").write(t)
+PY
+    wr() { (cd "$dir" && CLOUDFLARE_API_TOKEN="$CLOUDFLARE_WORKERS_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" \
+      ${FEEDBACK_WRANGLER:-npx --yes wrangler@4.176.0} "$@"); }
+    wr deploy > "$cf_tmp/deploy.log" 2>&1 \
+      || { tail -5 "$cf_tmp/deploy.log"; die "feedback: the deploy failed (above: Cloudflare's words)"; }
+    printf '%s' "$FEEDBACK_GITHUB_TOKEN" | wr secret put GITHUB_TOKEN > "$cf_tmp/secret.log" 2>&1 \
+      || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the token in the server"; }
+    url="${FEEDBACK_URL:-https://$name.$sub.workers.dev/feedback}"
+    # An empty report from the game's own address: "Title is required" (400)
+    # means it's up, has its token and accepts that address, and files nothing.
+    first="${origins%%,*}"; n=0
+    while :; do
+      code="$(curl -s -o "$cf_tmp/answer" -w '%{http_code}' --max-time 15 -X POST -H "Origin: $first" \
+        -H 'Content-Type: application/json' --data '{}' "$url" < /dev/null)"
+      [ "$code" = 400 ] && break
+      n=$((n + 1)); [ "$n" -ge "${FEEDBACK_TRIES:-12}" ] && die "feedback: the server isn't answering as it should yet (HTTP $code: $(head -c 200 "$cf_tmp/answer"))"
+      sleep "${FEEDBACK_PAUSE:-5}"
+    done
+    echo "account: $fb_login"
+    echo "url: $url"
+    ;;
+
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | feedback-check | feedback-server <worker> <owner/name> <origins>" ;;
 esac

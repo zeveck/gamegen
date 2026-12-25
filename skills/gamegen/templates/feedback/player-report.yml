@@ -1,0 +1,26 @@
+name: Label player reports
+
+# For a gamegen game whose "Report a bug" files reports itself
+# (references/feedback.md): its reports come from the report account
+# (BOT_LOGIN), which isn't a collaborator, so GitHub drops the labels it asks
+# for. This adds them, with the repo's own token, to that account's issues only.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    if: github.event.issue.user.login == 'BOT_LOGIN'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          KIND: ${{ startsWith(github.event.issue.body, '**Type:** Feature') && 'enhancement' || 'bug' }}
+        run: gh issue edit "$NUMBER" --add-label "$KIND" --add-label player-report

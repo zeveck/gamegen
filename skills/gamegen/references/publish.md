@@ -24,6 +24,11 @@ web games and stop.
 Change nothing until the person confirms in step 2. **A game with online
 play** (`Online: yes` in `design/STATUS.md`) also puts its server online:
 follow "Publishing it" in online.md alongside these steps, on either host.
+**A game with "Report a bug"** and `FEEDBACK_GITHUB_TOKEN` set (unless
+`Feedback server: off`), or one whose `<gh-feedback>` has an `endpoint`,
+follows "Publishing it" under "Filing reports from the game" in
+feedback.md the same way: its checks before the confirmation, its sentence
+in it, its deploy in step 3, item 7.
 First, two things that stop publishing before anything else:
 
 - **The game must be in `game/`.** Publishing serves only that folder (it's
@@ -283,6 +288,10 @@ correction: adjust, show the line again, and ask again.
    keep it, and the confirmation and the report warn that only people with
    access can file a report. Only `--feedback off`, or the person saying so,
    takes it out.
+
+   With a report server (feedback.md, "Filing reports from the game"):
+   its steps 5 and 6 here, on the first publish and every update; and when
+   it's off but the game has an `endpoint`, "When it's off" there.
 
    The labels and the check that issues are on come later,
    once the repo exists: right after step 4.1 for a new repo, or before

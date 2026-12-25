@@ -724,7 +724,8 @@ test('--feedback: bundles gh-feedback with link mode, and publishing sets up the
   assert.match(pub, /feedback\.md/);
   assert.match(pub, /ISSUE_TEMPLATE\/bug\.yml/);
   assert.match(ref, /return first thing while\s+`window\.gameReport\?\.isOpen\(\)`/, 'the game ignores its own input while the form is open');
-  assert.match(ref, /button 1\), which calls\s+`window\.gameReport\?\.close\(\)`/, 'a controller player can close the form');
+  assert.match(ref, /`<gh-feedback>` element gets `gamepad`, and the form reads the controller\s+itself/, 'a controller player can use the whole form');
+  assert.match(ref, /keeps tracking button states while the form is open, and skips\s+every action/, 'no press reaches the game while the form is open');
   assert.match(ref, /`window\.gameReport\?\.shown\(\)` \(checked each time they draw/, 'the menus ask each time they draw');
   assert.match(ref, /addInitScript/, 'the play-test sets the repo before every load');
   // Ctrl+Shift+F works even when the game is stuck; report.js's own test covers how.
@@ -916,10 +917,15 @@ test('--bugcheck reports what clears the bar, and changes nothing until asked', 
 });
 
 // report.js in a stand-in page: the plumbing feedback.md relies on.
-function reportPage({ search = '', repo = 'test/test', desktop } = {}) {
+function reportPage({ search = '', repo = 'test/test', desktop, attrs = {} } = {}) {
   const listeners = {}, store = new Map(), opened = [];
-  const form = { attrs: { repo }, isOpen: false, dataset: {}, events: {},
+  const frames = [], pads = [{ buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }];
+  let clock = 1000;
+  // Run the animation frames for ms milliseconds, 16 ms apart.
+  const run = (ms) => { for (let t = 0; t < ms; t += 16) { clock += 16; frames.splice(0).forEach((f) => f(clock)); } };
+  const form = { attrs: { repo, ...attrs }, isOpen: false, dataset: {}, events: {},
     getAttribute(k) { return this.attrs[k] ?? null; },
+    hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = String(v); },
     open() { opened.push('open'); this.isOpen = true; }, close() { this.isOpen = false; },
     addEventListener(t, f) { this.events[t] = f; } };
   const win = {
@@ -928,7 +934,8 @@ function reportPage({ search = '', repo = 'test/test', desktop } = {}) {
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
     document: { getElementById: (id) => (id === 'report' ? form : null), lastModified: 'today',
       createElement: () => ({}), head: { append() {} } },
-    navigator: { userAgent: 'test' }, innerWidth: 800, innerHeight: 600, devicePixelRatio: 2,
+    navigator: { userAgent: 'test', getGamepads: () => pads }, innerWidth: 800, innerHeight: 600, devicePixelRatio: 2,
+    requestAnimationFrame: (f) => frames.push(f),
     URLSearchParams, JSON, String, Promise, desktop, open: () => undefined,
   };
   win.window = win;
@@ -940,8 +947,47 @@ function reportPage({ search = '', repo = 'test/test', desktop } = {}) {
     return e;
   };
   const fire = (t, e) => (listeners[t] || []).forEach((f) => f(e));
-  return { win, form, store, opened, key, fire, api: win.gameReport };
+  return { win, form, store, opened, key, fire, api: win.gameReport, pads, run };
 }
+
+test('report.js: holding the game\'s free controller button for 2 seconds opens the report', () => {
+  const r = reportPage();
+  let paused = 0;
+  r.api.setup({ key: 'tg', padButton: 8, pause: () => paused++ });
+  const select = r.pads[0].buttons[8];
+  select.pressed = true; r.run(1500); select.pressed = false; r.run(100);
+  assert.deepEqual(r.opened, [], 'a short hold does nothing');
+  select.pressed = true; r.run(2100);
+  assert.deepEqual(r.opened, ['open']); assert.equal(paused, 1);
+  r.run(3000);
+  assert.equal(r.opened.length, 1, 'once per hold');
+  r.form.close(); r.run(3000);
+  assert.equal(r.opened.length, 1, 'still held after closing: let go first');
+  select.pressed = false; r.run(50); select.pressed = true; r.run(2100);
+  assert.equal(r.opened.length, 2);
+  // Without padButton, or another button, nothing.
+  const none = reportPage(); none.api.setup({ key: 'tg' });
+  none.pads[0].buttons[8].pressed = true; none.run(3000);
+  assert.deepEqual(none.opened, []);
+  // No repo yet: nothing.
+  const early = reportPage({ repo: '' }); early.api.setup({ key: 'tg', padButton: 8 });
+  early.pads[0].buttons[8].pressed = true; early.run(3000);
+  assert.deepEqual(early.opened, []);
+});
+
+test('report.js: the Speak button stays on the web and goes in the desktop app', () => {
+  const web = reportPage({ attrs: { voice: '' } }); web.api.setup({ key: 'tg' });
+  assert.equal(web.form.hasAttribute('voice'), true);
+  const app = reportPage({ attrs: { voice: '' }, desktop: { platform: 'win32' } }); app.api.setup({ key: 'tg' });
+  assert.equal(app.form.hasAttribute('voice'), false);
+  // With a report server, the desktop app speaks through it instead.
+  const served = reportPage({ attrs: { voice: '', 'voice-server': '' }, desktop: { platform: 'linux' } }); served.api.setup({ key: 'tg' });
+  assert.equal(served.form.hasAttribute('voice'), true);
+  assert.equal(served.form.getAttribute('voice-server'), 'always');
+  const webServed = reportPage({ attrs: { voice: '', 'voice-server': '' } }); webServed.api.setup({ key: 'tg' });
+  assert.equal(webServed.form.getAttribute('voice-server'), '');
+  assert.match(read(`${REFS}/feedback.md`), /template="bug\.yml" voice gamepad\n/);
+});
 
 test('report.js: the shortcut, ?feedback, the snapshot and the details', () => {
   // The shortcut opens the form (pausing first), and stops the F reaching the game.

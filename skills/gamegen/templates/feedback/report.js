@@ -34,6 +34,33 @@
     fb.open?.();
   }, true);
 
+  // Holding the controller's padButton (Select/Back, when the game doesn't use
+  // it) for 2 seconds opens the report too: from anywhere, even mid-level. Read
+  // here, in its own loop, so it works however the game is doing.
+  let padLoop = false, heldSince = 0;
+  function watchPad() {
+    if (padLoop || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    padLoop = true;
+    const tick = (now) => {
+      requestAnimationFrame(tick);
+      const b = hooks.padButton;
+      if (typeof b !== 'number') return;
+      let held = false;
+      try { held = Array.from(navigator.getGamepads() || []).some((p) => p?.buttons?.[b]?.pressed); } catch {}
+      const fb = form();
+      if (!held) { heldSince = 0; return; }
+      // -1: it's opened (or was held while open): nothing more until it's let go.
+      if (heldSince === -1 || !fb?.getAttribute('repo')) return;
+      if (fb.isOpen) { heldSince = -1; return; }
+      if (!heldSince) { heldSince = now; return; }
+      if (now - heldSince < 2000) return;
+      heldSince = -1;
+      call(hooks.pause);
+      fb.open?.();
+    };
+    requestAnimationFrame(tick);
+  }
+
   let wired = false;
   function wire() {
     const fb = form();
@@ -56,6 +83,12 @@
     };
     // In the desktop app window.open returns nothing, which would read as blocked.
     if (window.desktop) fb.openLink = (url) => { window.open(url, '_blank'); return true; };
+    // Electron has the speech API but no service behind it: the report server
+    // writes it down instead, if there is one; with none, no Speak button there.
+    if (window.desktop && fb.hasAttribute('voice')) {
+      if (fb.hasAttribute('voice-server')) fb.setAttribute('voice-server', 'always');
+      else fb.removeAttribute('voice');
+    }
     fb.addEventListener('gh-feedback:open', () => call(hooks.releaseAll));
     // iPhones won't type into a box the page's no-select styles reach.
     const css = document.createElement('style');
@@ -65,11 +98,14 @@
 
   window.gameReport = {
     // game: its name; key: its save-key prefix; visibility: 'on' or 'hidden';
-    // letter: the shortcut's letter if not F; state(): the debug hook's state;
+    // letter: the shortcut's letter if not F; padButton: the controller button
+    // (standard numbering, 8 for Select/Back) whose 2-second hold opens it, only
+    // one the game doesn't use; state(): the debug hook's state;
     // pause(): pause the usual way (taking the snapshot); grab(): a Promise of
     // the play canvas as a PNG Blob; releaseAll(): let go of held input.
     setup(o = {}) {
       Object.assign(hooks, o);
+      if (typeof hooks.padButton === 'number') watchPad();
       const key = `${hooks.key || 'game'}-feedback`;
       const q = new URLSearchParams(location.search);
       if (q.has('feedback')) {

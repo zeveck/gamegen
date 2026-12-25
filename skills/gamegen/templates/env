@@ -52,3 +52,14 @@ MESHY_API_KEY=
 # Zone policy to the same token for that domain: Zone: Read and DNS: Edit.
 # CLOUDFLARE_API_TOKEN=
 # CLOUDFLARE_ACCOUNT_ID=
+
+# Optional: anything your games run on a server (online play with --online,
+# and bug reports filed by the game itself). A Cloudflare API token with
+# Workers Scripts: Edit, for your account (the same account ID as above).
+# CLOUDFLARE_WORKERS_TOKEN=
+
+# Optional: "Report a bug" files players' reports itself, so they need no
+# GitHub account. A classic GitHub token with only public_repo, from the
+# account reports should come from (one made for it keeps your name off
+# them; don't add it to your repos). The README says how.
+# FEEDBACK_GITHUB_TOKEN=
