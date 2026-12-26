@@ -290,7 +290,7 @@ correction: adjust, show the line again, and ask again.
    takes it out.
 
    With a report server (feedback.md, "Filing reports from the game"):
-   its steps 5 and 6 here, on the first publish and every update; and when
+   its steps 4 and 5 here, on the first publish and every update; and when
    it's off but the game has an `endpoint`, "When it's off" there.
 
    The labels and the check that issues are on come later,

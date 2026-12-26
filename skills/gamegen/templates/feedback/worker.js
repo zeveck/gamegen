@@ -4,13 +4,13 @@
 //   2. Set ALLOWED_ORIGINS to your site's origin (not "*" in production!)
 //   3. npx wrangler secret put GITHUB_TOKEN
 //   4. npx wrangler deploy
+// One worker for many repos: instead of GITHUB_REPO, set ALLOWED_REPOS to the
+// repos (owner/name, comma-separated) it may file in; each report names its repo
+// (the component sends it), and only those are accepted.
 // Optional: a REPORTS rate-limit binding (see wrangler.toml) caps reports per address.
 // Optional: a SHOTS Durable Object binding (see wrangler.toml) keeps the screenshot a
 // page sends (with send-screenshot) and shows it in the issue, served from /shot/<id>.
 // Without it, a screenshot sent is left out and the report still goes.
-// Optional: an AI binding (Workers AI) turns recordings sent to /transcribe into text
-// (voice-server), with a VOICE rate-limit binding to cap them per address, and
-// (with SHOTS) a daily total of VOICE_PER_DAY recordings.
 
 const TYPE_LABELS = { bug: 'bug', feature: 'enhancement', question: 'question', ui: 'ui', docs: 'documentation', performance: 'performance' };
 const TYPE_DISPLAY = { bug: 'Bug', feature: 'Feature Request', question: 'Question', ui: 'UI', docs: 'Documentation', performance: 'Performance' };
@@ -59,60 +59,10 @@ async function readCapped(request, cap) {
   return out;
 }
 
-// Speaking a report where the browser can't turn speech into text (voice-server):
-// the recording goes to /transcribe, and Workers AI's Whisper writes it down.
-const MAX_AUDIO_BYTES = 1_000_000;   // a minute of speech is well under this
-const VOICE_PER_DAY = 300;           // recordings a day in all, so nobody can run up the bill (VOICE_PER_DAY overrides)
-const AUDIO_TYPES = /^audio\/(webm|ogg|mp4|mpeg|x-m4a|aac|wav)$/;
-
-async function transcribe(request, env, url, origin, cors) {
-  if (!env.AI) return json({ error: 'Not found' }, 404, cors);
-  if (!originAllowed(origin, env)) return json({ error: 'Origin not allowed' }, 403, cors);
-  if (env.VOICE) {
-    let ok = true;
-    try { ({ success: ok } = await env.VOICE.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' })); } catch { /* never blocks */ }
-    if (!ok) return json({ error: 'Too many recordings from here just now. Try again in a minute.' }, 429, cors);
-  }
-  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
-  if (!AUDIO_TYPES.test(type)) return json({ error: 'Send the recording as audio (webm, ogg, mp4 or wav)' }, 415, cors);
-  if (Number(request.headers.get('Content-Length')) > MAX_AUDIO_BYTES) return json({ error: 'Recording too long' }, 413, cors);
-  const audio = await readCapped(request, MAX_AUDIO_BYTES);
-  if (audio === null) return json({ error: 'Recording too long' }, 413, cors);
-  if (!audio.length) return json({ text: '' }, 200, cors);
-  // A daily total, kept in the SHOTS storage when there is one: past it, speaking
-  // stops until tomorrow (UTC), whoever's sending.
-  if (env.SHOTS) {
-    let n = 0;
-    try {
-      const day = new Date().toISOString().slice(0, 10);
-      n = Number(await (await env.SHOTS.get(env.SHOTS.idFromName('voice-' + day)).fetch('https://shot/count', { method: 'POST' })).text());
-    } catch { /* never blocks */ }
-    if (n > (Number(env.VOICE_PER_DAY) || VOICE_PER_DAY))
-      return json({ error: 'Speaking has been used a lot today: type it instead.' }, 503, cors);
-  }
-  const lang = /^[a-z]{2}\b/i.exec(url.searchParams.get('lang') || '')?.[0].toLowerCase();
-  let result;
-  try {
-    // The bytes go as they are (no re-encoding), with their type.
-    result = await env.AI.run('@cf/openai/whisper-large-v3-turbo',
-      { audio: { body: new Response(audio).body, contentType: type }, ...(lang ? { language: lang } : {}) });
-  } catch {
-    // Past the account's daily allowance, or the model unavailable: say so plainly.
-    return json({ error: 'Speaking isn\'t available right now: type it instead.' }, 503, cors);
-  }
-  return json({ text: typeof result?.text === 'string' ? result.text.trim().slice(0, 2000) : '' }, 200, cors);
-}
-
 /** One screenshot, kept in its own Durable Object (SQLite storage). */
 export class Shots {
   constructor(state) { this.storage = state.storage; }
   async fetch(request) {
-    // A day's count of recordings (one object per day, by name), for the daily cap.
-    if (new URL(request.url).pathname === '/count') {
-      const n = ((await this.storage.get('n')) || 0) + 1;
-      await this.storage.put('n', n);
-      return new Response(String(n));
-    }
     if (request.method === 'PUT') {
       await this.storage.put('shot', { bytes: await request.arrayBuffer(), type: request.headers.get('Content-Type') });
       return new Response(null, { status: 204 });
@@ -195,10 +145,9 @@ export default {
       } });
     }
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, cors);
-    if (url.pathname === '/transcribe') return transcribe(request, env, url, origin, cors);
     if (url.pathname !== '/' && url.pathname !== '/feedback') return json({ error: 'Not found' }, 404, cors);
     if (!originAllowed(origin, env)) return json({ error: 'Origin not allowed' }, 403, cors);
-    if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json({ error: 'Server misconfigured' }, 500, cors);
+    if (!env.GITHUB_TOKEN || !(env.GITHUB_REPO || env.ALLOWED_REPOS)) return json({ error: 'Server misconfigured' }, 500, cors);
     if (env.REPORTS) {
       const key = request.headers.get('CF-Connecting-IP') || 'unknown';
       let ok = true;
@@ -206,8 +155,6 @@ export default {
       if (!ok) return json({ error: 'Too many reports from here just now. Try again in a minute.' }, 429, cors);
     }
 
-    // Normalize GITHUB_REPO — accept full URL or owner/repo
-    const repo = env.GITHUB_REPO.replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/\/$/, '');
 
     const tooBig = () => json({ error: 'Report too large' }, 413, cors);
     // A report is JSON; with a screenshot, it's a form: the JSON as "report"
@@ -234,6 +181,18 @@ export default {
     let body;
     try { body = JSON.parse(text); } catch { return json({ error: 'Invalid JSON' }, 400, cors); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Body must be a JSON object' }, 400, cors);
+
+    // Which repo: GITHUB_REPO, or (with ALLOWED_REPOS) the report's own, if it's listed.
+    const normal = (r) => String(r).trim().replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/\/$/, '');
+    let repo;
+    if (env.ALLOWED_REPOS) {
+      repo = typeof body.repo === 'string' ? normal(body.repo) : '';
+      const allowed = env.ALLOWED_REPOS.split(',').map(r => normal(r).toLowerCase()).filter(Boolean);
+      if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) || !allowed.includes(repo.toLowerCase()))
+        return json({ error: 'This server doesn\'t file reports for that repository' }, 403, cors);
+    } else {
+      repo = normal(env.GITHUB_REPO);
+    }
 
     if (!body.title || typeof body.title !== 'string' || !body.title.trim().length) return json({ error: 'Title is required' }, 400, cors);
     if (body.title.length > 120) return json({ error: 'Title must be 120 characters or fewer' }, 400, cors);
@@ -301,7 +260,7 @@ export default {
     }
 
     const errors = { 401: 'GitHub token invalid or expired', 403: 'GitHub rate limit exceeded or insufficient permissions',
-      404: 'Repository not found — check GITHUB_REPO', 422: 'GitHub rejected the issue — check labels and repo settings' };
+      404: 'Repository not found (or private) — check the repo', 422: 'GitHub rejected the issue — check labels and repo settings' };
     return json({ error: errors[ghRes.status] || 'GitHub API error' }, errors[ghRes.status] ? ghRes.status : 502, cors);
   },
 };

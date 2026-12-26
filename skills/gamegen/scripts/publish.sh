@@ -86,18 +86,20 @@
 set -u
 #
 # Reports filed by the game itself (`Feedback server`, references/feedback.md):
-# a Cloudflare Worker, <worker>.<subdomain>.workers.dev, runs gh-feedback's
-# worker.js with the report account's GitHub token (FEEDBACK_GITHUB_TOKEN,
-# never printed) as its secret. Same Workers token and account as online play.
+# one Cloudflare Worker for all the account's games, gamegen-feedback.<subdomain>
+# .workers.dev, runs gh-feedback's worker.js with the report account's GitHub
+# token (FEEDBACK_GITHUB_TOKEN, never printed) as its secret, for the game repos
+# in its ALLOWED_REPOS. Same Workers token and account as online play.
 #
 #   publish.sh feedback-check              do both keys work? prints the report
 #                                          account's GitHub name and its token's
 #                                          kind. Read-only
-#   publish.sh feedback-server <worker> <owner/name> <origins>
-#                                          deploy (or update) the report server
-#                                          for that repo, from those origins
-#                                          (comma-separated), store the token,
-#                                          and check it answers; prints its url
+#   publish.sh feedback-server <owner/name>
+#                                          deploy (or update) the one report
+#                                          server, adding that repo to the
+#                                          ones it files in, store the
+#                                          token, and check it answers for that
+#                                          repo; prints its url
 
 die() { echo "$1"; exit 1; }
 
@@ -804,20 +806,17 @@ PY
     echo "token: $fb_kind"
     sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
     echo "subdomain: ${sub:-none}"
+    # The one report server: there already (gamegen's), not yet, or someone else's.
+    code="$(cf_api GET "/scripts/gamegen-feedback/settings")"
+    case "$code" in
+      200) if grep -q '"GAMEGEN_FEEDBACK"' "$cf_tmp/body"; then echo "server: set up"; else echo "server: taken (a Worker called gamegen-feedback that isn't gamegen's)"; fi ;;
+      404) echo "server: not yet" ;;
+      *) online_refused "$code" ;;
+    esac
     ;;
 
   feedback-server)
-    name="${1:-}"; online_name "$name"
-    full="${2:-}"; case "$full" in */*) ;; *) die "usage: publish.sh feedback-server <worker> <owner/name> <origins>" ;; esac
-    origins="${3:-}"; [ -n "$origins" ] || die "usage: publish.sh feedback-server <worker> <owner/name> <origins>"
-    # Browsers send an origin as scheme and host only: one with a path or a
-    # slash would pass the check below and then refuse every player.
-    origins="$(printf '%s' "$origins" | tr -d ' ')"
-    IFS=, read -ra list <<< "$origins"
-    for o in "${list[@]}"; do
-      [[ "$o" =~ ^(https?|app)://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
-        || die "feedback: '$o' isn't an origin (scheme and host only, such as https://zeveck.github.io: no path, no slash at the end)"
-    done
+    full="${1:-}"; case "$full" in */*) ;; *) die "usage: publish.sh feedback-server <owner/name>" ;; esac
     online_setup
     feedback_token
     # The report account must see the repo, and it must be public (GitHub
@@ -830,19 +829,44 @@ PY
     esac
     priv="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("private"))' "$cf_tmp/repo" 2>/dev/null)"
     [ "$priv" = False ] || die "feedback: $full is private, so reports from the game can't be filed there (they open GitHub instead)"
-    [ "$fb_kind" = classic ] || [ "$fb_login" = "${full%%/*}" ] \
-      || die "feedback: FEEDBACK_GITHUB_TOKEN is a fine-grained token, which can't open issues on $full (owned by ${full%%/*}): make a classic one with public_repo"
+    owner="${full%%/*}"
+    [ "$fb_kind" = classic ] || [ "$fb_login" = "$owner" ] \
+      || die "feedback: FEEDBACK_GITHUB_TOKEN is a fine-grained token, which can't open issues on $full (owned by $owner): make a classic one with public_repo"
     sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
     [ -n "$sub" ] || die "feedback: this account has no workers.dev name yet (publish.sh online-subdomain <name>)"
+    # One server for all the account's games. If it's there, it must be gamegen's
+    # (its GAMEGEN_FEEDBACK setting), and it keeps the repos it already files in.
+    name=gamegen-feedback
+    code="$(cf_api GET "/scripts/$name/settings")"
+    repos="$full"
+    case "$code" in
+      200)
+        info="$(python3 - "$cf_tmp/body" <<'PY'
+import json, sys
+try:
+    b = {x.get("name"): x.get("text", "") for x in (json.load(open(sys.argv[1])).get("result") or {}).get("bindings") or []}
+except Exception:
+    b = {}
+# One line: "ours <repos>" or "other" (the repos may be empty).
+print("ours " + (b.get("ALLOWED_REPOS") or "") if "GAMEGEN_FEEDBACK" in b else "other")
+PY
+)"
+        case "$info" in "ours "*|ours) ;; *)
+          die "feedback: a Worker called $name is already in this Cloudflare account and isn't gamegen's, so it was left alone (rename or delete it in the dashboard, Workers & Pages)" ;; esac
+        repos="$(printf '%s,%s' "${info#ours}" "$full" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$' | awk '!seen[tolower($0)]++' | paste -sd, -)"
+        ;;
+      404) ;;
+      *) online_refused "$code" ;;
+    esac
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     dir="$cf_tmp/server"; mkdir -p "$dir"
     cp "$here/templates/feedback/worker.js" "$dir/worker.js"
-    python3 - "$here/templates/feedback/wrangler.jsonc" "$dir/wrangler.jsonc" "$name" "$full" "$origins" <<'PY'
+    python3 - "$here/templates/feedback/wrangler.jsonc" "$dir/wrangler.jsonc" "$name" "$repos" <<'PY'
 import json, sys
-src, out, name, repo, origins = sys.argv[1:]
+src, out, name, repos = sys.argv[1:]
 t = open(src).read()
 # json.dumps(...)[1:-1]: each value safe inside its JSON string.
-for k, v in (("WORKER_NAME", name), ("GAME_REPO", repo), ("GAME_ORIGINS", origins)):
+for k, v in (("WORKER_NAME", name), ("GAME_REPOS", repos)):
     t = t.replace(k, json.dumps(v)[1:-1])
 open(out, "w").write(t)
 PY
@@ -853,19 +877,24 @@ PY
     printf '%s' "$FEEDBACK_GITHUB_TOKEN" | wr secret put GITHUB_TOKEN > "$cf_tmp/secret.log" 2>&1 \
       || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the token in the server"; }
     url="${FEEDBACK_URL:-https://$name.$sub.workers.dev/feedback}"
-    # An empty report from the game's own address: "Title is required" (400)
-    # means it's up, has its token and accepts that address, and files nothing.
-    first="${origins%%,*}"; n=0
+    # An empty report for this repo: "Title is required" (400) means it's up,
+    # has its token and takes this repo, and files nothing.
+    body="$(python3 -c 'import json,sys; print(json.dumps({"repo": sys.argv[1]}))' "$full")"
+    n=0
     while :; do
-      code="$(curl -s -o "$cf_tmp/answer" -w '%{http_code}' --max-time 15 -X POST -H "Origin: $first" \
-        -H 'Content-Type: application/json' --data '{}' "$url" < /dev/null)"
+      code="$(curl -s -o "$cf_tmp/answer" -w '%{http_code}' --max-time 15 -X POST \
+        -H 'Content-Type: application/json' --data "$body" "$url" < /dev/null)"
       [ "$code" = 400 ] && break
+      # 403 (the new repo not reached every Cloudflare location yet) or 429
+      # (these checks hitting its own limit): wait longer.
       n=$((n + 1)); [ "$n" -ge "${FEEDBACK_TRIES:-12}" ] && die "feedback: the server isn't answering as it should yet (HTTP $code: $(head -c 200 "$cf_tmp/answer"))"
+      [ "$code" = 429 ] && sleep "${FEEDBACK_PAUSE:-12}"
       sleep "${FEEDBACK_PAUSE:-5}"
     done
     echo "account: $fb_login"
+    echo "repos: $repos"
     echo "url: $url"
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | feedback-check | feedback-server <worker> <owner/name> <origins>" ;;
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | feedback-check | feedback-server <owner/name>" ;;
 esac

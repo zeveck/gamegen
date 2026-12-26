@@ -245,11 +245,11 @@ is set up), and the button appears once the game is published.
 
 **Reports without a GitHub account.** With `--feedback`, the game can file
 players' reports itself: they press Send, and it's an issue in the game's
-repo, with a screenshot, with no GitHub account and no new tab. It goes through a small
-server in your Cloudflare account (free), which holds a GitHub token, so
-the token is never in the game.
+repo, with a screenshot, with no GitHub account and no new tab. It goes through one small
+server in your Cloudflare account (free), shared by all your games, which
+holds a GitHub token, so the token is never in a game.
 
-The Speak button then works in Firefox and the desktop apps too. It's on for every game with "Report a bug" once you've set it up, once,
+It's on for every game with "Report a bug" once you've set it up, once,
 in `.env` (the README's "Reports without a GitHub account" says how):
 
 ```

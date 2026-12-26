@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.26
+
+- Reports filed by the game now go through one server for all your games,
+  instead of one per game: set up the first time you publish a game with
+  it, and a new token reaches every game by publishing any one of them.
+- Speak is only in browsers that turn speech into text themselves (Chrome,
+  Edge, Safari). Recording speech and sending it to the server, for
+  Firefox and the desktop apps, is gone: it was more than was asked for
+  (#86).
+
 ## v2026.12.25.2
 
 - New: `--feedback-server`. "Report a bug" can file players' reports itself,

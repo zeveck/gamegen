@@ -83,12 +83,8 @@
     };
     // In the desktop app window.open returns nothing, which would read as blocked.
     if (window.desktop) fb.openLink = (url) => { window.open(url, '_blank'); return true; };
-    // Electron has the speech API but no service behind it: the report server
-    // writes it down instead, if there is one; with none, no Speak button there.
-    if (window.desktop && fb.hasAttribute('voice')) {
-      if (fb.hasAttribute('voice-server')) fb.setAttribute('voice-server', 'always');
-      else fb.removeAttribute('voice');
-    }
+    // Electron has the speech API but no service behind it, so no Speak button there.
+    if (window.desktop && fb.hasAttribute('voice')) fb.removeAttribute('voice');
     fb.addEventListener('gh-feedback:open', () => call(hooks.releaseAll));
     // iPhones won't type into a box the page's no-select styles reach.
     const css = document.createElement('style');

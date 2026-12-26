@@ -980,12 +980,7 @@ test('report.js: the Speak button stays on the web and goes in the desktop app',
   assert.equal(web.form.hasAttribute('voice'), true);
   const app = reportPage({ attrs: { voice: '' }, desktop: { platform: 'win32' } }); app.api.setup({ key: 'tg' });
   assert.equal(app.form.hasAttribute('voice'), false);
-  // With a report server, the desktop app speaks through it instead.
-  const served = reportPage({ attrs: { voice: '', 'voice-server': '' }, desktop: { platform: 'linux' } }); served.api.setup({ key: 'tg' });
-  assert.equal(served.form.hasAttribute('voice'), true);
-  assert.equal(served.form.getAttribute('voice-server'), 'always');
-  const webServed = reportPage({ attrs: { voice: '', 'voice-server': '' } }); webServed.api.setup({ key: 'tg' });
-  assert.equal(webServed.form.getAttribute('voice-server'), '');
+
   assert.match(read(`${REFS}/feedback.md`), /template="bug\.yml" voice gamepad\n/);
 });
 

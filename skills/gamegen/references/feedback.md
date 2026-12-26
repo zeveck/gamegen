@@ -63,13 +63,10 @@ and add the element once, at the end of `<body>`:
 - `gamepad`: only for a game with controller support (below).
 - `voice`: a **Speak** button, so the player can say what went wrong
   instead of typing it; the words fill the description, and the title
-  from the first sentence. It uses the browser's speech-to-text (Chrome,
-  Edge, Safari; the form says the browser may send the audio to its
-  maker). Where the browser can't (Firefox, the desktop app), the button
-  is there only with a report server (`voice-server`, set when publishing:
-  "Filing reports from the game"), which writes the recording down; with
-  none, `report.js` takes it off in the desktop app, and Firefox shows no
-  button.
+  from the first sentence. It uses the browser's own speech-to-text, so
+  it's there in Chrome, Edge and Safari (the form says the browser may
+  send the audio to its maker), and not in Firefox; in the desktop app
+  `report.js` takes it off (Electron can't use it).
 - `data-optional`: the game plays without the form, so if the host refuses
   it the page isn't loaded again for it ("Files the host refuses" in
   web-target.md). `report.js` stays required: the game calls it.
@@ -226,28 +223,20 @@ runs keep it (`--feedback-server` alone takes that line out again).
 `--feedback-server` on a game without the token says what to set up
 (README.md, "Reports without a GitHub account").
 
-- **How it works:** a small Cloudflare Worker per game
-  (`<repo>-feedback.<subdomain>.workers.dev`) runs gh-feedback's
+- **How it works:** one small Cloudflare Worker serves all of the person's
+  games: `gamegen-feedback.<subdomain>.workers.dev`, in their Cloudflare
+  account, set up the first time a game needs it. It runs gh-feedback's
   `worker.js` (`${CLAUDE_SKILL_DIR}/templates/feedback/worker.js`, an
-  unchanged copy, named in `SOURCE`) and files the issue with the report
-  account's token, stored only as the Worker's secret: never in the game,
-  the repo or a command line. It keeps the screenshot (in a small Durable
-  Object, at an address nobody can guess) and shows it in the issue. It
-  answers only the game's own pages in a browser, at most 5 reports a
-  minute from one address, and clips long details to fit. A program can
-  still send reports to it, so anyone can: if spam comes, deleting the
-  Worker (or the token) stops it.
-- **Speaking where the browser can't:** in Firefox and the desktop app
-  (and browsers like Brave whose own speech service never answers), Speak
-  records what the player says (at most a minute) and the Worker turns it
-  into text with Cloudflare's Whisper (Workers AI). The account's free
-  daily allowance covers about 200 minutes of speech: past it, a free
-  account's speaking stops until the next day (the form says to type
-  instead), and a paid one is billed, about a twentieth of a cent a minute
-  (pennies a day). At most 10 recordings a minute from one address and 300
-  a day in all, so a stranger sending recordings with a program can cost a
-  paid account a few dollars a day at the very worst; the README says so. The form says the recording
-  is sent to the game's server.
+  unchanged copy, named in `SOURCE`) and files each report in the repo the
+  game names, but only in the games' own repos (`ALLOWED_REPOS`: each game
+  published with it adds its repo, and no other repo is accepted), with the
+  report account's token, stored only as the Worker's secret: never in the
+  game, the repo or a command line. It keeps the screenshot (in a small
+  Durable Object, at an address nobody can guess) and shows it in the
+  issue. At most 5 reports a minute from one address, and long details are
+  clipped to fit. Anyone can send reports to it with a program (that's
+  the point: players have no account): if spam comes, deleting the token
+  on GitHub stops it at once, for every game.
 - **The report account:** reports show as filed by whichever GitHub account
   the token belongs to: one made for it ("gamefeedback") so they don't show
   the developer's name, or the developer's own. It's never added to the
@@ -267,9 +256,9 @@ runs keep it (`--feedback-server` alone takes that line out again).
   private repo, the game stays on link mode, and the confirmation and the
   report say why.
 - **Players are anonymous:** there's no one to reply to, and anyone can
-  send one. Each issue ends "Filed from <address> via gh-feedback", and
-  `--fix` treats these as filed by someone else (change.md), whoever's
-  account filed them: they wait for the developer's OK.
+  send one. Each issue ends "Filed via gh-feedback", and `--fix` treats
+  these as filed by someone else (change.md), whoever's account filed
+  them: they wait for the developer's OK.
 
 Nothing changes in the game while it's made: the element has no
 `endpoint` until publishing, so it's in link mode, and with `repo` empty
@@ -290,53 +279,45 @@ the button isn't shown.
    a fine-grained token works only when that account owns the repo: if it
    doesn't, say so (a classic token with `public_repo` is needed) and offer
    links instead. `subdomain: none`: choose the account's workers.dev name
-   first, as online.md's step 2 says.
+   first, as online.md's step 2 says. `server: taken`: a Worker of theirs
+   is already called `gamegen-feedback` and isn't gamegen's; say so and
+   publish with links (never touch it).
 2. **Public or private.** From step 1.5: a private repo stays on link mode
    (above), and nothing below happens.
-3. **The Worker's name:** `<repo>-feedback`, in lower case. If the game's
-   `<gh-feedback>` already has an `endpoint`, it's that Worker's name, being
-   updated. Otherwise `publish.sh online-worker <repo>-feedback`, and use
-   the free name it gives (a taken one is someone else's Worker: never
-   reuse it). If the repo's name can't make one (it says why), use a
-   shorter lower-case one, with only letters, digits and dashes.
-4. **Confirm** with the rest of the publish (step 2), in a sentence: "Players'
-   bug reports go straight into the repo's issues, with a screenshot, filed
-   by <account>, through a small server in your Cloudflare account (free),
-   so they don't need a GitHub account." On an update, say so only when it
-   changes: switching on, a new account, or switching off.
+3. **Confirm** with the rest of the publish (step 2). When `feedback-check`
+   said `server: not yet`: "Players' bug reports go straight into the repo's
+   issues, with a screenshot, filed by <account>, through one small server
+   in your Cloudflare account (free) that all your games share, so players
+   don't need a GitHub account." When it's set up, and the game is switching
+   on, or the report account changed: "…through your games' report server,
+   filed by <account>." On an update that changes nothing about it, say
+   nothing.
 
 **Then, in step 3, item 7:**
 
-5. **Deploy:** `publish.sh feedback-server <worker> <owner>/<repo>
-   <origins>`, where `<origins>` is the game's addresses as origins (scheme
-   and host only: `https://pp3.synapticnoise.com,https://zeveck.github.io`,
-   or its `pages.dev` one), plus `app://game` for its desktop app,
-   comma-separated. It checks the report account can see the repo and that
-   it's public, deploys the Worker, stores the token, checks the Worker
-   answers from the game's address (without filing anything), and prints
-   `url:`. If it fails, say why (it prints the reason) and offer to publish
-   with links instead.
-6. **Into the game:** `endpoint="<url>"`, `send-screenshot` and
-   `voice-server` on the `<gh-feedback>` element (with `repo`, as now), and the labeling workflow
+4. **The server:** `publish.sh feedback-server <owner>/<repo>`. It checks
+   the report account can see the repo and that it's public, deploys (or
+   updates) the one server, adding this repo to the ones it files in,
+   stores the token, checks it answers for this repo (without
+   filing anything), and prints `url:`. If it fails, say why (it prints the
+   reason) and offer to publish with links instead.
+5. **Into the game:** `endpoint="<url>"` and `send-screenshot` on the
+   `<gh-feedback>` element (with `repo`, as now), and the labeling workflow
    copied to `.github/workflows/player-report.yml` with `BOT_LOGIN` set to
    the account name. The issue form (`bug.yml`) is copied as always.
 
-On every update, do all six again (with the same Worker name): the
-addresses may have changed, and so may the token, its account (`BOT_LOGIN`)
-or gamegen's copy of the worker. It's quick, and nothing is lost: the
-screenshots stay where they are.
+On every publish of a game with it on, do these again: it's quick, and it
+keeps the one server on gamegen's current worker and the current token,
+for every game at once.
 
 **When it's off** (`Feedback server: off`, `--feedback off`, no token any
 more, or the repo turned private), and the game has an `endpoint`: remove
-it, `send-screenshot`, `voice-server` and `player-report.yml`, so the game is back on
-links. gamegen never deletes the Worker: the report says it can be deleted
-in the Cloudflare dashboard (Workers & Pages), by name, once the old
-reports' screenshots aren't needed (they go with it).
+it, `send-screenshot` and `player-report.yml`, so the game is back on
+links. Never delete or change the server: other games use it.
 
-**When the token expires or is replaced,** every game's reports stop
-until it's published again ("GitHub token invalid or expired" in the
-form): the report after a publish that found a new token says so, and that
-each game with a report server needs `/gamegen --publish` once.
+**When the token is replaced** (after an expiry, or after spam): put the
+new one in `.env` and publish any one game: the server gets it, and every
+game's reports work again.
 
 ## Play-testing it
 
@@ -372,8 +353,8 @@ each game with a report server needs `/gamegen --publish` once.
    the details (game, address, state, errors). The form says the screenshot
    is copied.
 
-   With a report server, test it too, in a load of its own: set `endpoint`,
-   `send-screenshot` and `voice-server` as well, in the init script
+   With a report server, test it too, in a load of its own: set `endpoint`
+   and `send-screenshot` as well, in the init script
    (`setAttribute('endpoint', 'https://report.test/feedback')`), and answer
    it with `page.route('https://report.test/**', …)`: 201 with
    `{"issueNumber": 7, "issueUrl": "https://github.com/test/test/issues/7"}`.
@@ -405,15 +386,6 @@ each game with a report server needs `/gamegen --publish` once.
    words: `__rec.onresult({ results: [Object.assign([{ transcript: 'I fell through the floor. Near the tree.' }], { isFinal: true })] })`.
    The description shows them, the title says "I fell through the floor",
    and the game didn't move while it listened. Press Stop, then send it.
-   With a report server, also through it, in its load: no speech-to-text
-   (`delete window.SpeechRecognition; delete window.webkitSpeechRecognition`),
-   a pretend microphone (`MediaDevices.prototype.getUserMedia = async () =>
-   ({ getTracks: () => [{ stop() {} }] })`) and recorder (`window.MediaRecorder
-   = class { static isTypeSupported() { return true; } constructor() { this.state = 'inactive'; }
-   start() { this.state = 'recording'; }
-   stop() { this.state = 'inactive'; setTimeout(() => { this.ondataavailable?.({ data: new Blob(['a'], { type: 'audio/webm' }) }); this.onstop?.(); }) } }`),
-   and `https://report.test/transcribe**` answered with
-   `{"text": "Stuck on the ladder."}`: Speak, Stop, and the words appear.
 8. For `hidden`: load without `?feedback` in a fresh browser (run step 2's
    init script in the new session too): no button,
    but the shortcut still opens the form. With `?feedback`: button. Again
