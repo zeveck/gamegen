@@ -1075,13 +1075,13 @@ test('art-sheet.py builds the page from a manifest, and lists missing files', { 
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const script = join(ROOT, 'skills/gamegen/scripts/art-sheet.py');
   const py = (code) => spawnSync('python3', ['-c', code], { cwd: dir });
-  py("from PIL import Image\nfor i,c in enumerate(['red','blue']): Image.new('RGBA',(64,64),c).save(f'f{i}.png')\nImage.new('RGB',(2000,1000),'green').save('bg.jpg')");
+  py("from PIL import Image\nfor i,c in enumerate(['red','blue']): Image.new('RGBA',(64,64),c).save(f'f{i}.png')\nImage.new('RGB',(2000,1000),'green').save('bg.jpg')\ns=Image.new('RGBA',(120,20),'red'); s.paste('blue',(40,0,80,20)); s.save('strip.png')");
   writeFileSync(join(dir, 'song.mp3'), 'ID3');
   mkdirSync(join(dir, '.gamegen/art-sheet'), { recursive: true });
   mkdirSync(join(dir, 'game/audio'), { recursive: true });
   writeFileSync(join(dir, 'game/audio/keep.mp3'), 'ID3');
   writeFileSync(join(dir, '.gamegen/art-sheet/manifest.json'), JSON.stringify({ title: 'Test <Game>: The Art', colors: { accent: 'red}</style><script>alert(1)</script>', bg: '#123' }, hero: { file: 'bg.jpg', alt: 'A field' },
-    sections: [{ title: 'Cast', kind: 'cards', items: [{ file: 'f0.png', name: 'Red', caption: 'You', mark: true }, { frames: ['f0.png', 'f1.png'], name: 'Blink' }] },
+    sections: [{ title: 'Cast', kind: 'cards', items: [{ file: 'f0.png', name: 'Red', caption: 'You', mark: true }, { frames: ['f0.png', 'f1.png'], name: 'Blink' }, { strip: 'strip.png', count: 3, name: 'Walk' }, { strip: 'strip.png', count: 5, columns: 3, name: 'Grid' }] },
       { title: 'Music', kind: 'audio', items: [{ file: 'song.mp3', name: 'Theme' }] }, { title: 'Colours', kind: 'colors', items: [{ color: '#ff0000', name: 'Red' }, { color: 'red;background:url(https://x)', name: 'Bad' }] }] }));
   const r = spawnSync('python3', [script, '.gamegen/art-sheet/manifest.json'], { cwd: dir, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -1095,6 +1095,12 @@ test('art-sheet.py builds the page from a manifest, and lists missing files', { 
   assert.match(page, /<h1>Test &lt;Game&gt;: The Art<\/h1>/, 'text is escaped');
   assert.match(page, /<img src="img\/bg\.jpg" alt="A field" width="1400" height="700">/, 'the key art is resized');
   assert.match(page, /img\/f0-2\.gif|img\/f0\.gif/, 'frames become an animation');
+  // A sprite strip is cut into its frames (#98), and one that can't be is said.
+  const gif = spawnSync('python3', ['-c', "from PIL import Image\nfor f in ('strip', 'strip-2'):\n i = Image.open(f'.gamegen/art-sheet/img/{f}.gif'); i.seek(1); print(i.n_frames, i.size, i.convert('RGB').getpixel((5, 5)))"], { cwd: dir, encoding: 'utf8' });
+  assert.equal(gif.stdout, '3 (40, 20) (0, 0, 255)\n4 (40, 10) (0, 0, 255)\n', gif.stderr); // (two of the five are alike, side by side)
+  mkdirSync(join(dir, '.gamegen/uneven'));
+  writeFileSync(join(dir, '.gamegen/uneven/manifest.json'), JSON.stringify({ sections: [{ items: [{ strip: 'strip.png', count: 7 }] }] }));
+  assert.match(spawnSync('python3', [script, '.gamegen/uneven/manifest.json'], { cwd: dir, encoding: 'utf8' }).stderr, /strip\.png: 120x20 doesn't divide into 7 frames/);
   assert.match(page, /<audio controls preload="none" aria-label="Theme" src="audio\/song\.mp3">/);
   // What the sheet leaves out of game/assets is listed, not silently skipped (#68).
   assert.doesNotMatch(r.stdout, /aren't on the sheet/);
@@ -1368,6 +1374,19 @@ test('--controls: players change keys and buttons; menus can never be locked out
     return page.window.gameControls.setup({ key: 's', actions: { jump: { keys: ['Space'], pad: [0] }, talk: { keys: ['KeyE'], pad: [0] }, fire: { keys: ['KeyX'], pad: [2] } } }); };
   assert.equal(shared().bindKey('fire', 0, 'KeyC'), null);
   assert.deepEqual(shared().keys('fire'), ['KeyC']);
+  // M (mute) and the F-keys (#98): refused now; one chosen before goes, and the player's other choices stay.
+  store.clear();
+  c = load();
+  assert.deepEqual([c.bindKey('fire', 0, 'KeyM'), c.bindKey('fire', 1, 'F5'), c.bindKey('fire', 0, 'KeyF')], [false, false, null]);
+  store.set('g-controls', JSON.stringify({ jump: { keys: ['KeyM', 'KeyJ'], pad: [0] }, fire: { keys: ['F1'], pad: [3] } }));
+  c = load();
+  assert.deepEqual([[...c.keys('jump')], [...c.keys('fire')], [...c.pad('fire')]], [['KeyJ'], ['KeyX'], [3]]);
+  store.set('g-controls', JSON.stringify({ jump: { keys: ['KeyX'], pad: [0] }, fire: { keys: ['KeyM'], pad: [2] } }));
+  c = load();
+  assert.deepEqual([[...c.keys('jump')], [...c.keys('fire')]], [['KeyX'], ['KeyM']], 'nothing to give it instead: it stays');
+  vm.runInNewContext(read('skills/gamegen/templates/web/controls.js'), page);
+  const map = page.window.gameControls.setup({ key: 'm', actions: { map: { keys: ['KeyM'], pad: [] } } });
+  assert.deepEqual([[...map.keys('map')], map.bindKey('map', 0, 'KeyM')], [['KeyM'], null], "the game's own default");
   assert.deepEqual([c.label('Space'), c.label('KeyZ'), c.label('ArrowUp')], ['Space', 'Z', '↑']);
   assert.match(read(`${REFS}/controls.md`), /\*\*The game's default\s+controls stay exactly as they are:\*\*/);
 });

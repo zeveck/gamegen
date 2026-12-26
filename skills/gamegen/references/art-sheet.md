@@ -22,7 +22,8 @@ the manifest's format.
    key art for the top, then the sections the game has, in this order:
    - the cast (`cards`: name and role; `mark` the important ones);
    - concept art and the style anchor (`gallery`), mock pictures included;
-   - animations (`gallery`, each from its `frames`);
+   - animations (`gallery`, each from its `frames`, or cut from a
+     sprite sheet with `strip` and `count`);
    - places and backgrounds (`wide`), then items, icons and the interface
      (`gallery`);
    - 3D models' preview sheets, grouped (`wide`);

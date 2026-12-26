@@ -20,6 +20,9 @@
   // Keys a binding can never use: Escape cancels choosing one, and the meta
   // keys belong to the system.
   const NEVER = ['Escape', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'ContextMenu'];
+  // Not for a new choice, unless the game's own defaults use it: M is mute,
+  // and the browser has its own uses for the F-keys.
+  const TAKEN = /^(KeyM|F\d+)$/;
 
   window.gameControls = {
     setup({ key = 'game', actions }) {
@@ -35,6 +38,18 @@
           if (Array.isArray(b.pad)) now[a].pad = b.pad.slice(0, 2);
         }
       } catch {}
+      const taken = (a, code) => TAKEN.test(code) && !(defaults[a].keys || []).includes(code);
+      // One chosen before that rule: let it go for another key of the
+      // action's, or a default nobody else uses. With neither, it stays, so
+      // the rest of the player's choices do too.
+      for (const [a, b] of Object.entries(now)) {
+        if (b.fixed) continue;
+        for (const code of (b.keys || []).filter((k) => taken(a, k))) {
+          const spare = (defaults[a].keys || []).find((k) => !Object.values(now).some((o) => (o.keys || []).includes(k)));
+          if (b.keys.length > 1) b.keys = b.keys.filter((k) => k !== code);
+          else if (spare) b.keys = [spare];
+        }
+      }
       // A key or button on two actions (a newer version of the game took one
       // a player had chosen), or one never allowed: start from the defaults.
       // Defaults that share one on purpose (A for Jump and Talk) aren't a clash.
@@ -54,10 +69,10 @@
       // Put value in slot (0 or 1) of action; if another action had it, it
       // takes this action's old value in its place (a swap). Returns the other
       // action's name, or null; false if it can't be bound (a fixed action's
-      // key, Escape, or another action's only one).
+      // key, Escape, M, an F-key, or another action's only one).
       const bind = (kind, action, slot, value) => {
         const a = now[action];
-        if (!a || a.fixed || (kind === 'keys' && NEVER.includes(value))) return false;
+        if (!a || a.fixed || (kind === 'keys' && (NEVER.includes(value) || taken(action, value)))) return false;
         const list = a[kind] || (a[kind] = []);
         slot = Math.min(slot, list.length);
         const old = list[slot];

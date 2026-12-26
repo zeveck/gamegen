@@ -24,7 +24,9 @@ Manifest:
     kinds: "cards" (portraits), "gallery" (pictures), "wide" (scenes, model
     sheets), "audio" (items: file, name, caption), "colors" (items: color,
     name). In cards, gallery and wide, an item can give "frames": [files]
-    and "ms" (per frame) instead of "file", to show an animation.
+    and "ms" (per frame) instead of "file", to show an animation; or
+    "strip": file and "count", for one picture holding that many frames of
+    one size, left to right (and "columns", when they wrap onto more rows).
   ],
   "links": {                                                 (optional)
     "base": "https://bloomhop.example.com/", "strip": "game/",
@@ -90,7 +92,7 @@ def main():
         shutil.rmtree(os.path.join(out, sub), ignore_errors=True)
         os.makedirs(os.path.join(out, sub))
 
-    missing, unreadable, used = [], [], set()
+    missing, unreadable, uneven, used = [], [], [], set()
     listed = set()  # every file the manifest shows, to find what it leaves out
     links = m.get("links") or {}
     base = str(links.get("base", "")).rstrip("/")
@@ -152,6 +154,25 @@ def main():
             im.convert("RGB").save(os.path.join(out, "img", dest), quality=85, optimize=True)
         return f"img/{dest}", im.width, im.height
 
+    def cut(src, count, columns):
+        """The frames of a sprite strip, as pictures; None if it can't be cut so."""
+        listed.add(os.path.normpath(src))
+        if not os.path.isfile(src):
+            missing.append(src)
+            return None
+        try:
+            im = Image.open(src).convert("RGBA")
+        except Exception:
+            unreadable.append(src)
+            return None
+        ok = isinstance(count, int) and count > 0 and isinstance(columns, int) and columns > 0
+        rows = -(-count // columns) if ok else 0
+        if not ok or im.width % columns or im.height % rows:
+            uneven.append(f"{src}: {im.width}x{im.height} doesn't divide into {count} frames ({columns} across)")
+            return None
+        w, h = im.width // columns, im.height // rows
+        return [im.crop((i % columns * w, i // columns * h, i % columns * w + w, i // columns * h + h)) for i in range(count)]
+
     def animation(frames, ms, size):
         listed.update(os.path.normpath(f) for f in frames)
         ok = [f for f in frames if os.path.isfile(f) or missing.append(f)]
@@ -164,9 +185,13 @@ def main():
             except Exception:
                 unreadable.append(f)
                 return None, 0, 0
-            im.thumbnail((size, size))
             ims.append(im)
-        dest = name_for(ok[0], ".gif")
+        return moving(ims, ok[0], ms, size)
+
+    def moving(ims, src, ms, size):
+        for im in ims:
+            im.thumbnail((size, size))
+        dest = name_for(src, ".gif")
         ims[0].save(os.path.join(out, "img", dest), save_all=True, append_images=ims[1:],
                     duration=int(ms), loop=0, disposal=2)
         return f"img/{dest}", ims[0].width, ims[0].height
@@ -239,6 +264,9 @@ def main():
             for it in s.get("items", []):
                 if it.get("frames"):
                     src, w, h = animation(it["frames"], it.get("ms", 100), size)
+                elif it.get("strip"):
+                    ims = cut(it["strip"], it.get("count"), it.get("columns", it.get("count")))
+                    src, w, h = moving(ims, it["strip"], it.get("ms", 100), size) if ims else (None, 0, 0)
                 else:
                     src, w, h = picture(it.get("file", ""), size)
                 if not src:
@@ -255,6 +283,8 @@ def main():
         problems.append("these files don't exist:\n  " + "\n  ".join(dict.fromkeys(missing)))
     if unreadable:
         problems.append("these can't be read as pictures:\n  " + "\n  ".join(dict.fromkeys(unreadable)))
+    if uneven:
+        problems.append("these strips can't be cut evenly:\n  " + "\n  ".join(uneven))
     if problems:
         fail("\n".join(problems))
 

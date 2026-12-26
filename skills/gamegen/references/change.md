@@ -28,7 +28,12 @@ as `--change`.
 means: keep everything they didn't mention, and change what they asked for,
 whether it's small (the font, the title, one character's look) or big (a new
 level, a double jump, a boss). If there's no game, say so and suggest
-starting one; if the game isn't finished yet, suggest `--continue`. Then:
+starting one; if the game isn't finished yet, suggest `--continue`.
+
+First, if the game is on GitHub, `git fetch` and look for commits this copy
+doesn't have (another computer may have changed it): bring them in with
+`git pull --ff-only` before starting. If that can't be done cleanly, say so
+and ask. The same goes for `--fix`. Then:
 
 1. Add the change request, exactly as typed, to the requests list in
    `design/STATUS.md`. Update the design with the change, and follow it

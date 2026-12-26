@@ -86,10 +86,14 @@ asks "is jump pressed?".
   triangle, in white or the game's UI color), not as text: many game fonts
   have no ✕ or △. Prompts ("✕ Jump", "Press ○ to go back") switch to
   keyboard keys the moment a key is pressed, and back when the controller is
-  used: whatever the player touched last. The touch controls go the same way
+  used: whatever the player touched last. How to Play does too, showing only
+  the controls for the device in use (the Controls screen, the README and
+  the design list them all). The touch controls go the same way
   ("What's being played with decides" in web-target.md).
 - **Unplugged mid-game.** On `gamepaddisconnected`, pause, with "Controller
   disconnected" on the pause screen, until it's back or a key is pressed.
+  Then go back to whatever was there before: a game already paused, or with
+  Settings open over it, stays so.
 - **Rumble (optional, small):** on a hit or a landing,
   `pad.vibrationActuator?.playEffect('dual-rumble', { duration: 120, strongMagnitude: 0.6, weakMagnitude: 0.3 })`,
   inside `try`. A "Vibration" toggle in settings, remembered with the other

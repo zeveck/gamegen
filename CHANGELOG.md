@@ -6,6 +6,12 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- Smaller things (#98): a controller plugged back in never unpauses a game
+  that was already paused; M and the F-keys can't be given to an action; How
+  to Play shows only the controls in use; games say what quitting partway
+  through a long run does; memory is checked over a long session; the art
+  sheet can cut animations from a sprite strip; and `--change` looks for
+  newer commits on GitHub first.
 - Sound: the play-test catches a sound that stays silent the first time it's
   wanted, and loud moments no longer distort (#94).
 - Testing real-time games: every one can now be stopped, moved on a little

@@ -283,9 +283,14 @@ Work through the design's definition of done. At minimum:
    between two others, from New Game on. Entering each area for the first
    time shows its art (characters, bosses, props) from the first frame, with
    nothing popping in.
-10. **The words on screen** pass the text scanner at every screenshot (see
+10. **Memory over a long session,** in a game with a lot of art. Note the
+    browser's memory (`browsers.sh` prints it) after the first level or
+    match and again after several different ones: it should level off, not
+    climb with each. One game kept the art of every character met, and nine
+    matches took it from 1.15 to 2.05 GB; let go of what's no longer shown.
+11. **The words on screen** pass the text scanner at every screenshot (see
     "Screenshots").
-11. **Offline** (web games that install): on a stamped copy, which caches
+12. **Offline** (web games that install): on a stamped copy, which caches
    the whole game the way the live site does
    (`bash "${CLAUDE_SKILL_DIR}/scripts/stamp-copy.sh" game <copy folder>`,
    served with `serve.py` on its own port; the unstamped `sw.js` caches only
@@ -295,8 +300,8 @@ Work through the design's definition of done. At minimum:
    into an area you haven't visited. Close that session after, so the cached
    copy doesn't follow you into later tests. Do this after the last edit to
    the game, with a fresh copy and a fresh session.
-12. **Updates and installing** (web games that install), on the stamped copy
-   in a fresh session with `?sw=1`, closed afterwards like step 11:
+13. **Updates and installing** (web games that install), on the stamped copy
+   in a fresh session with `?sw=1`, closed afterwards like step 12:
    - **An update:** once the worker is in, change the served `sw.js` (add a
      comment), then call `gamePwa.check(true)`: "Update ready: Restart"
      appears on the title, menus and pause, never during play. Restart

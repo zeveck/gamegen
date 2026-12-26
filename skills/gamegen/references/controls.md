@@ -50,7 +50,8 @@ would leave another action with nothing, and names keys ("Space", "Z",
   instead (so does Escape). Say what a swap changed. Arrows show in the
   game's font only if it has them; otherwise draw them as icons. "Reset to defaults" (`controls.reset()`) asks first.
 - The "Report a bug" shortcut (feedback.md) isn't an action and can't be
-  bound.
+  bound. Nor can M (mute) or the F-keys (the browser's), unless the game's
+  own defaults use one.
 
 Touch controls aren't remapped.
 

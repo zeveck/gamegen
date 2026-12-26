@@ -70,7 +70,9 @@ avoids frustration (checkpoints, generous hitboxes, lives, retries).
 ## Win, lose and progress
 
 How you win a level and the game, how you lose, what happens then, and what
-is saved between sessions.
+is saved between sessions. If one run takes more than a few minutes: what
+quitting partway does (the run is kept to go on with, or the game asks
+first, saying it will be lost).
 
 ## Screens
 
