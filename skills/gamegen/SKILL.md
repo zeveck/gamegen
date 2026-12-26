@@ -416,7 +416,8 @@ which kinds it's for: read every one that matches, now and whenever you
 work on the game later (`--continue`, `--change`, `--fix`, `--bugcheck`),
 and give it to the agents that review, build and play-test it, as its top
 says. Most kinds have no guide; then nothing changes. So far:
-`references/genres/adventure.md`, for adventure games and RPGs, and
+`references/genres/adventure.md`, for adventure games and RPGs,
+`references/genres/fighting.md`, for fighting games, and
 `references/genres/platformer.md`, for platformers.
 
 ## Phase 3 — Design review

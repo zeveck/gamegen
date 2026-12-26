@@ -127,8 +127,8 @@ From the title screen, "Play online" opens:
   (`np.peer.here` is false then). When the friend arrives, change the
   hidden page's title and play a sound, so its player comes back.
 
-**Leaving takes a deliberate press** (a hold, or a second button to
-confirm) on every online screen, the results and "Waiting for…" too:
+**Leaving takes a deliberate press** (holding something other than attack,
+or a question attack can't answer) on every online screen, the results and "Waiting for…" too:
 players mash, and the attack buttons are often Confirm and Back.
 
 Every online screen works with the game's keys, touch, and a controller if

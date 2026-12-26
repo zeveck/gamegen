@@ -6,6 +6,10 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- New: a guide for fighting games, from the first one made with gamegen:
+  players who never stop pressing attack, a computer opponent whose
+  difficulty is proven, hits that land where they look like they do, and
+  more (#93).
 - Helpers that work side by side no longer overwrite each other: each has
   its own folder, and its own of the game's files to change (#97).
 - Online play: each player's game knows whether the other one is in the

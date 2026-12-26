@@ -530,6 +530,14 @@ test('guides for kinds of game: gated by the design, each says what it is for', 
   for (const s of ['Corner perches', 'toe-at-the-edge', 'jump a little early', 'widest', 'holding Right and hopping', 'Overshoots', 'replay(solution)', 'What a fall costs', 'camera at its highest']) {
     assert.ok(plat.includes(s), `platformer.md says ${s}`);
   }
+  // From a real 2D fighter (#93), for every kind of fighting game: parts not every one has start with "If".
+  assert.match(skill, /references\/genres\/fighting\.md`, for fighting games/);
+  const fight = read(`${dir}/fighting.md`);
+  assert.match(fight, /^For: games where players fight/m);
+  for (const s of ['hammering\nattack', 'both\nfalling at once', '## If the computer plays a fighter', 'button-masher', '## If there are more than two characters', '## What you see is what hits', '## If two buttons together are a move', 'Plain words']) {
+    assert.ok(fight.includes(s), `fighting.md says ${s}`);
+  }
+  assert.doesNotMatch(fight, /Eldritch|github\.com|must have/i, 'cases without names, and no list of features');
   const pt = read(`${REFS}/playtest-guide.md`);
   // Phones (#67): turning doesn't zoom out, no tap-through onto a new card, creatures heard by distance.
   const wt = read(`${REFS}/web-target.md`);
