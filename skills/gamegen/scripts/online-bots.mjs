@@ -4,7 +4,7 @@
 // netplay.js and rules.js, pressing random buttons; the server referees.
 //
 //   node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787]
-//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|cheat|limits]
+//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|room|cheat|limits]
 //
 // --fast N runs N frames a tick (only with the server's SPEED_CHECK=off).
 // Exits 1 if any check failed. Needs Node 22 or later (its own WebSocket).
@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : dflt; };
 const dir = args[0] && !args[0].startsWith('--') ? args[0] : null;
 if (!dir || typeof WebSocket === 'undefined') {
-  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|cheat|limits]\n(Node 22 or later.)');
+  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|room|cheat|limits]\n(Node 22 or later.)');
   process.exit(2);
 }
 const server = opt('server', 'ws://127.0.0.1:8787');
@@ -202,11 +202,65 @@ async function leave() {
   await run([ba, bb], () => a.frame > 240, 20000);
   b.leave();
   const t = Date.now();
-  await run([ba], () => ba.end, 45000);
-  const s = ((Date.now() - t) / 1000).toFixed(0);
-  console.log(`leave: ${ba.end ? `${ba.end.why}, winner ${ba.end.winner}, after ${s} s` : 'no end after 45 s'}`);
-  if (!ba.end || ba.end.why !== 'forfeit' || ba.end.winner !== 0) fail('leave: the one who stayed should win by forfeit after 30 s');
+  await run([ba], () => ba.end && a.peer.left, 5000);
+  console.log(`leave: ${ba.end ? `${ba.end.why}, winner ${ba.end.winner}, after ${((Date.now() - t) / 1000).toFixed(1)} s` : 'no end after 5 s'}`);
+  if (!ba.end || ba.end.why !== 'forfeit' || ba.end.winner !== 0) fail('leave: the one who stayed should win by forfeit at once');
+  if (!a.peer.left || a.peer.here) fail('leave: the one who stayed should be told a rematch has nobody to play');
   a.leave();
+
+  // While it's paused, too: the one who gives up waiting loses.
+  const two = await pair();
+  await run([two.ba, two.bb], () => two.a.frame > 60, 20000);
+  const storage = two.b.storage;
+  two.b.left = true; two.b.ws.close(); two.b.status = 'idle';
+  await run([two.ba], () => two.a.status === 'paused', 5000);
+  two.a.leave();
+  await sleep(300);
+  const back = bot(new Netplay({ server, rules, storage }), 'p1 (back)');
+  await back.np.rejoin().catch(() => {});
+  await run([back], () => back.end, 3000);
+  console.log(`leave: while paused: ${back.end ? `${back.end.why}, winner ${back.end.winner}` : 'no end'}`);
+  if (back.end?.winner !== 1) fail('leave: leaving a paused match should end it, for the other player');
+  back.np.leave();
+}
+
+// Before a match and after it: each player knows whether the other is there
+// and ready, a place that's left is free, and the results survive a drop.
+async function room() {
+  const a = new Netplay({ server, rules }), b = new Netplay({ server, rules });
+  const ba = bot(a, 'p0'), bb = bot(b, 'p1');
+  const told = [];
+  a.on('peer', ({ here, ready, left }) => told.push(left ? 'left' : `${here ? 'here' : 'away'}${ready ? ' ready' : ''}`));
+  const say = async (what, want) => {
+    for (let i = 0; i < 40 && told.at(-1) !== want; i++) await sleep(50);
+    console.log(`room: ${what}: the other player is told "${told.at(-1)}"`);
+    if (told.at(-1) !== want) fail(`room: ${what}: expected "${want}"`);
+  };
+  const { code } = await a.create();
+  await say('nobody yet', 'away');
+  await b.join(code);
+  await say('joined', 'here');
+  b.ready(picks[1]);
+  await say('picked', 'here ready');
+  b.leave();
+  await say('left before the match', 'away');
+  await b.join(code); // by the same link
+  await say('came back', 'here');
+  a.ready(picks[0]); b.ready(picks[1]);
+  await run([ba, bb], () => ba.end && bb.end);
+  if (ba.end?.why !== 'won') fail(`room: the match didn't finish normally (${ba.end?.why})`);
+  let ends = 0;
+  b.on('end', () => { ends++; });
+  await say('after the match', 'here');
+  b.ws.close(); // on the results: comes back by itself
+  b.rematch();
+  await say('dropped, and asked for a rematch', 'here ready');
+  if (ends) fail('room: coming back to the results should not give them again');
+  a.rematch();
+  await run([ba, bb], () => a.status === 'playing' && b.status === 'playing', 5000);
+  console.log(`room: the rematch: ${a.status}`);
+  if (a.status !== 'playing' || b.status !== 'playing') fail('room: a rematch asked for while away should still start');
+  a.leave(); b.leave();
 }
 
 async function rematch() {
@@ -288,7 +342,7 @@ async function limits() {
   a.leave(); b.leave();
 }
 
-const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'stall', 'away', 'leave'] : [test];
+const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'stall', 'away', 'leave', 'room'] : [test];
 for (const t of tests) {
   console.log(`-- ${t}`);
   try {
@@ -299,6 +353,7 @@ for (const t of tests) {
     } else if (t === 'drop') await dropAndReturn(false);
     else if (t === 'reload') await dropAndReturn(true);
     else if (t === 'leave') await leave();
+    else if (t === 'room') await room();
     else if (t === 'hide') await hide();
     else if (t === 'stall') await stall();
     else if (t === 'away') await away();

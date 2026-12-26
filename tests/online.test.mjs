@@ -209,6 +209,36 @@ test('online: blocked storage, no server filled in, and leaving while connecting
   assert.equal(two.status, 'idle');
 });
 
+test('online: a game knows whether the other player is there, ready or gone, with an older server too (#91)', () => {
+  const np = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules });
+  const said = [], ends = [];
+  np.on('peer', (p) => said.push(p)); np.on('end', (e) => ends.push(e.repeat));
+  np.wire = [];
+  np.ws = { readyState: 1, send: (m) => np.wire.push(JSON.parse(m)), close() {} };
+  np.receive({ t: 'room', code: 'BCDFG', you: 0, token: 'tok' });
+  assert.deepEqual(np.peer, { here: null, ready: null, left: false }, 'not known until the server says');
+  np.receive({ t: 'peer', here: true, ready: false, left: false });
+  np.receive({ t: 'peer', here: true, ready: false, left: false });
+  assert.equal(said.length, 1, 'told only when it changes');
+  np.receive({ t: 'start', seed: 7, picks: [null, null] });
+  assert.equal(np.peer.ready, true);
+  // An older server says only gone, back and again.
+  np.receive({ t: 'gone', seconds: 30 }); assert.equal(np.peer.here, false);
+  np.receive({ t: 'back' }); assert.equal(np.peer.here, true);
+  np.receive({ t: 'end', winner: 0, why: 'won', f: 1 }); assert.equal(np.peer.ready, false);
+  np.receive({ t: 'again', p: 1 }); assert.equal(np.peer.ready, true);
+  // Told the result again: not counted twice, here or after a reload.
+  np.receive({ t: 'end', winner: 0, why: 'won', f: 1 });
+  assert.deepEqual(ends, [false]);
+  const reloaded = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules, storage: np.storage });
+  reloaded.connect = () => null; reloaded.rejoin();
+  reloaded.on('end', (e) => ends.push(e.repeat));
+  reloaded.receive({ t: 'end', winner: 0, why: 'won', f: 1 });
+  assert.deepEqual(ends, [false, true]);
+  np.leave();
+  assert.deepEqual(np.wire.at(-1), { t: 'leave' });
+});
+
 test('online: rules-version.mjs notices any change to the rules\' files, and the fingerprint has it (#92)', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gamegen-rules-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'rules'));

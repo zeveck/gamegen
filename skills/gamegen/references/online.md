@@ -84,9 +84,10 @@ From the title screen, "Play online" opens:
   tap, for sound), and removes `?room=` from the address bar
   (`history.replaceState`).
 - **Picking** (a fighter, if the game has picks): each player picks while
-  waiting or once the other joins, and sees "<them> is picking…" until
-  they have; `np.ready(pick)` when this player has picked (`np.ready()` in
-  a game with no picks). The match starts when both are ready.
+  waiting or once the other joins, and sees "<them> is picking…"
+  (`np.peer.here`, and not yet `ready`) until they have; `np.ready(pick)`
+  when this player has picked (`np.ready()` in a game with no picks). The
+  match starts when both are ready.
 - **During the match:** a small connection meter in a corner, green when
   `np.quality` is `good`, amber with "Slow connection" when `slow`. When the
   other player drops: the match pauses for both, with "Waiting for <them>
@@ -99,7 +100,8 @@ From the title screen, "Play online" opens:
   matching, so the match was ended" (desync), "The match was interrupted"
   (the server restarted). Then "Rematch" (both must press it; show "<them>
   wants a rematch" when they do; a game with picks lets each pick again
-  first) and "Leave". A player who comes back after the match ended
+  first) and "Leave". Once `np.peer.left`, say "<them> left" and take
+  Rematch away. A player who comes back after the match ended
   without them (a phone left in another app) is shown this result too.
 - **When it can't connect,** say why, in words, and offer a way back to the
   title: the server can't be reached ("Online play isn't available right
@@ -138,7 +140,8 @@ another app for more than 3 seconds counts as gone: the 30 seconds start
    const SERVER = 'ONLINE_SERVER'; // filled in when published (online.md)
    const np = new Netplay({ server: serverAddress(SERVER), rules });
    np.on('room', ({ code }) => …).on('start', …).on('gone', ({ seconds }) => …)
-     .on('back', …).on('end', ({ winner, why, you }) => …).on('again', …)
+     .on('back', …).on('end', ({ winner, why, you, repeat }) => …).on('again', …)
+     .on('peer', ({ here, ready, left }) => …) // the other player (also np.peer)
      .on('lost', …).on('error', ({ why }) => …).on('quality', ({ quality }) => …);
    await np.create();            // or np.join(code), or np.rejoin()
    np.ready(pick);               // once picked; np.rematch(pick) after a match
@@ -155,8 +158,15 @@ another app for more than 3 seconds counts as gone: the 30 seconds start
    `null` (no result: a desync, a timeout, an interruption, or both gone);
    for a win, `frame` is the frame it was decided on. Show the result on
    `end`, not from the game's own copy (it may run a few frames past).
-   After a match the room stays saved, so a reload can still rematch.
-   `np.leave()` on "Leave", and when the player goes back to the title.
+   After a match the room stays saved, so a reload can still rematch: it
+   gets `end` again, with `repeat: true` (don't count the win twice). A
+   connection lost on the results comes back quietly by itself.
+   `np.peer` is the other player, in every state: `here`, `ready` (wanting
+   a rematch, after a match) and `left` for good, each `null` when an older
+   server hasn't said.
+   `np.leave()` on "Leave", and when the player goes back to the title: a
+   match ends at once and the other player wins; before one, the place is
+   free for whoever opens the link.
 4. **The debug hook** adds `online: () => ({ status: np.status, code:
    np.code, you: np.you, frame: np.frame, ping: np.ping, quality:
    np.quality })` to `window.__game`.
@@ -241,8 +251,8 @@ As well as the usual play-test (playtest-guide.md):
 2. **The bots, headless:** `node ${CLAUDE_SKILL_DIR}/scripts/online-bots.mjs
    game` plays whole matches through the real server with random presses,
    and checks a rematch, a dropped connection that comes back, a reload
-   mid-match, a hidden tab, one whose presses stop, one who leaves (the other wins after 30
-   s), a changed copy (caught), a full room, a wrong code, an old version
+   mid-match, a hidden tab, one whose presses stop, one who leaves (the other wins at once),
+   who's in the room and ready, a changed copy (caught), a full room, a wrong code, an old version
    and bad presses. Every check must pass; a desync names
    whose copy disagreed, and is a bug in the rules (online-rollback.md,
    "When copies disagree"). `--test play --matches 8 --parallel 4` for more

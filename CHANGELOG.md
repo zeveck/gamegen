@@ -6,6 +6,10 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- Online play: each player's game knows whether the other one is in the
+  room, ready, or gone, before, during and after a match. Leaving on purpose
+  ends the match at once, instead of keeping the other player waiting 30
+  seconds, and a connection lost on the results screen comes back (#91).
 - Online play, from its first use on a finished game (#92):
   - The last hit always shows: each player's copy catches up to the frame
     the match was decided on.

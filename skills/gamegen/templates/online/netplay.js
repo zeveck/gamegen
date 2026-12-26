@@ -92,6 +92,9 @@ export class Netplay {
     this.ping = 0;        // round trip, ms
     this.quality = 'good';// 'good' or 'slow'
     this.status = 'idle'; // idle, connecting, waiting, playing, paused, over, error
+    // The other player: in the room, ready (or, after a match, wanting a
+    // rematch), gone for good. Null: not known (an older server doesn't say).
+    this.peer = { here: null, ready: null, left: false };
   }
 
   on(name, fn) { (this.handlers[name] ||= []).push(fn); return this; }
@@ -132,11 +135,13 @@ export class Netplay {
   rejoin() {
     const saved = this.storage && this.storage.getItem('netplay');
     if (!saved) return null;
-    const { code, token, pick, picked } = JSON.parse(saved);
-    this.pick = pick ?? null; this.picked = !!picked;
+    const { code, token, pick, picked, told } = JSON.parse(saved);
+    this.pick = pick ?? null; this.picked = !!picked; this.told = !!told;
     return this.connect('/room/' + code + '?v=' + this.version + '&token=' + encodeURIComponent(token));
   }
+  // On purpose: a match being played ends at once, and the other player wins.
   leave() {
+    this.send({ t: 'leave' });
     this.left = true;
     this.token = null;
     if (this.storage) this.storage.removeItem('netplay');
@@ -146,12 +151,12 @@ export class Netplay {
 
   save() {
     if (!this.storage || !this.token) return;
-    try { this.storage.setItem('netplay', JSON.stringify({ code: this.code, token: this.token, pick: this.pick, picked: this.picked })); } catch { /* full: no way back after a reload */ }
+    try { this.storage.setItem('netplay', JSON.stringify({ code: this.code, token: this.token, pick: this.pick, picked: this.picked, told: this.told })); } catch { /* full: no way back after a reload */ }
   }
 
   connect(path) {
     this.left = false;
-    if (this.status !== 'reconnecting') this.status = 'connecting';
+    if (this.status !== 'reconnecting' && !this.returning) this.status = 'connecting';
     return new Promise((resolve, reject) => {
       let ws;
       try { if (!this.server) throw new Error('unreachable'); ws = new WebSocket(this.server + path); } catch (e) { this.fail('unreachable'); reject(e); return; }
@@ -172,25 +177,40 @@ export class Netplay {
         clearInterval(this.pingTimer);
         if (this.left) return;
         if (!opened) {
-          if (this.status !== 'reconnecting') this.fail('unreachable');
+          if (this.status !== 'reconnecting' && !this.returning) this.fail('unreachable');
           return;
         }
-        if (this.status === 'over' || this.status === 'error') return;
-        this.status = 'reconnecting';
-        this.emit('lost', { code: e.code });
+        if (this.status === 'error') return;
+        if (this.status === 'over') { // on the results: back in quietly
+          if (e.code === 4001) return; // another tab has this place now
+          if (e.code === 4002) { this.closed(); return; }
+          this.returning = true;
+        } else {
+          this.status = 'reconnecting';
+          this.emit('lost', { code: e.code });
+        }
         // Back in by itself, while the room still holds our place (30 s).
         let tries = 0;
+        const loop = this.loop = {};
         const again = () => {
-          if (this.left || this.status !== 'reconnecting') return;
-          if (++tries > 18) { this.fail('lost'); return; }
-          const p = this.rejoin();
-          if (!p) { this.fail('lost'); return; }
+          if (this.loop !== loop || this.left || (this.status !== 'reconnecting' && !this.returning)) return;
+          const p = ++tries > 18 ? null : this.rejoin();
+          if (!p) { if (this.returning) this.closed(); else this.fail('lost'); return; }
           p.catch(() => setTimeout(again, 1500));
         };
         setTimeout(again, 500);
       };
     });
   }
+
+  setPeer(now) {
+    const next = { ...this.peer, ...now }, was = this.peer;
+    if (next.here === was.here && next.ready === was.ready && next.left === was.left) return;
+    this.peer = next;
+    this.emit('peer', next);
+  }
+  // The room has gone from under the results: no rematch now.
+  closed() { this.returning = false; this.setPeer({ here: false, ready: false, left: true }); }
 
   fail(why) { this.status = 'error'; this.emit('error', { why }); }
 
@@ -213,6 +233,11 @@ export class Netplay {
       case 'room':
         this.you = m.you; this.code = m.code; this.token = m.token;
         this.save();
+        if (this.returning) { // the results are still showing: nothing to tell the game
+          this.returning = false;
+          if (this.asked) this.send({ t: 'again', pick: this.pick });
+          break;
+        }
         if (this.picked) this.send({ t: 'ready', pick: this.pick }); // back in, before the match: still ready
         if (this.status === 'connecting' || this.status === 'reconnecting') this.status = 'waiting';
         // Back after a lost connection: 'start' (with the match so far) or
@@ -239,6 +264,9 @@ export class Netplay {
         this.prune();
         this.startedAt = Date.now() - this.frame * 1000 / FPS;
         this.status = 'playing';
+        this.returning = this.asked = this.told = false;
+        this.save();
+        this.setPeer({ here: true, ready: true, left: false });
         this.emit('start', { seed: m.seed, picks: m.picks, resumed: !!m.log });
         break;
       }
@@ -255,19 +283,24 @@ export class Netplay {
         if (Number.isInteger(m.n)) { this.theirFrame = m.n; this.theirFrameAt = Date.now(); this.theirPing = m.r || 0; }
         break;
       }
-      case 'gone': if (this.status === 'playing') this.status = 'paused'; this.emit('gone', { seconds: m.seconds }); break;
-      case 'back': this.status = 'playing'; this.emit('back', {}); break;
+      case 'gone': if (this.status === 'playing') this.status = 'paused'; this.setPeer({ here: false }); this.emit('gone', { seconds: m.seconds }); break;
+      case 'back': this.status = 'playing'; this.setPeer({ here: true }); this.emit('back', {}); break;
+      case 'peer': this.setPeer({ here: m.here, ready: m.ready, left: m.left }); break;
       case 'end':
+        if (this.status === 'over') break; // told again, on coming back
         this.settle(m.f);
         this.status = 'over'; // the room stays saved: a reload can still rematch
-        this.emit('end', { winner: m.winner, why: m.why, who: m.who, frame: m.f, you: this.you });
+        this.setPeer({ ready: false });
+        this.emit('end', { winner: m.winner, why: m.why, who: m.who, frame: m.f, you: this.you, repeat: !!this.told });
+        this.told = true;
+        this.save();
         break;
-      case 'again': this.emit('again', { who: m.p }); break; // the other one wants a rematch
-      case 'refused': this.fail(m.why); break; // full, unknown, over, busy, update
+      case 'again': this.setPeer({ ready: true }); this.emit('again', { who: m.p }); break; // the other one wants a rematch
+      case 'refused': if (this.returning) this.closed(); else this.fail(m.why); break; // full, unknown, over, busy, update
     }
   }
 
-  rematch(pick = this.pick) { this.pick = pick; this.save(); this.send({ t: 'again', pick }); }
+  rematch(pick = this.pick) { this.pick = pick; this.asked = true; this.save(); this.send({ t: 'again', pick }); }
 
   // What the other player pressed on frame f, or our guess.
   guess(f) {
@@ -307,7 +340,7 @@ export class Netplay {
   // The server has decided the match, on frame f: catch up to it. Presses go
   // out a little early, so it can be ahead of us, by the hit that won it.
   settle(f) {
-    if (!this.state || this.status === 'over') return;
+    if (!this.state) return;
     this.replay();
     const upTo = Math.min(this.confirmed(), Number.isInteger(f) ? f : 0);
     while (this.frame < upTo) this.advance();

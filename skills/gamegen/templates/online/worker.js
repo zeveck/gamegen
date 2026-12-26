@@ -130,15 +130,16 @@ export class Match extends DurableObject {
       p = 0;
     } else {
       if (!meta) return refuse('unknown');
-      if (meta.status === 'over' && !meta.again.some(Boolean) && token === null) return refuse('over');
+      if (meta.status === 'over' && token === null && !(meta.again.some(Boolean) && meta.tokens.every(Boolean))) return refuse('over');
       if (token) {
         p = meta.tokens.indexOf(token);
         if (p < 0) return refuse('unknown');
         for (const old of this.socketsOf(p)) try { old.close(4001, 'replaced'); } catch { /* gone */ }
-      } else if (!meta.tokens[1]) {
-        meta.tokens[1] = crypto.randomUUID();
-        p = 1;
-      } else return refuse('full');
+      } else {
+        p = meta.tokens.lastIndexOf(null); // the friend's place, or the maker's if they left it
+        if (p < 0) return refuse('full');
+        meta.tokens[p] = crypto.randomUUID();
+      }
     }
 
     this.ctx.acceptWebSocket(server, ['p' + p]);
@@ -160,9 +161,45 @@ export class Match extends DurableObject {
         else this.sendTo(p, { t: 'gone', seconds: Math.max(0, Math.ceil((meta.gone[1 - p] + WAIT_FOR_RETURN - Date.now()) / 1000)) });
       }
     }
+    if (meta.status === 'over' && meta.again[1 - p]) this.sendTo(p, { t: 'again', p: 1 - p }); // asked while they were away
     await this.save();
+    if (meta.status === 'over' && this.both(meta.again)) await this.start();
+    this.tellPeers(meta);
     await this.schedule();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  both(a) { return a[0] && a[1] && this.socketsOf(0).length > 0 && this.socketsOf(1).length > 0; }
+
+  // Outside a match, tell each player about the other: in the room, ready (or
+  // wanting a rematch), or gone for good after one. In a match, 'gone' and
+  // 'back' say it. Older copies of the game ignore this message.
+  tellPeers(meta, closing) {
+    if (meta.status === 'playing') return;
+    for (const p of [0, 1]) {
+      const q = 1 - p;
+      const over = meta.status === 'over', left = over && !meta.tokens[q];
+      this.sendTo(p, { t: 'peer', here: !left && this.socketsOf(q).some((s) => s !== closing), ready: !!(over ? meta.again : meta.ready)[q], left });
+    }
+  }
+
+  // p chose to go: a match ends at once, for the one who stays, and the place
+  // is free (before a match, for anyone with the link).
+  async leave(ws, p, meta) {
+    meta.tokens[p] = null;
+    if (meta.status === 'playing') await this.end(1 - p, 'forfeit');
+    meta.ready[p] = meta.again[p] = false;
+    meta.picks[p] = null;
+    ws.close(1000, 'left');
+    if (!meta.tokens.some(Boolean)) { await this.closeRoom(); return; }
+    await this.save();
+    this.tellPeers(meta, ws);
+  }
+
+  async closeRoom() {
+    for (const ws of this.ctx.getWebSockets()) try { ws.close(4002, 'closed'); } catch { /* gone */ }
+    this._meta = null;
+    await this.ctx.storage.deleteAll(); // the code can be used again
   }
 
   async webSocketMessage(ws, raw) {
@@ -180,6 +217,8 @@ export class Match extends DurableObject {
     const meta = await this.meta();
     if (!meta) { ws.close(4000, 'unknown'); return; }
 
+    if (msg.t === 'leave') { await this.leave(ws, p, meta); return; }
+
     if (msg.t === 'ready' || msg.t === 'again') {
       const pick = msg.pick ?? null;
       if (JSON.stringify(pick).length > 512 || (rules.checkPick && !rules.checkPick(pick))) {
@@ -188,9 +227,8 @@ export class Match extends DurableObject {
       meta.picks[p] = pick;
       if (msg.t === 'ready' && meta.status === 'waiting') meta.ready[p] = true;
       if (msg.t === 'again' && meta.status === 'over') { meta.again[p] = true; this.sendTo(1 - p, { t: 'again', p }); }
-      const both = (a) => a[0] && a[1] && this.socketsOf(0).length && this.socketsOf(1).length;
-      if ((meta.status === 'waiting' && both(meta.ready)) || (meta.status === 'over' && both(meta.again))) await this.start();
-      else await this.save();
+      if ((meta.status === 'waiting' && this.both(meta.ready)) || (meta.status === 'over' && this.both(meta.again))) await this.start();
+      else { await this.save(); this.tellPeers(meta); }
       return;
     }
 
@@ -315,6 +353,7 @@ export class Match extends DurableObject {
     this.m = null;
     await this.save();
     this.sendAll({ t: 'end', ...meta.last });
+    this.tellPeers(meta);
     await this.schedule();
   }
 
@@ -328,13 +367,14 @@ export class Match extends DurableObject {
     const { p } = ws.deserializeAttachment();
     if (this.socketsOf(p).some((s) => s !== ws)) return; // replaced by a newer one
     const meta = await this.meta();
-    if (!meta) return;
+    if (!meta || !meta.tokens[p]) return; // closed, or left on purpose
     if (meta.status === 'playing' && !meta.gone[p]) {
       meta.gone[p] = Date.now();
       this.sendTo(1 - p, { t: 'gone', seconds: WAIT_FOR_RETURN / 1000 });
     }
     if (meta.status !== 'playing') meta.since = Date.now();
     await this.save();
+    this.tellPeers(meta, ws);
     await this.schedule();
   }
 
@@ -360,9 +400,7 @@ export class Match extends DurableObject {
       if (gone.length) { await this.end(1 - gone[0], 'forfeit'); return; }
       if (now >= meta.startedAt + LONGEST_MATCH) { await this.end(null, 'timeout'); return; }
     } else if (now >= meta.since + IDLE_ROOM) {
-      for (const ws of this.ctx.getWebSockets()) try { ws.close(4002, 'closed'); } catch { /* gone */ }
-      this._meta = null;
-      await this.ctx.storage.deleteAll(); // the code can be used again
+      await this.closeRoom();
       return;
     }
     await this.schedule();
