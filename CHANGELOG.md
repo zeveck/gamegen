@@ -6,6 +6,10 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- Testing real-time games: every one can now be stopped, moved on a little
+  at a time and put straight into a moment, as 3D games could, and the text
+  check says so when a game draws its words on a canvas, instead of passing
+  it (#95).
 - New: a guide for fighting games, from the first one made with gamegen:
   players who never stop pressing attack, a computer opponent whose
   difficulty is proven, hits that land where they look like they do, and

@@ -1724,7 +1724,13 @@ test('scan-text finds junk, lone words and cut-off text, and nothing else', { sk
   const { createServer } = await import('node:http');
   const { execFile } = await import('node:child_process');
   const page = read('tests/fixtures/scan-text.html');
-  const server = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(page); });
+  const draw = (js) => `<!doctype html><body><canvas width=300 height=100></canvas><script>const c = document.querySelector('canvas').getContext('2d'); ${js}</script>`;
+  const canvas = {
+    loop: draw("(function f() { c.fillRect(0, 0, 9, 9); c.fillText('Round 1', 10, 20); requestAnimationFrame(f); })();"),
+    plain: draw("(function f() { c.fillRect(0, 0, 9, 9); requestAnimationFrame(f); })();"),
+    once: draw("c.fillText('Score: ' + undefined * 2, 10, 20);"),
+  };
+  const server = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(canvas[req.url.slice(1)] || page); });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const dir = scratch();
   mkdirSync(join(dir, '.playwright'));
@@ -1735,13 +1741,19 @@ test('scan-text finds junk, lone words and cut-off text, and nothing else', { sk
   const cli = (...args) => new Promise((ok, fail) => execFile('playwright-cli', ['-s=scan', ...args], { cwd: dir },
     (err, stdout) => (err ? fail(err) : ok(stdout))));
   t.after(async () => { await cli('close').catch(() => {}); server.close(); rmSync(dir, { recursive: true, force: true }); });
-  await cli('open', `http://127.0.0.1:${server.address().port}/`);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  await cli('open', base);
   await cli('resize', '1280', '720');
-  const out = await cli('run-code', `async page => {
-    await page.addScriptTag({ path: ${JSON.stringify(join(ROOT, 'skills/gamegen/scripts/scan-text.js'))} });
-    return JSON.stringify(await page.evaluate(() => window.__scanText()));
-  }`);
-  const found = JSON.parse(JSON.parse(out.split('\n')[1]));
+  const scan = async (how, path = '') => {
+    const out = await cli('run-code', `async page => {
+      await page.goto(${JSON.stringify(base)} + '${path}');
+      await page.${how}({ path: ${JSON.stringify(join(ROOT, 'skills/gamegen/scripts/scan-text.js'))} });
+      ${how === 'addInitScript' ? 'await page.reload();' : ''}
+      return JSON.stringify(await page.evaluate(() => window.__scanText()));
+    }`);
+    return JSON.parse(JSON.parse(out.split('\n')[1]));
+  };
+  const found = await scan('addScriptTag');
   assert.deepEqual(found.map((f) => `${f.kind} ${f.where}${f.by ? ' by ' + f.by : ''}`).sort(), [
     'clipped div.label by its own box',          // a label spilling out of its box
     'clipped div.off by the screen edge',        // off the side of the screen
@@ -1751,6 +1763,10 @@ test('scan-text finds junk, lone words and cut-off text, and nothing else', { sk
     'junk div#credits',                          // [object HTMLElement]
     'orphan p#t1.tag',                           // "seems." alone on its line
   ]);
+  // Text on a canvas (#95): said, whether it's redrawn all the time or drawn once; a canvas without any isn't.
+  assert.deepEqual(await scan('addScriptTag', 'loop'), [{ kind: 'canvas', text: 'Round 1', where: 'canvas' }]);
+  assert.deepEqual(await scan('addInitScript', 'plain'), []);
+  assert.deepEqual((await scan('addInitScript', 'once')).map((f) => f.kind + ' ' + f.text), ['junk Score: NaN', 'canvas Score: NaN']);
 });
 
 // DNS at a provider (GAMEGEN_DNS), run against a stand-in for GoDaddy's API:
@@ -2414,4 +2430,12 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
 test('helpers side by side have a folder each and files of their own (#97)', () => {
   const helpers = read('skills/gamegen/SKILL.md').match(/\*\*Running helpers\.\*\*[\s\S]*?\n### /)[0];
   assert.match(helpers, /a folder of its own[\s\S]*to change[\s\S]*already fixed/);
+});
+
+test('any real-time game can be stopped, stepped and set up for a tester (#95)', () => {
+  const web = read(`${REFS}/web-target.md`), guide = read(`${REFS}/playtest-guide.md`), three = read(`${REFS}/3d.md`);
+  assert.match(web, /\*\*Stopping time\.\*\*[\s\S]*step: \(seconds\)[\s\S]*resume/);
+  assert.match(guide, /`__game\.step\(0\)`[\s\S]*?`__game\.setUp\(\.\.\.\)`[\s\S]*?at full speed/);
+  assert.match(three, /web-target\.md, "Stopping time"/);
+  assert.match(three, /window\.__game\.quiet/, 'what only 3D needs stays there');
 });

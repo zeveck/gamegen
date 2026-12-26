@@ -2,7 +2,7 @@
 // reports what looks broken. The play-test loads it into the page and runs it
 // at every screenshot (see references/playtest-guide.md):
 //
-//   await page.addScriptTag({ path: '<skill folder>/scripts/scan-text.js' });
+//   await page.addInitScript({ path: '<skill folder>/scripts/scan-text.js' }); // then load the page
 //   const found = await page.evaluate(() => window.__scanText());
 //
 // Each finding is { kind, text, where } (an orphan also has `last`):
@@ -10,9 +10,30 @@
 //            escaped entities, template braces. Always a bug.
 //   orphan   short text whose last line is one lone word.
 //   clipped  text cut off by its own box, a box around it, or the screen edge.
-// Only text that's on screen and visible is read. Text drawn on a canvas
-// can't be read here: check those screenshots by eye.
-window.__scanText = () => {
+//   canvas   not a problem, a warning: text is drawn on a canvas, which is
+//            read only for junk. Check those screenshots by eye.
+// Only text that's on screen and visible is read.
+
+// What the page draws as text on a canvas, newest last. Watched from when
+// this loads: some games draw a screen's text once.
+if (!window.__canvasText) {
+  const drawn = window.__canvasText = new Set();
+  for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
+    for (const name of C ? ['fillText', 'strokeText'] : []) {
+      const real = C.prototype[name];
+      C.prototype[name] = function (text, ...rest) {
+        const t = String(text).trim();
+        if (t && this.globalAlpha > 0) {
+          drawn.delete(t); drawn.add(t);
+          if (drawn.size > 300) drawn.delete(drawn.values().next().value);
+        }
+        return real.call(this, text, ...rest);
+      };
+    }
+  }
+}
+
+window.__scanText = async () => {
   const JUNK = /\[object \w+\]|\bundefined\b|\bNaN\b|\bnull\b|<\/?[a-z][a-z0-9]*[\s>\/]|\$\{|&[a-z]+;|&#\d+;|\{\{|\}\}|__[A-Z]+__|\[\[|\]\]|(^|\s)\*\w[^*]*\*/;
   const SLACK = 2; // pixels of rounding to forgive
 
@@ -30,6 +51,11 @@ window.__scanText = () => {
   const short = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
   const out = [];
+  // Loaded late, it still sees a canvas that's redrawn all the time.
+  await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 300); });
+  const canvas = [...window.__canvasText];
+  for (const t of canvas) if (JUNK.test(t)) out.push({ kind: 'junk', text: short(t, 120), where: 'canvas' });
+  if (canvas.length) out.push({ kind: 'canvas', text: canvas.slice(-5).map((t) => short(t, 40)).join(' | '), where: 'canvas' });
   const blocks = new Set();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walker.nextNode());) {

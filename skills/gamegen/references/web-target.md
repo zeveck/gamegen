@@ -392,9 +392,24 @@ window.__game = {
   levels: () => /* number of levels */,
   goToLevel: (n) => { /* start level n fresh, as if just arrived */ },
   audioState: () => ({ context: audioCtx?.state, musicMuted, sfxMuted }),
+  // Only in a game that moves on by itself: see "Stopping time" below.
+  step: (seconds) => { /* stop, and move on that long */ }, resume: () => {},
+  setUp: (moment) => { /* { health: 1, x: 300, enemies: 'idle' }, whatever this game has */ },
   // Only when menus are drawn on the canvas: what's pressable on screen now.
   buttons: () => [{ label: 'Credits', x, y, w, h }],
 };
+```
+
+**Stopping time.** A real-time game runs on while a tester reads a
+screenshot. `step` stops it (it keeps drawing, but stops updating) and
+moves it on that many seconds in its own fixed updates, so `step(0)` only
+stops it; `resume` sets it going at full speed. `setUp` puts it straight
+into a moment that's hard to reach by playing. (3D games: 3d.md has more.)
+
+```js
+let frozen = false; // in the loop: if (!frozen) update(DT), then draw as usual
+step: (seconds) => { frozen = true; for (let i = Math.round(seconds / DT); i > 0; i--) update(DT); return state(); },
+resume: () => { frozen = false; },
 ```
 
 **The frame log** records what each drawn frame showed, so the play-test

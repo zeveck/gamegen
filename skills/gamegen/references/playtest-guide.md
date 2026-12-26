@@ -132,6 +132,13 @@ playwright-cli -s=desktop run-code "async page => {
 }"
 ```
 
+**Stop a real-time game while you look at it.** It runs on between
+commands: one tester lost two matches while reading screenshots. Call
+`__game.step(0)` to stop it, press or hold keys as usual, `step(0.1)` to
+move it on, and take the screenshot; `__game.setUp(...)` goes straight to a
+rare moment (web-target.md, "Stopping time"). Then `__game.resume()`:
+judge how it feels, and finish every level, at full speed.
+
 **Touch.** A tap is `page.touchscreen.tap(x, y)`. Holding a button, or two
 fingers at once (move and jump), needs the browser's touch events:
 
@@ -400,16 +407,17 @@ playwright-cli -s=desktop screenshot --filename=design/screenshots/desktop-level
 ```
 
 **Scan the text at every screenshot.** `scripts/scan-text.js` reads the words
-on screen the way a player sees them:
+on screen the way a player sees them. Load it once before the game, so it
+also notices text a canvas draws only once, and then scan:
 
 ```bash
+playwright-cli -s=desktop run-code "async page => { await page.addInitScript({ path: '${CLAUDE_SKILL_DIR}/scripts/scan-text.js' }); await page.reload(); }"
 playwright-cli -s=desktop run-code "async page => {
-  await page.addScriptTag({ path: '${CLAUDE_SKILL_DIR}/scripts/scan-text.js' });
   return await page.evaluate(() => window.__scanText());
 }"
 ```
 
-It reports three kinds of problem, each with the text and the element:
+It reports these, each with the text and the element:
 
 - `junk`: code or markup showing as text (`undefined`, `NaN`,
   `[object HTMLElement]`, tags, `&amp;`, template braces). Always a bug: fix
@@ -418,10 +426,13 @@ It reports three kinds of problem, each with the text and the element:
   is one lone word.
 - `clipped`: text cut off by its own box (including a "…"), by a box around
   it, or by the edge of the screen.
+- `canvas`: this game draws text on a canvas, with some of it. The scanner
+  reads that only for junk, so nothing else found is not a pass: look for
+  cut-off and split lines in every screenshot, by eye. (A game that draws
+  letters from a picture isn't noticed: the same goes for it.)
 
 Clear every `orphan` and `clipped` finding too: fix the cause (see "Looking
-finished" in web-target.md), then scan again. The scanner can't read
-text drawn on the canvas; check that in the screenshots.
+finished" in web-target.md), then scan again.
 
 Then look at the screenshots (Read each image), or have a review agent look
 at them and report back, to keep your own context free, against the polish
