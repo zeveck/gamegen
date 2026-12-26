@@ -82,7 +82,10 @@ From the title screen, "Play online" opens:
   pasted links, with an on-screen letter pad on touch screens. Opening a
   link with `?room=` goes straight to joining that room (after the first
   tap, for sound), and removes `?room=` from the address bar
-  (`history.replaceState`).
+  (`history.replaceState`). On a device the game can't be played on
+  (`otherDevices.wrong(kind)`, web-target.md), it doesn't join, which would
+  use up the friend's place: show the notice, with `invite: true`, before
+  changing the address.
 - **Picking** (a fighter, if the game has picks): each player picks while
   waiting or once the other joins, and sees "<them> is picking…"
   (`np.peer.here`, and not yet `ready`) until they have; `np.ready(pick)`
@@ -115,6 +118,14 @@ From the title screen, "Play online" opens:
   if that returns false).
 - **Back after a reload:** if the page loads during a match (netplay.js
   keeps the room in `sessionStorage`), `np.rejoin()` goes straight back in.
+- **A tab closed by mistake:** the same browser opening the link again gets
+  its place back (`np.join()` sees to it), and the match may resume: `start`
+  comes with `resumed: true`. A place belongs to one tab: another one that
+  tries it gets `error` with `elsewhere` ("You're already playing in another
+  tab").
+- **Off sending the link:** nothing starts while either page is hidden
+  (`np.peer.here` is false then). When the friend arrives, change the
+  hidden page's title and play a sound, so its player comes back.
 
 **Leaving takes a deliberate press** (a hold, or a second button to
 confirm) on every online screen, the results and "Waiting for…" too:
@@ -252,7 +263,8 @@ As well as the usual play-test (playtest-guide.md):
    game` plays whole matches through the real server with random presses,
    and checks a rematch, a dropped connection that comes back, a reload
    mid-match, a hidden tab, one whose presses stop, one who leaves (the other wins at once),
-   who's in the room and ready, a changed copy (caught), a full room, a wrong code, an old version
+   who's in the room and ready, a tab closed and opened again, a duplicated
+   one, a changed copy (caught), a full room, a wrong code, an old version
    and bad presses. Every check must pass; a desync names
    whose copy disagreed, and is a bug in the rules (online-rollback.md,
    "When copies disagree"). `--test play --matches 8 --parallel 4` for more

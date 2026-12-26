@@ -31,6 +31,9 @@
     : navigator.maxTouchPoints > 0 && !windows() && !fine().matches && !pad() && !picked()) && !window.desktop;
 
   window.otherDevices = {
+    // Is this device one the game can't be played on? (An online game asks
+    // before it takes a place in a room.)
+    wrong: wrongDevice,
     // kind: 'desktop-only' or 'mobile-only'; heading, text: the design's
     // "On other devices" words; main: the main button ("Send link to
     // yourself"), quiet: the quieter one ("Look around anyway", or "Play
@@ -38,10 +41,12 @@
     // shared: what to say after copying or sharing the link; key: the game's
     // save-key prefix; onClose(): resume the game's AudioContext (the
     // dismissing press counts as the first input). Returns false, calling
-    // nothing, when the notice isn't needed.
+    // nothing, when the notice isn't needed. invite: true on opening a
+    // friend's link to a room: shown even if it was dismissed before, and
+    // the link it sends is the room's.
     show(o) {
       const saved = `${o.key || 'game'}-other-devices`;
-      if (close || !wrongDevice(o.kind) || stored(saved) === '1') return false;
+      if (close || !wrongDevice(o.kind) || (!o.invite && stored(saved) === '1')) return false;
       const back = document.activeElement;
       const el = (tag, cls, text) => {
         const e = document.createElement(tag);
@@ -74,7 +79,7 @@
         + ':where(.od-link){width:100%;font:inherit}';
       document.head.prepend(css);
 
-      const url = location.origin + location.pathname;
+      const url = location.origin + location.pathname + (o.invite ? location.search : '');
       main.addEventListener('click', async () => {
         if (navigator.share) {
           try { await navigator.share({ url }); say.textContent = o.shared || 'Link sent'; return; }

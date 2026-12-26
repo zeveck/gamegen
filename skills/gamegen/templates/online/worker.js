@@ -125,7 +125,7 @@ export class Match extends DurableObject {
       if (meta) return text('In use.', 409);
       meta = this._meta = {
         code, tokens: [crypto.randomUUID(), null], picks: [null, null], ready: [false, false],
-        again: [false, false], status: 'waiting', gone: [0, 0], since: Date.now(), seed: 0, startedAt: 0,
+        again: [false, false], away: [false, false], status: 'waiting', gone: [0, 0], since: Date.now(), seed: 0, startedAt: 0,
       };
       p = 0;
     } else {
@@ -142,6 +142,7 @@ export class Match extends DurableObject {
       }
     }
 
+    (meta.away ??= [false, false])[p] = false; // (a room from before this was kept has none)
     this.ctx.acceptWebSocket(server, ['p' + p]);
     server.serializeAttachment({ p });
     server.send(JSON.stringify({ t: 'room', code, you: p, token: meta.tokens[p] }));
@@ -163,13 +164,18 @@ export class Match extends DurableObject {
     }
     if (meta.status === 'over' && meta.again[1 - p]) this.sendTo(p, { t: 'again', p: 1 - p }); // asked while they were away
     await this.save();
-    if (meta.status === 'over' && this.both(meta.again)) await this.start();
     this.tellPeers(meta);
     await this.schedule();
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  both(a) { return a[0] && a[1] && this.socketsOf(0).length > 0 && this.socketsOf(1).length > 0; }
+  // Start once both have asked to, and both are looking: a player who's off
+  // sending the link, or in another app, would lose without seeing it begin.
+  async startIfReady(meta) {
+    const asked = meta.status === 'waiting' ? meta.ready : meta.status === 'over' ? meta.again : [];
+    if ([0, 1].every((p) => asked[p] && !meta.away?.[p] && this.socketsOf(p).length)) await this.start();
+    else { await this.save(); this.tellPeers(meta); }
+  }
 
   // Outside a match, tell each player about the other: in the room, ready (or
   // wanting a rematch), or gone for good after one. In a match, 'gone' and
@@ -179,7 +185,7 @@ export class Match extends DurableObject {
     for (const p of [0, 1]) {
       const q = 1 - p;
       const over = meta.status === 'over', left = over && !meta.tokens[q];
-      this.sendTo(p, { t: 'peer', here: !left && this.socketsOf(q).some((s) => s !== closing), ready: !!(over ? meta.again : meta.ready)[q], left });
+      this.sendTo(p, { t: 'peer', here: !left && !meta.away?.[q] && this.socketsOf(q).some((s) => s !== closing), ready: !!(over ? meta.again : meta.ready)[q], left });
     }
   }
 
@@ -227,8 +233,12 @@ export class Match extends DurableObject {
       meta.picks[p] = pick;
       if (msg.t === 'ready' && meta.status === 'waiting') meta.ready[p] = true;
       if (msg.t === 'again' && meta.status === 'over') { meta.again[p] = true; this.sendTo(1 - p, { t: 'again', p }); }
-      if ((meta.status === 'waiting' && this.both(meta.ready)) || (meta.status === 'over' && this.both(meta.again))) await this.start();
-      else { await this.save(); this.tellPeers(meta); }
+      await this.startIfReady(meta);
+      return;
+    }
+    if (msg.t === 'away' && meta.status !== 'playing') { // the page was hidden, or is back
+      (meta.away ??= [false, false])[p] = msg.away === true;
+      await this.startIfReady(meta);
       return;
     }
 
@@ -329,6 +339,7 @@ export class Match extends DurableObject {
     meta.status = 'playing';
     meta.ready = [true, true];
     meta.again = [false, false];
+    meta.away = [false, false];
     meta.gone = [0, 0];
     meta.startedAt = Date.now();
     this.m = {

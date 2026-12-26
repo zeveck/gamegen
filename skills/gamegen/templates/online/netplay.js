@@ -71,22 +71,26 @@ export function serverAddress(published) {
   return /^(https?|wss?):\/\//.test(published) ? published : null;
 }
 
-function pageStorage() { // reading sessionStorage throws where the browser blocks storage
-  try { return globalThis.sessionStorage || memoryStorage(); } catch { return memoryStorage(); }
+function pageStorage(kind) { // reading these throws where the browser blocks storage
+  if (typeof document === 'undefined') return memoryStorage();
+  try { return globalThis[kind] || memoryStorage(); } catch { return memoryStorage(); }
 }
+function readJSON(storage, key) { try { return JSON.parse(storage.getItem(key)); } catch { return null; } }
 function memoryStorage() { // for Node (the bots) too: sessionStorage's three calls
   const m = new Map();
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
 
 export class Netplay {
-  constructor({ server, rules, inputDelay = 2, maxRollback = 12, storage = pageStorage() }) {
+  constructor({ server, rules, inputDelay = 2, maxRollback = 12, storage = pageStorage('sessionStorage'), places = pageStorage('localStorage') }) {
     this.server = server && server.replace(/\/$/, '').replace(/^http/, 'ws');
     this.rules = rules;
     this.version = fingerprint(rules);
     this.inputDelay = inputDelay;
     this.maxRollback = maxRollback;
-    this.storage = storage;
+    this.storage = storage; // this tab's place in a room, for a reload
+    this.places = places;   // this browser's, for a tab closed by mistake
+    this.onVisibility = () => this.sayAway();
     this.handlers = {};
     this.reset();
     this.ping = 0;        // round trip, ms
@@ -124,8 +128,28 @@ export class Netplay {
   // Make a room: resolves with { code }; join: with the code a friend gave.
   // Then ready(pick) once this player has picked (a fighter, or null): the
   // match starts when both are ready.
-  create() { return this.connect('/new?v=' + this.version); }
-  join(code) { return this.connect('/room/' + encodeURIComponent(code.trim().toUpperCase()) + '?v=' + this.version); }
+  // join: a place this browser already had in that room, and no open tab
+  // holds, is taken up again (a match may then resume).
+  create() { this.attempt = {}; return this.connect('/new?v=' + this.version); }
+  async join(code) {
+    code = code.trim().toUpperCase();
+    const attempt = this.attempt = {};
+    this.left = false; this.status = 'connecting';
+    for (const [token, place] of globalThis.navigator?.locks ? Object.entries(this.kept()) : []) {
+      if (place.server !== this.server || place.code !== code || !await this.hold(token, 3)) continue;
+      if (this.attempt !== attempt) throw new Error('left');
+      this.recall(place);
+      try { return await this.connect(this.roomPath(code, token), true); } catch (e) {
+        if (this.attempt !== attempt) throw e;
+        if (e.message !== 'unknown') { if (this.status === 'connecting') this.fail(e.message); throw e; }
+        this.forget(token); // the room no longer knows it: come in as anyone would
+        this.recall({});
+      }
+    }
+    if (this.attempt !== attempt) throw new Error('left');
+    return this.connect(this.roomPath(code));
+  }
+  roomPath(code, token) { return '/room/' + encodeURIComponent(code) + '?v=' + this.version + (token ? '&token=' + encodeURIComponent(token) : ''); }
   ready(pick = null) {
     this.pick = pick; this.picked = true;
     this.save();
@@ -133,28 +157,85 @@ export class Netplay {
   }
   // After a reload or a lost connection: back into the same match, if any.
   rejoin() {
-    const saved = this.storage && this.storage.getItem('netplay');
-    if (!saved) return null;
-    const { code, token, pick, picked, told } = JSON.parse(saved);
-    this.pick = pick ?? null; this.picked = !!picked; this.told = !!told;
-    return this.connect('/room/' + code + '?v=' + this.version + '&token=' + encodeURIComponent(token));
+    const saved = this.token ? this.place() : this.storage && readJSON(this.storage, 'netplay');
+    return saved && saved.token ? this.resume(saved) : null;
+  }
+  async resume(saved) {
+    const attempt = this.attempt = {};
+    this.left = false;
+    if (this.status !== 'reconnecting' && !this.returning) this.status = 'connecting';
+    // A duplicated tab has a copy of the place: the tab that holds it keeps
+    // it. (Tried for a moment: a reloaded page may still be letting go.)
+    const ours = await this.hold(saved.token, 15);
+    if (this.attempt !== attempt) throw new Error('left');
+    if (!ours) { if (this.storage) this.storage.removeItem('netplay'); this.fail('elsewhere'); throw new Error('elsewhere'); }
+    this.recall(saved);
+    this.code = saved.code; this.token = saved.token;
+    return this.connect(this.roomPath(saved.code, saved.token));
   }
   // On purpose: a match being played ends at once, and the other player wins.
   leave() {
     this.send({ t: 'leave' });
     this.left = true;
-    this.token = null;
-    if (this.storage) this.storage.removeItem('netplay');
+    this.attempt = null;
+    this.forget(this.token);
+    this.pick = null; this.picked = this.asked = this.told = this.returning = false;
+    this.peer = { here: null, ready: null, left: false };
+    globalThis.document?.removeEventListener('visibilitychange', this.onVisibility);
     if (this.ws) this.ws.close(1000, 'left');
     this.status = 'idle';
   }
 
+  place() { return { code: this.code, token: this.token, pick: this.pick, picked: this.picked, told: this.told, asked: this.asked }; }
+  recall({ pick, picked, told, asked }) { this.pick = pick ?? null; this.picked = !!picked; this.told = !!told; this.asked = !!asked; }
   save() {
-    if (!this.storage || !this.token) return;
-    try { this.storage.setItem('netplay', JSON.stringify({ code: this.code, token: this.token, pick: this.pick, picked: this.picked, told: this.told })); } catch { /* full: no way back after a reload */ }
+    if (!this.token) return;
+    try { if (this.storage) this.storage.setItem('netplay', JSON.stringify(this.place())); } catch { /* full: no way back after a reload */ }
+    this.keep({ ...this.kept(), [this.token]: { ...this.place(), server: this.server, at: Date.now() } });
+  }
+  forget(token) {
+    this.letGo();
+    if (this.token === token) this.token = null;
+    if (this.storage) this.storage.removeItem('netplay');
+    const all = this.kept();
+    delete all[token];
+    this.keep(all);
+  }
+  // This browser's places, by token; a room that old has closed.
+  kept() {
+    const all = (this.places && readJSON(this.places, 'netplay-places')) || {};
+    return Object.fromEntries(Object.entries(all).filter(([, place]) => Date.now() - place?.at < 60 * 60 * 1000));
+  }
+  keep(all) { try { if (this.places) this.places.setItem('netplay-places', JSON.stringify(all)); } catch { /* full */ } }
+
+  // Hold a place for as long as this tab is open, so no other tab takes it.
+  // False when another one has it. Browsers without locks always say yes.
+  async hold(token, tries = 1) {
+    const locks = globalThis.navigator?.locks;
+    if (!locks || this.holding === token) return true;
+    for (;;) {
+      const got = await new Promise((say) => {
+        locks.request('netplay-' + token, { ifAvailable: true }, (lock) => {
+          if (!lock) { say(false); return null; }
+          this.letGo();
+          this.holding = token;
+          say(true);
+          return new Promise((done) => { this.release = done; });
+        }).catch(() => say(true));
+      });
+      if (got || --tries <= 0) return got;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  letGo() { this.holding = null; if (this.release) this.release(); this.release = null; }
+
+  // Outside a match, say when this page is hidden: the match waits.
+  sayAway(away = !!globalThis.document?.hidden) {
+    if (this.status === 'waiting' || this.status === 'over') this.send({ t: 'away', away });
   }
 
-  connect(path) {
+  // quiet: being refused only rejects (join has another way in to try).
+  connect(path, quiet = false) {
     this.left = false;
     if (this.status !== 'reconnecting' && !this.returning) this.status = 'connecting';
     return new Promise((resolve, reject) => {
@@ -168,7 +249,7 @@ export class Netplay {
         if (e.data === 'pong') { if (this.pingAt) { this.ping = Date.now() - this.pingAt; this.pingAt = 0; } return; }
         const m = JSON.parse(e.data);
         if (m.t === 'room') resolve(m);
-        if (m.t === 'refused') reject(new Error(m.why));
+        if (m.t === 'refused') { reject(new Error(m.why)); if (quiet) return; }
         this.receive(m);
       };
       ws.onclose = (e) => {
@@ -180,9 +261,9 @@ export class Netplay {
           if (this.status !== 'reconnecting' && !this.returning) this.fail('unreachable');
           return;
         }
-        if (this.status === 'error') return;
+        if (this.status === 'error' || (quiet && this.status === 'connecting')) return;
+        if (e.code === 4001) { this.letGo(); this.fail('elsewhere'); return; } // another tab has this place now
         if (this.status === 'over') { // on the results: back in quietly
-          if (e.code === 4001) return; // another tab has this place now
           if (e.code === 4002) { this.closed(); return; }
           this.returning = true;
         } else {
@@ -233,12 +314,12 @@ export class Netplay {
       case 'room':
         this.you = m.you; this.code = m.code; this.token = m.token;
         this.save();
-        if (this.returning) { // the results are still showing: nothing to tell the game
-          this.returning = false;
-          if (this.asked) this.send({ t: 'again', pick: this.pick });
-          break;
-        }
-        if (this.picked) this.send({ t: 'ready', pick: this.pick }); // back in, before the match: still ready
+        this.hold(m.token);
+        globalThis.document?.addEventListener('visibilitychange', this.onVisibility);
+        if (globalThis.document?.hidden) this.send({ t: 'away', away: true });
+        if (this.asked) this.send({ t: 'again', pick: this.pick }); // a rematch, asked for meanwhile
+        if (this.returning) { this.returning = false; break; } // the results are still showing: nothing to tell the game
+        if (this.picked && !this.asked) this.send({ t: 'ready', pick: this.pick }); // back in, before the match: still ready
         if (this.status === 'connecting' || this.status === 'reconnecting') this.status = 'waiting';
         // Back after a lost connection: 'start' (with the match so far) or
         // 'end' (it finished while we were away) follows.
@@ -294,9 +375,10 @@ export class Netplay {
         this.emit('end', { winner: m.winner, why: m.why, who: m.who, frame: m.f, you: this.you, repeat: !!this.told });
         this.told = true;
         this.save();
+        if (globalThis.document?.hidden) this.sayAway(); // ended without them seeing
         break;
       case 'again': this.setPeer({ ready: true }); this.emit('again', { who: m.p }); break; // the other one wants a rematch
-      case 'refused': if (this.returning) this.closed(); else this.fail(m.why); break; // full, unknown, over, busy, update
+      case 'refused': if (this.returning) this.closed(); else { if (m.why === 'unknown') this.forget(this.token); this.fail(m.why); } break; // full, unknown, over, busy, update
     }
   }
 

@@ -10,6 +10,10 @@ so on (`v2026.10.20.2`).
   room, ready, or gone, before, during and after a match. Leaving on purpose
   ends the match at once, instead of keeping the other player waiting 30
   seconds, and a connection lost on the results screen comes back (#91).
+- Online play: a friend who closes the tab by mistake gets their place back
+  by opening the link again, a duplicated tab leaves the first one alone, a
+  phone that can't play the game doesn't use up the friend's place, and
+  nothing starts while a player is off sending the link (#99).
 - Online play, from its first use on a finished game (#92):
   - The last hit always shows: each player's copy catches up to the frame
     the match was decided on.

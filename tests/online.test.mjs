@@ -192,6 +192,8 @@ test('online: blocked storage, no server filled in, and leaving while connecting
   assert.equal(netplay.serverAddress('https://duel.me.workers.dev'), 'https://duel.me.workers.dev');
   const was = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'), RealWS = globalThis.WebSocket;
   t.after(() => { if (was) Object.defineProperty(globalThis, 'sessionStorage', was); else delete globalThis.sessionStorage; globalThis.WebSocket = RealWS; });
+  globalThis.document = { addEventListener() {}, removeEventListener() {} };
+  t.after(() => { delete globalThis.document; });
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new Error('blocked'); } });
   const np = new netplay.Netplay({ server: null, rules });
   assert.equal(np.rejoin(), null);
@@ -209,7 +211,7 @@ test('online: blocked storage, no server filled in, and leaving while connecting
   assert.equal(two.status, 'idle');
 });
 
-test('online: a game knows whether the other player is there, ready or gone, with an older server too (#91)', () => {
+test('online: a game knows whether the other player is there, ready or gone, with an older server too (#91)', async () => {
   const np = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules });
   const said = [], ends = [];
   np.on('peer', (p) => said.push(p)); np.on('end', (e) => ends.push(e.repeat));
@@ -231,12 +233,70 @@ test('online: a game knows whether the other player is there, ready or gone, wit
   np.receive({ t: 'end', winner: 0, why: 'won', f: 1 });
   assert.deepEqual(ends, [false]);
   const reloaded = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules, storage: np.storage });
-  reloaded.connect = () => null; reloaded.rejoin();
+  np.letGo(); // the page has gone
+  reloaded.connect = () => null; await reloaded.rejoin();
   reloaded.on('end', (e) => ends.push(e.repeat));
   reloaded.receive({ t: 'end', winner: 0, why: 'won', f: 1 });
   assert.deepEqual(ends, [false, true]);
-  np.leave();
+  np.leave(); reloaded.letGo();
   assert.deepEqual(np.wire.at(-1), { t: 'leave' });
+});
+
+test('online: a place in a room is kept for its own browser, one tab at a time (#99)', async (t) => {
+  const store = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+  const places = store(), server = 'http://127.0.0.1:8787';
+  const tab = (storage = store(), at = server) => {
+    const np = new netplay.Netplay({ server: at, rules, storage, places });
+    np.paths = [];
+    np.connect = async (path) => {
+      np.paths.push(path); np.wire = []; np.ws = { readyState: 1, send: (m) => np.wire.push(JSON.parse(m)), close() {} };
+      if (np.refuse && path.includes('token')) throw new Error('unknown');
+      np.status = 'connecting'; np.receive({ t: 'room', code: 'BCDFG', you: 1, token: path.match(/token=(\w+)/)?.[1] || 'tok' + tab.n++ });
+    };
+    t.after(() => np.letGo());
+    return np;
+  };
+  tab.n = 1;
+  const first = tab();
+  await first.join('bcdfg');
+  first.ready('ember');
+  if (globalThis.navigator?.locks) {
+    await new Promise((r) => setTimeout(r, 20));
+    const second = tab();
+    await second.join('BCDFG');
+    assert.equal(second.token, 'tok2', 'a second tab, opened on purpose, joins as the other player');
+    second.leave();
+    const why = [];
+    const copy = tab({ ...first.storage, removeItem() {} });
+    copy.on('error', (e) => why.push(e.why));
+    await assert.rejects(copy.rejoin(), /elsewhere/);
+    assert.deepEqual([why, copy.paths], [['elsewhere'], []], 'a duplicated tab leaves the place alone');
+    first.letGo(); // closed by mistake
+    await new Promise((r) => setTimeout(r, 20));
+    const other = tab(store(), 'https://another-game.test');
+    await other.join('BCDFG');
+    assert.equal(other.token, 'tok3', "another game's place isn't taken");
+    other.leave();
+    const back = tab();
+    await back.join('BCDFG');
+    assert.equal(back.token, 'tok1');
+    assert.deepEqual(back.wire.at(-1), { t: 'ready', pick: 'ember' }, 'with what they had picked');
+    back.letGo();
+    await new Promise((r) => setTimeout(r, 20));
+    // The room has gone since: join as anyone would.
+    const late = tab();
+    late.refuse = true;
+    await late.join('BCDFG');
+    assert.equal(late.token, 'tok4');
+    assert.ok(!late.wire.some((m) => m.t === 'ready'), 'and pick again');
+  }
+  // Hidden: said before and after a match, never during one.
+  const np = tab();
+  await np.connect('/new');
+  np.sayAway(true);
+  assert.deepEqual(np.wire.at(-1), { t: 'away', away: true });
+  np.status = 'playing'; np.wire = []; np.sayAway(true);
+  assert.deepEqual(np.wire, []);
 });
 
 test('online: rules-version.mjs notices any change to the rules\' files, and the fingerprint has it (#92)', (t) => {

@@ -861,6 +861,9 @@ test('games handle the device they were not made for (#25)', () => {
   assert.equal(p.api.show(opts), false, 'shown once');
   const esc = page(); esc.api.show(opts); esc.press('Escape'); assert.equal(esc.api.isOpen(), false);
   assert.equal(page().api.show({ ...opts, kind: 'mobile-only' }), false, 'no notice for a mobile-only game on a phone');
+  // An online game asks first, before a phone uses up a friend's place (#99).
+  assert.deepEqual([p.api.wrong('desktop-only'), page({ touch: 0 }).api.wrong('desktop-only')], [true, false]);
+  assert.equal(p.api.show({ ...opts, invite: true }), true, 'a friend\'s link shows it again');
   // A mouse turning up hides it, without remembering.
   const m = page(); m.api.show(opts); m.mq.matches = true; m.mq.fns.forEach((f) => f());
   assert.deepEqual([m.api.isOpen(), m.store.has('g-other-devices')], [false, false]);

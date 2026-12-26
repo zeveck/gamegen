@@ -4,7 +4,7 @@
 // netplay.js and rules.js, pressing random buttons; the server referees.
 //
 //   node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787]
-//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|room|cheat|limits]
+//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|room|place|cheat|limits]
 //
 // --fast N runs N frames a tick (only with the server's SPEED_CHECK=off).
 // Exits 1 if any check failed. Needs Node 22 or later (its own WebSocket).
@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : dflt; };
 const dir = args[0] && !args[0].startsWith('--') ? args[0] : null;
 if (!dir || typeof WebSocket === 'undefined') {
-  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|room|cheat|limits]\n(Node 22 or later.)');
+  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|room|place|cheat|limits]\n(Node 22 or later.)');
   process.exit(2);
 }
 const server = opt('server', 'ws://127.0.0.1:8787');
@@ -113,6 +113,9 @@ async function playMatch(n) {
   a.leave(); b.leave();
 }
 
+// The page goes, without a word: its connection, and its hold on its place.
+function closeTab(np) { np.left = true; np.ws.close(); np.status = 'idle'; np.letGo?.(); }
+
 async function dropAndReturn(reload) {
   const what = reload ? 'reload' : 'drop';
   const { a, b, ba, bb } = await pair();
@@ -123,7 +126,7 @@ async function dropAndReturn(reload) {
   let bb2 = bb;
   if (reload) { // a fresh page: a new Netplay, the same sessionStorage
     const storage = b.storage;
-    b.left = true; b.ws.close(); b.status = 'idle';
+    closeTab(b);
     await sleep(3000);
     const b2 = new Netplay({ server, rules, storage });
     bb2 = bot(b2, 'p1 (reloaded)');
@@ -186,7 +189,7 @@ async function away() {
   const { a, b, ba, bb } = await pair();
   await run([ba, bb], () => a.frame > 240, 20000);
   const storage = b.storage;
-  b.left = true; b.ws.close(); b.status = 'idle';
+  closeTab(b);
   await run([ba], () => ba.end, 45000);
   const b2 = new Netplay({ server, rules, storage });
   const bb2 = bot(b2, 'p1 (back)');
@@ -212,7 +215,7 @@ async function leave() {
   const two = await pair();
   await run([two.ba, two.bb], () => two.a.frame > 60, 20000);
   const storage = two.b.storage;
-  two.b.left = true; two.b.ws.close(); two.b.status = 'idle';
+  closeTab(two.b);
   await run([two.ba], () => two.a.status === 'paused', 5000);
   two.a.leave();
   await sleep(300);
@@ -290,6 +293,43 @@ async function cheat() {
   a.leave(); b.leave();
 }
 
+// Places in a room: a tab closed by mistake gets its own back from the link,
+// a duplicated tab leaves it alone, and nothing starts while a player's away.
+async function place() {
+  const a = new Netplay({ server, rules }), b = new Netplay({ server, rules });
+  const ba = bot(a, 'p0'), bb = bot(b, 'p1');
+  const { code } = await a.create();
+  a.ready(picks[0]);
+  a.sayAway(true); // off to send the link
+  await b.join(code);
+  b.ready(picks[1]);
+  await sleep(700);
+  console.log(`place: while the maker's page is hidden: ${b.status}, told ${b.peer.here ? 'here' : 'away'}`);
+  if (b.status !== 'waiting' || b.peer.here) fail('place: a match should wait for a player whose page is hidden');
+  a.sayAway(false);
+  await run([ba, bb], () => a.status === 'playing' && b.status === 'playing', 3000);
+  console.log(`place: once it's back: ${a.status}`);
+  if (a.status !== 'playing') fail('place: the match should start when the hidden page is back');
+  await run([ba, bb], () => a.frame > 60, 5000);
+  if (globalThis.navigator?.locks) {
+    const same = { getItem: (k) => b.storage.getItem(k), setItem() {}, removeItem() {} };
+    const copy = new Netplay({ server, rules, storage: same, places: b.places });
+    const why = await copy.rejoin().then(() => 'got in', (e) => e.message);
+    await run([ba, bb], () => false, 300);
+    console.log(`place: a duplicated tab: ${why}; the first tab: ${b.status}`);
+    if (why !== 'elsewhere' || b.status !== 'playing') fail('place: a duplicated tab should leave the place to the first one');
+    const { places } = b;
+    closeTab(b);
+    const again = new Netplay({ server, rules, places }), bAgain = bot(again, 'p1 (link again)');
+    await again.join(code).catch((e) => fail('place: ' + e.message));
+    await run([ba, bAgain], () => a.status === 'playing' && again.status === 'playing' && again.frame > 90, 5000);
+    console.log(`place: the tab closed, the link opened again: player ${again.you}, ${again.status}`);
+    if (again.you !== 1 || again.status !== 'playing') fail('place: opening the link again should give the place back');
+    again.leave();
+  } else console.log('place: (this Node has no locks: a closed tab wasn\'t tried)');
+  a.leave(); b.leave();
+}
+
 function raw(pathname) {
   return new Promise((resolve) => {
     const ws = new WebSocket(server + pathname);
@@ -342,7 +382,7 @@ async function limits() {
   a.leave(); b.leave();
 }
 
-const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'stall', 'away', 'leave', 'room'] : [test];
+const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'stall', 'away', 'leave', 'room', 'place'] : [test];
 for (const t of tests) {
   console.log(`-- ${t}`);
   try {
@@ -354,6 +394,7 @@ for (const t of tests) {
     else if (t === 'reload') await dropAndReturn(true);
     else if (t === 'leave') await leave();
     else if (t === 'room') await room();
+    else if (t === 'place') await place();
     else if (t === 'hide') await hide();
     else if (t === 'stall') await stall();
     else if (t === 'away') await away();
