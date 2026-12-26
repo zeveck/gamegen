@@ -6,7 +6,7 @@
 // won, and a copy of the game that's been changed gets caught.
 import { DurableObject } from 'cloudflare:workers';
 import rules from '../game/rules.js';
-import { checksum, fingerprint, packInputs, unpackInputs } from '../game/netplay.js';
+import { checksum, fingerprint, inputMask, packInputs, unpackInputs } from '../game/netplay.js';
 
 const FPS = 60;
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels (no words), no look-alikes
@@ -260,7 +260,7 @@ export class Match extends DurableObject {
       const log = this.m.log[p];
       if (!Number.isInteger(msg.f) || msg.f > log.length || framesIn(msg.i) > 2 * AHEAD) { ws.close(1008, 'bad inputs'); return; }
       let list = unpackInputs(msg.i);
-      if (!list.every((v) => Number.isInteger(v) && v >= 0 && v <= 255)) { ws.close(1008, 'bad inputs'); return; }
+      if (!list.every((v) => Number.isInteger(v) && v >= 0 && v <= inputMask(rules))) { ws.close(1008, 'bad inputs'); return; }
       list = list.slice(log.length - msg.f); // drop any we already have
       if (!list.length) return;
       const clock = (now - this.m.startedAt) / 1000 * FPS;

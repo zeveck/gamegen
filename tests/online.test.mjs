@@ -299,6 +299,32 @@ test('online: a place in a room is kept for its own browser, one tab at a time (
   assert.deepEqual(np.wire, []);
 });
 
+test('online: eight bits of input, unless the rules ask for more (#100)', async (t) => {
+  assert.equal(netplay.fingerprint(rules), 'a30b3a2c', 'published games keep their fingerprint');
+  const seen = [];
+  const wide = { init: () => ({ t: 0 }), step(s, i) { seen.push(...i); s.t++; }, winner: () => null };
+  netplay.fingerprint(wide);
+  assert.ok(Math.max(...seen) <= 255, 'rules written for eight bits are never handed more');
+  netplay.fingerprint({ ...wide, inputBits: 10 });
+  assert.ok(Math.max(...seen) > 255 && Math.max(...seen) <= 1023);
+  for (const inputBits of [4, 17, 9.5, '10']) assert.throws(() => netplay.fingerprint({ ...wide, inputBits }), /it can be 8 to 16/);
+  for (const [inputBits, want] of [[undefined, 1], [10, 513]]) {
+    const np = playing(0, { rules: { ...wide, inputBits } });
+    np.tick(513);
+    assert.equal(np.local.at(-1), want);
+  }
+  globalThis.WebSocketRequestResponsePair ??= class {};
+  for (const [bits, v, want] of [['', 255, null], ['', 256, 1008], ['inputBits: 10, ', 1023, null], ['inputBits: 10, ', 1024, 1008]]) {
+    const { Match } = await loadWorker(t, bits);
+    const room = new Match({ setWebSocketAutoResponse() {}, getWebSockets: () => [], storage: { put() {}, setAlarm() {} } }, {});
+    room._meta = { status: 'playing', gone: [0, 0], startedAt: Date.now() };
+    room.m = { log: [[], []], heard: [Date.now(), Date.now()], startedAt: Date.now(), frame: 0, state: { t: 0 }, sums: new Map(), pending: [new Map(), new Map()] };
+    let closed = null;
+    await room.webSocketMessage({ close: (code) => { closed = code; }, deserializeAttachment: () => ({ p: 0 }) }, JSON.stringify({ t: 'in', f: 0, i: [[v, 1]] }));
+    assert.equal(closed, want, `${bits}${v}`);
+  }
+});
+
 test('online: rules-version.mjs notices any change to the rules\' files, and the fingerprint has it (#92)', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gamegen-rules-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'rules'));
@@ -322,12 +348,12 @@ test('online: rules-version.mjs notices any change to the rules\' files, and the
 });
 
 // The server's own code, without Cloudflare: its two imports are pretend ones.
-async function loadWorker(t) {
+async function loadWorker(t, more = '') {
   const dir = mkdtempSync(join(tmpdir(), 'gamegen-worker-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'game')); mkdirSync(join(dir, 'server'));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
   writeFileSync(join(dir, 'game/netplay.js'), read(`${TPL}/netplay.js`));
-  writeFileSync(join(dir, 'game/rules.js'), 'export default { init: () => ({ t: 0 }), step(s) { s.t++; }, winner: () => null };');
+  writeFileSync(join(dir, 'game/rules.js'), `export default { ${more}init: () => ({ t: 0 }), step(s) { s.t++; }, winner: () => null };`);
   writeFileSync(join(dir, 'server/cf.js'), 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }');
   writeFileSync(join(dir, 'server/worker.js'), read(`${TPL}/worker.js`).replace("'cloudflare:workers'", "'./cf.js'"));
   return import(pathToFileURL(join(dir, 'server/worker.js')));

@@ -14,6 +14,8 @@ so on (`v2026.10.20.2`).
   by opening the link again, a duplicated tab leaves the first one alone, a
   phone that can't play the game doesn't use up the friend's place, and
   nothing starts while a player is off sending the link (#99).
+- Online play: games with more than four buttons besides the directions
+  (a six-button fighter, say) can use up to 16 in all (#100).
 - Online play, from its first use on a finished game (#92):
   - The last hit always shows: each player's copy catches up to the frame
     the match was decided on.

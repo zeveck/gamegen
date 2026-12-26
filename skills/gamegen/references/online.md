@@ -222,7 +222,8 @@ nobody can run up its use:
   player's connection). Presses are
   sent a few frames at a time, only with changes.
 - A player's presses can't run more than 3 seconds ahead of the match's
-  clock, and only whole numbers 0 to 255.
+  clock, and only whole numbers in the rules' range (0 to 255, or more with
+  `inputBits`).
 - Ten new rooms a minute from one address (Cloudflare's rate-limit
   binding). It's loose (counted per Cloudflare location, and it catches up
   after a burst: in the live test, 40 rooms in a few seconds saw 1

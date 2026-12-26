@@ -49,7 +49,9 @@ export default {
   and no reading anything outside the state (settings, the screen size,
   the frame rate). Division rounds explicitly (`Math.trunc(a / b)`).
 - **Inputs** are a number 0 to 255 for each player each frame: one bit per
-  button (left, right, up, down, and up to four attack buttons). The rules
+  button (left, right, up, down, and up to four more). A game with more
+  buttons sets `inputBits` in its rules (up to 16, so `inputBits: 10` for
+  four directions and six buttons), rather than packing them. The rules
   turn "left/right" into "forward/back" by facing, so both players' inputs
   mean the same thing. Specials (a quarter circle and punch) are read in
   the rules from the inputs of recent frames, kept in the state.

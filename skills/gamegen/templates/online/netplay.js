@@ -7,7 +7,8 @@
 //     init(seed, picks) -> state      plain data: integers, strings, booleans,
 //                                     arrays and objects; no floats, no classes
 //     step(state, inputs, frame)      inputs: [p0, p1], each an integer 0..255
-//                                     (a bitmask of buttons); changes state in
+//                                     (a bitmask of buttons; inputBits, 8 to
+//                                     16, asks for more); changes state in
 //                                     place; may return events, e.g.
 //                                     [{ sound: 'hit' }], for drawing and sound
 //     winner(state) -> null | 0 | 1 | 'draw'
@@ -31,16 +32,23 @@ export function fnv(text) { // the checksum both sides use: FNV-1a over the JSON
 }
 export function checksum(state) { return fnv(JSON.stringify(state)); }
 
+// The largest input the rules take: 8 bits, unless they ask for up to 16.
+export function inputMask({ inputBits = 8 }) {
+  if (!Number.isInteger(inputBits) || inputBits < 8 || inputBits > 16) throw new Error(`rules.inputBits is ${inputBits}: it can be 8 to 16`);
+  return 2 ** inputBits - 1;
+}
+
 // Which rules these are: two seconds of a match from fixed presses, summed,
 // and the rules' own version, which sees what those two seconds don't reach.
 // The server checks it, so an old copy of the game (cached, or a tab left
 // open) is told to reload rather than drifting apart from a newer server.
 export function fingerprint(rules) {
   const state = rules.init(12345, rules.testPicks || [null, null]);
+  const mask = inputMask(rules);
   let x = 1;
   for (let f = 0; f < 120; f++) {
     x = (Math.imul(x, 1103515245) + 12345) >>> 0;
-    rules.step(state, [(x >>> 8) & 255, (x >>> 16) & 255], f);
+    rules.step(state, [(x >>> 8) & mask, (x >>> 16) & mask], f);
   }
   return checksum(state) + (rules.version ? '-' + rules.version : '');
 }
@@ -86,6 +94,7 @@ export class Netplay {
     this.server = server && server.replace(/\/$/, '').replace(/^http/, 'ws');
     this.rules = rules;
     this.version = fingerprint(rules);
+    this.mask = inputMask(rules);
     this.inputDelay = inputDelay;
     this.maxRollback = maxRollback;
     this.storage = storage; // this tab's place in a room, for a reload
@@ -448,7 +457,7 @@ export class Netplay {
     if (this.theirFrameAt && this.frame - theirs > 1) this.stallCredit += 1;
     if (this.stallCredit >= 20) { this.stallCredit = 0; this.held.evening++; this.sendInputs(true); return false; }
 
-    this.local.push(input & 255);       // takes effect after the delay
+    this.local.push(input & this.mask); // takes effect after the delay
     this.advance();
     this.slow(false);
     this.sendInputs(false);

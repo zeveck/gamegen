@@ -24,8 +24,9 @@ const matches = +opt('matches', 4);
 const parallel = +opt('parallel', 2);
 const fast = +opt('fast', 1);
 const test = opt('test', 'all');
-const { Netplay, fingerprint } = await import(pathToFileURL(path.resolve(dir, 'netplay.js')));
+const { Netplay, fingerprint, inputMask } = await import(pathToFileURL(path.resolve(dir, 'netplay.js')));
 const rules = (await import(pathToFileURL(path.resolve(dir, 'rules.js')))).default;
+const inputs = (inputMask ? inputMask(rules) : 255) + 1; // how many different ones there are
 const picks = rules.testPicks || [null, null];
 
 let failures = 0;
@@ -56,7 +57,7 @@ function bot(np, label, { tamper } = {}) {
   np.on('error', (e) => { b.errors.push(e.why); });
   b.step = () => {
     if (np.status !== 'playing' && np.status !== 'paused') return;
-    if (b.left-- <= 0) { b.held = Math.floor(Math.random() * 256); b.left = 5 + Math.floor(Math.random() * 40); }
+    if (b.left-- <= 0) { b.held = Math.floor(Math.random() * inputs); b.left = 5 + Math.floor(Math.random() * 40); }
     if (!np.tick(b.held)) b.holds++;
     b.ticks++;
     b.sounds += np.takeEvents().length;
@@ -363,12 +364,12 @@ async function limits() {
   // room each time: a live server allows ten a minute). One frame over the
   // most a message may hold is enough to show it's counted: this runs
   // against live servers too, so nothing here is big.
-  const inputs = (i) => ({ t: 'in', f: b.sent, i });
+  const press = (i) => ({ t: 'in', f: b.sent, i });
   for (const [what, msg, code] of [
-    ['a button that isn\'t one', inputs([[999, 1]]), 1008],
-    ['more frames than a message may hold', inputs([[0, 361]]), 1008],
-    ['half a frame', inputs([[0, 1.5]]), 1008],
-    ['less than no frames', inputs([[0, -1]]), 1008],
+    ['a button that isn\'t one', press([[inputs, 1]]), 1008],
+    ['more frames than a message may hold', press([[0, 361]]), 1008],
+    ['half a frame', press([[0, 1.5]]), 1008],
+    ['less than no frames', press([[0, -1]]), 1008],
     ['null', null, 1007],
   ]) {
     await run([ba, bb], () => a.status === 'playing' && b.status === 'playing' && b.ws.readyState === 1, 10000);
