@@ -4,18 +4,19 @@
 // netplay.js and rules.js, pressing random buttons; the server referees.
 //
 //   node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787]
-//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|away|leave|cheat|limits]
+//        [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|cheat|limits]
 //
 // --fast N runs N frames a tick (only with the server's SPEED_CHECK=off).
 // Exits 1 if any check failed. Needs Node 22 or later (its own WebSocket).
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { rulesVersion } from './rules-version.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : dflt; };
 const dir = args[0] && !args[0].startsWith('--') ? args[0] : null;
 if (!dir || typeof WebSocket === 'undefined') {
-  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|away|leave|cheat|limits]\n(Node 22 or later.)');
+  console.error('Usage: node online-bots.mjs <game folder> [--server ws://127.0.0.1:8787] [--matches 4] [--parallel 2] [--fast 1] [--test all|play|rematch|drop|reload|hide|stall|away|leave|cheat|limits]\n(Node 22 or later.)');
   process.exit(2);
 }
 const server = opt('server', 'ws://127.0.0.1:8787');
@@ -25,8 +26,12 @@ const fast = +opt('fast', 1);
 const test = opt('test', 'all');
 const { Netplay, fingerprint } = await import(pathToFileURL(path.resolve(dir, 'netplay.js')));
 const rules = (await import(pathToFileURL(path.resolve(dir, 'rules.js')))).default;
+const picks = rules.testPicks || [null, null];
 
 let failures = 0;
+const named = rulesVersion(dir);
+if (!rules.version) console.log('note: the rules have no version, so some changes to them go unnoticed (online-rollback.md, "The rules")');
+else if (named.mine && (!named.current || rules.version !== named.version)) { console.log('  FAIL: rules/version.js is out of date: run rules-version.mjs'); failures++; }
 const fail = (what) => { failures++; console.log('  FAIL: ' + what); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,9 +83,9 @@ async function pair(opts = {}) {
   const b = new Netplay({ server, rules });
   const ba = bot(a, 'p0', opts.a), bb = bot(b, 'p1', opts.b);
   const room = await a.create();
-  a.ready('a');
+  a.ready(picks[0]);
   await b.join(room.code);
-  b.ready('b');
+  b.ready(picks[1]);
   await run([ba, bb], () => a.status === 'playing' && b.status === 'playing', 10000);
   return { a, b, ba, bb, code: room.code };
 }
@@ -151,6 +156,27 @@ async function hide() {
   if (!back) fail('hide: the quiet player coming back should resume the match');
   await run([ba, bb], () => ba.end && bb.end);
   if (!ba.end || ba.end.why !== 'won') fail(`hide: the match didn't finish normally (${ba.end?.why})`);
+  a.leave(); b.leave();
+}
+
+// A page that still says it's there but sends no presses.
+async function stall() {
+  const { a, b, ba, bb } = await pair();
+  await run([ba, bb], () => a.frame > 240, 20000);
+  let gone = false, back = false, wrong = false;
+  a.on('gone', () => { gone = true; });
+  a.on('back', () => { back = true; });
+  b.on('gone', () => { wrong = true; });
+  const here = setInterval(() => b.send({ t: 'here' }), 500);
+  await run([ba], () => gone, 12000);
+  await run([ba], () => false, 2000); // saying so doesn't bring them back
+  console.log(`stall: a player who sends no presses counts as gone: ${gone}`);
+  if (!gone || back) fail('stall: a player whose presses stop should count as gone until they start again');
+  clearInterval(here);
+  await run([ba, bb], () => back, 5000);
+  console.log(`stall: back once their presses came: ${back}`);
+  if (!back) fail('stall: presses coming again should resume the match');
+  if (wrong) fail('stall: the player who was waiting counted as gone');
   a.leave(); b.leave();
 }
 
@@ -262,7 +288,7 @@ async function limits() {
   a.leave(); b.leave();
 }
 
-const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'away', 'leave'] : [test];
+const tests = test === 'all' ? ['limits', 'cheat', 'play', 'rematch', 'drop', 'reload', 'hide', 'stall', 'away', 'leave'] : [test];
 for (const t of tests) {
   console.log(`-- ${t}`);
   try {
@@ -274,6 +300,7 @@ for (const t of tests) {
     else if (t === 'reload') await dropAndReturn(true);
     else if (t === 'leave') await leave();
     else if (t === 'hide') await hide();
+    else if (t === 'stall') await stall();
     else if (t === 'away') await away();
     else if (t === 'cheat') await cheat();
     else if (t === 'rematch') await rematch();

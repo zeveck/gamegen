@@ -152,6 +152,8 @@ export class Match extends DurableObject {
       else {
         meta.gone[p] = 0;
         this.m.heard[p] = Date.now();
+        this.m.pace = null;
+        if (this.m.idle === p) this.m.idle = null;
         server.send(JSON.stringify({ t: 'start', seed: meta.seed, picks: meta.picks, log: this.m.log.map(packInputs) }));
         this.sendTo(1 - p, { t: 'back' });
         if (!meta.gone[1 - p]) this.sendTo(p, { t: 'back' });
@@ -199,13 +201,12 @@ export class Match extends DurableObject {
     // gone quiet with the socket still open (a hidden tab, a phone switched
     // to another app), counts as gone, so p isn't left frozen.
     this.m.heard[p] = now;
-    if (meta.gone[p]) { meta.gone[p] = 0; this.sendTo(1 - p, { t: 'back' }); await this.save(); await this.schedule(); }
+    if (meta.gone[p] && this.m.idle !== p) await this.back(p);
     const q = 1 - p;
     if (!meta.gone[q] && now - this.m.heard[q] > QUIET) {
-      meta.gone[q] = now;
-      this.sendTo(p, { t: 'gone', seconds: WAIT_FOR_RETURN / 1000 });
-      await this.save(); await this.schedule();
+      await this.goneQuiet(q, now);
     }
+    await this.checkPace(now);
 
     if (msg.t === 'in') {
       const log = this.m.log[p];
@@ -218,6 +219,7 @@ export class Match extends DurableObject {
       if (this.env.SPEED_CHECK !== 'off' && log.length + list.length > clock + AHEAD) { ws.close(1008, 'too fast'); return; }
       const f = log.length;
       for (const v of list) log.push(v);
+      if (this.m.idle === p && log.length >= this.m.log[1 - p].length) await this.back(p); // caught up
       this.sendTo(1 - p, { t: 'in', f, i: packInputs(list), ...(Number.isInteger(msg.n) ? { n: msg.n, r: Number.isInteger(msg.r) ? Math.min(msg.r, 5000) : 0 } : {}) });
       await this.referee();
       return;
@@ -231,6 +233,34 @@ export class Match extends DurableObject {
       return;
     }
     // 'here': nothing to do; it only keeps the room awake while someone waits.
+  }
+
+  async goneQuiet(p, now) {
+    (await this.meta()).gone[p] = now;
+    this.sendTo(1 - p, { t: 'gone', seconds: WAIT_FOR_RETURN / 1000 });
+    await this.save(); await this.schedule();
+  }
+  async back(p) {
+    (await this.meta()).gone[p] = 0;
+    this.m.pace = null;
+    if (this.m.idle === p) this.m.idle = null;
+    this.sendTo(1 - p, { t: 'back' });
+    await this.save(); await this.schedule();
+  }
+
+  // A player can say they're here and still send no presses, which holds the
+  // other one up. Both then say only 'here', so the one who counts as gone is
+  // the one with fewer presses in, and next to none in the last few seconds.
+  // Only catching up brings them back.
+  async checkPace(now) {
+    const m = this.m, { gone } = await this.meta(), sizes = m.log.map((l) => l.length);
+    if (gone[0] || gone[1]) { m.pace = null; return; }
+    m.pace ??= { at: now, sizes };
+    const spent = now - m.pace.at;
+    if (spent < QUIET) return;
+    const q = sizes[0] < sizes[1] ? 0 : 1;
+    if (sizes[q] < sizes[1 - q] && sizes[q] - m.pace.sizes[q] < spent / 1000 * FPS / 10) { m.idle = q; await this.goneQuiet(q, now); }
+    m.pace = null;
   }
 
   // Play the match forward as far as both players' inputs go.
@@ -266,7 +296,7 @@ export class Match extends DurableObject {
     this.m = {
       state: rules.init(meta.seed, meta.picks), frame: 0, log: [[], []],
       sums: new Map(), pending: [new Map(), new Map()], startedAt: meta.startedAt,
-      heard: [meta.startedAt, meta.startedAt],
+      heard: [meta.startedAt, meta.startedAt], idle: null, pace: null,
     };
     await this.save();
     this.sendAll({ t: 'start', seed: meta.seed, picks: meta.picks });

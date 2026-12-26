@@ -107,10 +107,16 @@ From the title screen, "Play online" opens:
   full, the code isn't a room (or has closed: "Check the code, or make a
   new room"), the match is over, too many new rooms at once ("busy": "Try
   again in a minute"), or the game is out of date ("update": "A new version
-  of the game is out: reload to play online", with a Reload button; with
-  the offline worker, the reload picks up the update).
+  of the game is out: reload to play online", with a Reload button. With
+  gamegen's `pwa.js` a plain reload serves the old copy again: the button
+  calls `await gamePwa.check()`, then `gamePwa.restart()`, and reloads only
+  if that returns false).
 - **Back after a reload:** if the page loads during a match (netplay.js
   keeps the room in `sessionStorage`), `np.rejoin()` goes straight back in.
+
+**Leaving takes a deliberate press** (a hold, or a second button to
+confirm) on every online screen, the results and "Waiting for…" too:
+players mash, and the attack buttons are often Confirm and Back.
 
 Every online screen works with the game's keys, touch, and a controller if
 it has one, and has a way back. The tab hidden or the phone switched to
@@ -138,12 +144,14 @@ another app for more than 3 seconds counts as gone: the 30 seconds start
    np.ready(pick);               // once picked; np.rematch(pick) after a match
    // In the fixed 60-a-second update, while np.status is 'playing' or 'paused':
    np.tick(myButtons());         // returns false when it held this frame
+   // np.takeConfirmed(): for what mustn't be taken back (online-rollback.md)
    draw(np.state); for (const e of np.takeEvents()) playSound(e);
    ```
 
    `serverAddress` uses `?server=` when given, then the local server
    (`http://127.0.0.1:8787`) when the game is served from this machine, then
-   the published one. `np.you` is 0 or 1; `winner` is 0, 1, `'draw'` or
+   the published one; with none filled in, online play answers
+   `unreachable` and the rest of the game runs. `np.you` is 0 or 1; `winner` is 0, 1, `'draw'` or
    `null` (no result: a desync, a timeout, an interruption, or both gone);
    for a win, `frame` is the frame it was decided on. Show the result on
    `end`, not from the game's own copy (it may run a few frames past).
@@ -233,7 +241,7 @@ As well as the usual play-test (playtest-guide.md):
 2. **The bots, headless:** `node ${CLAUDE_SKILL_DIR}/scripts/online-bots.mjs
    game` plays whole matches through the real server with random presses,
    and checks a rematch, a dropped connection that comes back, a reload
-   mid-match, a hidden tab, a player who leaves (the other wins after 30
+   mid-match, a hidden tab, one whose presses stop, one who leaves (the other wins after 30
    s), a changed copy (caught), a full room, a wrong code, an old version
    and bad presses. Every check must pass; a desync names
    whose copy disagreed, and is a bug in the rules (online-rollback.md,
@@ -249,7 +257,8 @@ As well as the usual play-test (playtest-guide.md):
    browser, for the machine's memory), two tabs: make a room in the first
    tab, `tab-new` with the link, join, and play a whole match with real key
    presses in both (`tab-select` between them; each tab's sessionStorage is
-   its own). Then through the lag proxy (`?server=http://127.0.0.1:8788`):
+   its own). Playwright keeps both tabs visible, so this never tests a
+   hidden one: the bots' `hide` does. Then through the lag proxy (`?server=http://127.0.0.1:8788`):
    play it, and look at screenshots of a replay as it happens (the other
    fighter snaps to where they really are; never the whole screen jumping).
    Open every online screen above at each targeted size, including every
@@ -291,7 +300,9 @@ after its step 1 checks and before the push. In order:
    small server in your Cloudflare account, at https://…workers.dev, free
    within Cloudflare's daily limits (a couple of hundred fights a day), and I'll
    store its key as a secret in the repo so GitHub can update it."
-5. **Fill in the addresses.** In `server/wrangler.jsonc`, `name` is the
+5. **Fill in the addresses,** and name the rules (`node
+   ${CLAUDE_SKILL_DIR}/scripts/rules-version.mjs game`; a game without a
+   `version` in its rules gets one now, online-rollback.md). In `server/wrangler.jsonc`, `name` is the
    Worker's name and `ALLOWED_ORIGINS` the game's addresses, comma-separated
    origins with no path (`https://pp3.synapticnoise.com,https://zeveck.github.io`,
    or the `pages.dev` one). In the game, `ONLINE_SERVER` becomes the
@@ -310,8 +321,8 @@ after its step 1 checks and before the push. In order:
 
 **An update** starts with `publish.sh online-files game server`, which
 brings in gamegen's current `netplay.js` and `worker.js` when the game's
-are older unedited ones. If it says `updated`, run the bots (above) before
-going on. If they were left alone, say so in the report, with why.
+are older unedited ones, and `rules-version.mjs` again (step 5). If either
+changed something, run the bots (above) before going on. If they were left alone, say so in the report, with why.
 The server is deployed again only when `server/`, `game/rules.js`,
 `game/rules/` or `game/netplay.js` changed. A deploy ends any match being
 played ("The match was interrupted"), and a copy of the game with other

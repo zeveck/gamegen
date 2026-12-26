@@ -11,13 +11,16 @@
 //                                     place; may return events, e.g.
 //                                     [{ sound: 'hit' }], for drawing and sound
 //     winner(state) -> null | 0 | 1 | 'draw'
+//     version                         optional: names these rules by their files
+//                                     (scripts/rules-version.mjs), so any
+//                                     change to them is noticed
 //     checkPick(pick) -> boolean      optional: is a pick (a fighter) allowed
 //                                     (null when nothing was picked)
 //   };
 //
 // create() or join(code), then ready(pick); the game's fixed 60-a-second
 // loop calls tick(input) once a step; draw from
-// np.state, play np.takeEvents(). No DOM here: it runs in Node for the bots.
+// np.state, play np.takeEvents() (and np.takeConfirmed()). No DOM here: it runs in Node for the bots.
 
 const FPS = 60;
 
@@ -28,7 +31,8 @@ export function fnv(text) { // the checksum both sides use: FNV-1a over the JSON
 }
 export function checksum(state) { return fnv(JSON.stringify(state)); }
 
-// Which rules these are: two seconds of a match from fixed presses, summed.
+// Which rules these are: two seconds of a match from fixed presses, summed,
+// and the rules' own version, which sees what those two seconds don't reach.
 // The server checks it, so an old copy of the game (cached, or a tab left
 // open) is told to reload rather than drifting apart from a newer server.
 export function fingerprint(rules) {
@@ -38,7 +42,7 @@ export function fingerprint(rules) {
     x = (Math.imul(x, 1103515245) + 12345) >>> 0;
     rules.step(state, [(x >>> 8) & 255, (x >>> 16) & 255], f);
   }
-  return checksum(state);
+  return checksum(state) + (rules.version ? '-' + rules.version : '');
 }
 
 // Run-length inputs on the wire: [[input, count], ...].
@@ -57,23 +61,27 @@ export function unpackInputs(runs) {
 }
 
 // Where the server is: ?server= wins (testing), then a local one when the
-// game is served from this machine, then the published one.
+// game is served from this machine, then the published one. Null when the
+// game was published without one: every try is then 'unreachable'.
 export function serverAddress(published) {
   const g = globalThis.location;
   const asked = g && new URLSearchParams(g.search).get('server');
   if (asked) return asked;
   if (g && /^(localhost|127\.0\.0\.1)$/.test(g.hostname)) return 'http://127.0.0.1:8787';
-  return published;
+  return /^(https?|wss?):\/\//.test(published) ? published : null;
 }
 
-function memoryStorage() { // for Node (the bots): sessionStorage's three calls
+function pageStorage() { // reading sessionStorage throws where the browser blocks storage
+  try { return globalThis.sessionStorage || memoryStorage(); } catch { return memoryStorage(); }
+}
+function memoryStorage() { // for Node (the bots) too: sessionStorage's three calls
   const m = new Map();
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
 
 export class Netplay {
-  constructor({ server, rules, inputDelay = 2, maxRollback = 12, storage = globalThis.sessionStorage || memoryStorage() }) {
-    this.server = server.replace(/\/$/, '').replace(/^http/, 'ws');
+  constructor({ server, rules, inputDelay = 2, maxRollback = 12, storage = pageStorage() }) {
+    this.server = server && server.replace(/\/$/, '').replace(/^http/, 'ws');
     this.rules = rules;
     this.version = fingerprint(rules);
     this.inputDelay = inputDelay;
@@ -99,11 +107,14 @@ export class Netplay {
     this.state = null;
     this.events = [];
     this.seen = new Set();
+    this.byFrame = new Map(); // frame -> its events, as last played
+    this.sure = 0;            // frames whose events takeConfirmed() has given
     this.sumsSent = 0;
     this.stallCredit = 0;
     this.waitSince = 0;
     this.lastSend = 0;
     this.theirFrame = 0; this.theirFrameAt = 0; this.theirPing = 0;
+    this.holds = [];         // when frames were lately held for the other's inputs
     this.held = { waiting: 0, evening: 0 }; // frames held: for the other's inputs, or to even out the clocks
   }
 
@@ -134,7 +145,8 @@ export class Netplay {
   }
 
   save() {
-    if (this.storage && this.token) this.storage.setItem('netplay', JSON.stringify({ code: this.code, token: this.token, pick: this.pick, picked: this.picked }));
+    if (!this.storage || !this.token) return;
+    try { this.storage.setItem('netplay', JSON.stringify({ code: this.code, token: this.token, pick: this.pick, picked: this.picked })); } catch { /* full: no way back after a reload */ }
   }
 
   connect(path) {
@@ -142,11 +154,12 @@ export class Netplay {
     if (this.status !== 'reconnecting') this.status = 'connecting';
     return new Promise((resolve, reject) => {
       let ws;
-      try { ws = new WebSocket(this.server + path); } catch (e) { this.fail('unreachable'); reject(e); return; }
+      try { if (!this.server) throw new Error('unreachable'); ws = new WebSocket(this.server + path); } catch (e) { this.fail('unreachable'); reject(e); return; }
       this.ws = ws;
       let opened = false;
       ws.onopen = () => { opened = true; this.startPings(); };
       ws.onmessage = (e) => {
+        if (this.ws !== ws || this.left) return;
         if (e.data === 'pong') { if (this.pingAt) { this.ping = Date.now() - this.pingAt; this.pingAt = 0; } return; }
         const m = JSON.parse(e.data);
         if (m.t === 'room') resolve(m);
@@ -154,14 +167,15 @@ export class Netplay {
         this.receive(m);
       };
       ws.onclose = (e) => {
-        clearInterval(this.pingTimer);
+        reject(new Error(this.left ? 'left' : 'unreachable')); // (nothing, once it has resolved)
         if (this.ws !== ws) return;
+        clearInterval(this.pingTimer);
+        if (this.left) return;
         if (!opened) {
-          reject(new Error('unreachable'));
           if (this.status !== 'reconnecting') this.fail('unreachable');
           return;
         }
-        if (this.left || this.status === 'over' || this.status === 'error') return;
+        if (this.status === 'over' || this.status === 'error') return;
         this.status = 'reconnecting';
         this.emit('lost', { code: e.code });
         // Back in by itself, while the room still holds our place (30 s).
@@ -182,6 +196,7 @@ export class Netplay {
 
   startPings() {
     clearInterval(this.pingTimer);
+    this.pingAt = 0; // one the last connection never answered isn't late on this one
     const ping = () => {
       if (this.ws.readyState !== 1) return;
       if (this.pingAt && Date.now() - this.pingAt > 3000) this.ping = Date.now() - this.pingAt; // no answer: slow
@@ -220,6 +235,7 @@ export class Netplay {
         this.sumsSent = Math.floor(upTo / FPS);
         while (this.frame < this.local.length - this.inputDelay) this.advance();
         this.events = [];
+        this.sure = upTo;
         this.prune();
         this.startedAt = Date.now() - this.frame * 1000 / FPS;
         this.status = 'playing';
@@ -242,6 +258,7 @@ export class Netplay {
       case 'gone': if (this.status === 'playing') this.status = 'paused'; this.emit('gone', { seconds: m.seconds }); break;
       case 'back': this.status = 'playing'; this.emit('back', {}); break;
       case 'end':
+        this.settle(m.f);
         this.status = 'over'; // the room stays saved: a reload can still rematch
         this.emit('end', { winner: m.winner, why: m.why, who: m.who, frame: m.f, you: this.you });
         break;
@@ -269,10 +286,31 @@ export class Netplay {
     const ev = this.rules.step(this.state, this.inputsFor(f), f);
     this.frame = f + 1;
     this.snaps.set(this.frame, structuredClone(this.state));
+    this.byFrame.set(f, ev || []);
     if (ev) for (const e of ev) {
       const key = f + ':' + JSON.stringify(e);
       if (!this.seen.has(key)) { this.seen.add(key); this.events.push(e); }
     }
+  }
+
+  // Replay from the first wrong guess, if any.
+  replay() {
+    if (this.rollbackFrom < this.frame) {
+      const to = this.frame;
+      this.frame = this.rollbackFrom;
+      this.state = structuredClone(this.snaps.get(this.frame));
+      while (this.frame < to) this.advance();
+    }
+    this.rollbackFrom = Infinity;
+  }
+
+  // The server has decided the match, on frame f: catch up to it. Presses go
+  // out a little early, so it can be ahead of us, by the hit that won it.
+  settle(f) {
+    if (!this.state || this.status === 'over') return;
+    this.replay();
+    const upTo = Math.min(this.confirmed(), Number.isInteger(f) ? f : 0);
+    while (this.frame < upTo) this.advance();
   }
 
   confirmed() { return Math.min(this.local.length, this.remote.length); }
@@ -282,15 +320,7 @@ export class Netplay {
   tick(input = 0) {
     if (this.status === 'paused') { this.heartbeat(); return false; }
     if (this.status !== 'playing') return false;
-    // Replay from the first wrong guess, if any.
-    if (this.rollbackFrom < this.frame) {
-      const to = this.frame;
-      this.frame = this.rollbackFrom;
-      this.state = structuredClone(this.snaps.get(this.frame));
-      while (this.frame < to) this.advance();
-    }
-    this.rollbackFrom = Infinity;
-
+    this.replay();
     const conf = this.confirmed();
     // Too far ahead of what's confirmed: hold, so a replay stays short.
     if (this.frame - conf >= this.maxRollback) { this.held.waiting++; this.slow(true); this.sendInputs(true); this.heartbeat(); return false; }
@@ -313,7 +343,13 @@ export class Netplay {
   }
 
   slow(holding) {
-    const q = holding || this.ping > 250 ? 'slow' : 'good';
+    // Slow is a good part of the last second and a half held, or a slow answer;
+    // good again only once neither is so, or it would flicker.
+    const now = Date.now();
+    if (holding) this.holds.push(now);
+    while (this.holds.length && now - this.holds[0] > 1500) this.holds.shift();
+    const was = this.quality === 'slow';
+    const q = this.holds.length >= (was ? 1 : 8) || this.ping > (was ? 200 : 250) ? 'slow' : 'good';
     if (holding && !this.waitSince) this.waitSince = Date.now();
     if (!holding) this.waitSince = 0;
     if (q !== this.quality) { this.quality = q; this.emit('quality', { quality: q }); }
@@ -355,8 +391,17 @@ export class Netplay {
     const keep = Math.min(this.confirmed(), this.sumsSent * FPS + FPS) - this.maxRollback - 2;
     for (const f of this.snaps.keys()) if (f < keep && f % FPS !== 0) this.snaps.delete(f);
     for (const f of this.snaps.keys()) if (f < keep - 4 * FPS) this.snaps.delete(f);
+    for (const f of this.byFrame.keys()) if (f < this.frame - 10 * FPS) this.byFrame.delete(f); else break;
   }
 
   // New sounds and effects since last asked, each once (a replay never repeats one).
   takeEvents() { const e = this.events; this.events = []; return e; }
+
+  // The events of frames both players' presses have settled, each once: what
+  // really happened, a moment later, with nothing a replay took back.
+  takeConfirmed() {
+    const upTo = Math.min(this.confirmed(), this.rollbackFrom, this.frame), out = [];
+    for (; this.sure < upTo; this.sure++) out.push(...(this.byFrame.get(this.sure) || []));
+    return out;
+  }
 }

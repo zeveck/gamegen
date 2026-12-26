@@ -4,6 +4,21 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.26.4
+
+- Online play, from its first use on a finished game (#92):
+  - The last hit always shows: each player's copy catches up to the frame
+    the match was decided on.
+  - "Slow connection" no longer flickers, or sticks after a reconnect.
+  - Any change to a game's rules is noticed, so an old copy is always told
+    to update.
+  - A player whose page is open but sends no presses counts as gone, instead
+    of holding the match up.
+  - The game still starts where the browser blocks storage, or when it was
+    published with no server; leaving while connecting is quiet.
+  - Announcer lines and knockouts can wait until they're certain, so a
+    wrong guess never plays one.
+
 ## v2026.12.26.3
 
 - Safety fix for games with online play: the game's server checks how much a

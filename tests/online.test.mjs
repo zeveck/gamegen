@@ -127,6 +127,110 @@ test('online: the server shares the game\'s rules and netplay, and its config fi
   }
 });
 
+// A Netplay in a match, with nothing on the other end.
+function playing(you = 0, opts = {}) {
+  const np = new netplay.Netplay({ server: 'http://127.0.0.1:8787', rules, storage: null, ...opts });
+  np.wire = [];
+  np.ws = { readyState: 1, send: (m) => np.wire.push(m === 'ping' ? m : JSON.parse(m)), close() {} };
+  np.you = you;
+  np.receive({ t: 'start', seed: 7, picks: [null, null] });
+  return np;
+}
+
+test('online: at the end, a player\'s copy catches up to the frame that decided it, wrong guesses and sounds too (#92)', () => {
+  const np = playing();
+  np.tick(0);
+  np.receive({ t: 'in', f: 0, i: [[0, 20]] });
+  for (let i = 1; i < 30; i++) np.tick(0); // its own presses run 2 frames ahead
+  np.takeEvents();
+  let state = null, sounds = null;
+  np.on('end', () => { state = netplay.checksum(np.state); sounds = np.takeEvents(); });
+  np.receive({ t: 'in', f: 20, i: [[4, 12]] }); // they hit from frame 20: not what was guessed
+  np.receive({ t: 'end', winner: 1, why: 'won', f: 32 });
+  const s = rules.init(7);
+  for (let f = 0; f < 32; f++) rules.step(s, [0, f < 20 ? 0 : 4], f);
+  assert.equal(np.frame, 32);
+  assert.equal(state, netplay.checksum(s));
+  assert.equal(sounds.length, 12, 'the last hits are heard');
+  np.receive({ t: 'end', winner: 1, why: 'won', f: 32 });
+  assert.equal(np.frame, 32, 'told again, nothing moves');
+});
+
+test('online: takeConfirmed gives what really happened, once, and nothing a replay took back (#92)', () => {
+  const step = (s, inputs, f) => { s.t++; return inputs[1] & 4 ? [{ ko: f }] : undefined; };
+  const np = playing(0, { rules: { init: () => ({ t: 0 }), step, winner: () => null } });
+  np.receive({ t: 'in', f: 0, i: [[0, 2], [4, 1]] }); // then guessed as held
+  for (let i = 0; i < 8; i++) np.tick(0);
+  assert.equal(np.takeEvents().length, 6, 'the guesses play at once');
+  assert.deepEqual(np.takeConfirmed(), [{ ko: 2 }]);
+  np.receive({ t: 'in', f: 3, i: [[4, 1], [0, 6]] });
+  assert.deepEqual(np.takeConfirmed(), [{ ko: 3 }], 'nothing past the first wrong guess, before it is replayed');
+  np.tick(0);
+  assert.deepEqual(np.takeConfirmed(), []);
+  assert.deepEqual(np.takeEvents(), []);
+});
+
+test('online: one held frame isn\'t slow, many are, and a lost ping is forgotten on reconnecting (#92)', () => {
+  const np = playing();
+  const said = [];
+  np.on('quality', ({ quality }) => said.push(quality));
+  np.slow(true); np.slow(false);
+  assert.deepEqual(said, []);
+  for (let i = 0; i < 9; i++) { np.slow(true); np.slow(false); }
+  assert.deepEqual(said, ['slow']);
+  np.holds = np.holds.map((t) => t - 2000);
+  np.slow(false);
+  assert.deepEqual(said, ['slow', 'good']);
+  np.pingAt = Date.now() - 60000;
+  np.startPings(); clearInterval(np.pingTimer);
+  assert.ok(Date.now() - np.pingAt < 1000);
+  assert.equal(np.wire.at(-1), 'ping');
+});
+
+test('online: blocked storage, no server filled in, and leaving while connecting are all quiet (#92)', async (t) => {
+  assert.equal(netplay.serverAddress('ONLINE_SERVER'), null);
+  assert.equal(netplay.serverAddress('https://duel.me.workers.dev'), 'https://duel.me.workers.dev');
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'), RealWS = globalThis.WebSocket;
+  t.after(() => { if (was) Object.defineProperty(globalThis, 'sessionStorage', was); else delete globalThis.sessionStorage; globalThis.WebSocket = RealWS; });
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new Error('blocked'); } });
+  const np = new netplay.Netplay({ server: null, rules });
+  assert.equal(np.rejoin(), null);
+  const errors = [];
+  np.on('error', ({ why }) => errors.push(why));
+  await assert.rejects(np.create(), /unreachable/);
+  assert.deepEqual(errors, ['unreachable']);
+  globalThis.WebSocket = class { close() { this.onclose({ code: 1006 }); } };
+  const two = new netplay.Netplay({ server: 'https://x.test', rules });
+  two.on('error', ({ why }) => errors.push(why));
+  const trying = two.create();
+  two.leave();
+  await assert.rejects(trying, /left/);
+  assert.equal(errors.length, 1, 'no error for a player who left');
+  assert.equal(two.status, 'idle');
+});
+
+test('online: rules-version.mjs notices any change to the rules\' files, and the fingerprint has it (#92)', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-rules-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'rules'));
+  const run = (...a) => spawnSync(process.execPath, [join(SKILL, 'scripts/rules-version.mjs'), dir, ...a], { encoding: 'utf8' });
+  writeFileSync(join(dir, 'rules.js'), "import version from './rules/version.js';\nimport { hit } from './rules/moves.js';\n");
+  writeFileSync(join(dir, 'rules/moves.js'), 'export const hit = 5;\n');
+  assert.equal(run('--check').status, 1);
+  assert.equal(run().status, 0);
+  const first = readFileSync(join(dir, 'rules/version.js'), 'utf8');
+  assert.equal(run('--check').status, 0);
+  writeFileSync(join(dir, 'rules/moves.js'), 'export const hit = 5;\r\n');
+  assert.equal(run('--check').status, 0, 'a Windows checkout is the same rules');
+  writeFileSync(join(dir, 'rules/moves.js'), 'export const hit = 6;\n');
+  assert.equal(run('--check').status, 1);
+  run();
+  assert.notEqual(readFileSync(join(dir, 'rules/version.js'), 'utf8'), first);
+  writeFileSync(join(dir, 'rules/version.js'), "export const RULES_ID = 'mine';\n");
+  assert.equal(run().status, 1);
+  assert.match(readFileSync(join(dir, 'rules/version.js'), 'utf8'), /mine/, "a game's own version.js is left alone");
+  assert.notEqual(netplay.fingerprint({ ...rules, version: 'a' }), netplay.fingerprint({ ...rules, version: 'b' }));
+});
+
 // The server's own code, without Cloudflare: its two imports are pretend ones.
 async function loadWorker(t) {
   const dir = mkdtempSync(join(tmpdir(), 'gamegen-worker-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -158,6 +262,29 @@ test('online: the server counts a message\'s frames before unpacking, and refuse
   for (const msg of [null, 5, 'x', true]) assert.deepEqual(await send(msg), { closed: 1007, frames: 0 }, JSON.stringify(msg));
   // The bots check the same against the real server, with nothing big in it.
   assert.match(read('skills/gamegen/scripts/online-bots.mjs'), /\[\[0, 361\]\]/);
+});
+
+test('online: the server tells a player who sends no presses from the one waiting for them (#92)', async (t) => {
+  globalThis.WebSocketRequestResponsePair ??= class {};
+  const { Match } = await loadWorker(t);
+  const said = [[], []];
+  const room = new Match({ setWebSocketAutoResponse() {}, getWebSockets: (tag) => [{ readyState: 1, send: (m) => said[+tag[1]].push(JSON.parse(m).t) }], storage: { put() {}, setAlarm() {} } }, { SPEED_CHECK: 'off' });
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  room._meta = { status: 'playing', gone: [0, 0], startedAt: Date.now() };
+  room.m = { log: [[], []], heard: [Date.now(), Date.now()], startedAt: Date.now(), frame: 0, state: { t: 0 }, sums: new Map(), pending: [new Map(), new Map()], idle: null, pace: null };
+  const send = (p, msg) => room.webSocketMessage({ close() { said[p].push('closed'); }, deserializeAttachment: () => ({ p }) }, JSON.stringify(msg));
+  await send(0, { t: 'in', f: 0, i: [[0, 72]] });
+  await send(1, { t: 'in', f: 0, i: [[0, 60]] });
+  for (let i = 0; i < 14; i++) { t.mock.timers.tick(500); await send(0, { t: 'here' }); await send(1, { t: 'here' }); }
+  assert.deepEqual(room._meta.gone.map(Boolean), [false, true], 'the one behind is the one who stopped');
+  assert.ok(said[0].includes('gone') && !said[1].includes('gone'));
+  assert.ok(!said[0].includes('back'), 'saying "here" does not bring them back');
+  await send(1, { t: 'in', f: 60, i: [[0, 12]] });
+  assert.equal(said[0].filter((x) => x === 'back').length, 1);
+  assert.deepEqual(room._meta.gone, [0, 0]);
+  // Two who both play, one a little behind, are left alone.
+  for (let i = 0; i < 20; i++) { t.mock.timers.tick(500); for (const p of [0, 1]) await send(p, { t: 'in', f: room.m.log[p].length, i: [[0, 30]] }); }
+  assert.deepEqual(room._meta.gone, [0, 0]);
 });
 
 test('online: publishing brings in the current netplay.js and worker.js, together, and only when unedited', (t) => {

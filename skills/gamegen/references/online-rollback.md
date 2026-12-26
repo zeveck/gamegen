@@ -21,7 +21,9 @@ rules that can be replayed exactly.
 ## The rules, `game/rules.js`
 
 ```js
+import version from './rules/version.js'; // written by rules-version.mjs
 export default {
+  version,
   init(seed, picks) { return { /* the whole match */ }; },
   step(state, inputs, frame) { /* one 60th of a second; may return events */ },
   winner(state) { return null; /* or 0, 1, 'draw' */ },
@@ -63,9 +65,16 @@ export default {
   the clock (the knockout pose and slow-down still play), since the server
   ends the match on the first frame `winner` answers and each player's copy
   may run a few frames past it.
+- **`version`** names the rules, so the server tells a copy with any others
+  to update. `node ${CLAUDE_SKILL_DIR}/scripts/rules-version.mjs game` writes
+  it: once before the first run, and again after every change to the rules
+  (the bots fail if it's out of date).
 - **The same rules play offline.** The local game (against the computer, or
   two players on one device) runs the same `init` and `step`, so there's
-  one copy to tune and test.
+  one copy to tune and test. A computer opponent's memory (what it saw, what
+  it plans) stays out of the online state, which is copied every frame: in
+  one game it was three quarters of it, and made rejoining five times
+  slower.
 
 ## Drawing it
 
@@ -78,6 +87,11 @@ export default {
   held frame (`tick` returns false) just draws the same state again.
 - **Effects that aren't the match** (sparks, dust, the camera easing) live
   in the game, started from events, and never feed back into the rules.
+- **What can't be taken back waits.** A wrong guess can show a hit that
+  never happened. Hits and dust play at once (`np.takeEvents()`); announcer
+  lines, knockouts and finishers wait for `np.takeConfirmed()`, which gives
+  each event once both players' presses have settled it, a moment later.
+  Each list has every event: play each kind from one of them.
 
 ## Checklist for the design review
 
@@ -87,6 +101,7 @@ export default {
 3. No randomness, clocks or fractions' maths outside the rules' own.
 4. Sounds and shakes are events; hit-stop is state.
 5. The local modes use the same rules.
+6. Nothing in the online state is there only for a computer opponent.
 
 ## Testing the rules
 
