@@ -4,6 +4,19 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.26.2
+
+- Reports filed by the game now go through your own **reports app**, a
+  GitHub App made in one click the first time (`/gamegen
+  --feedback-server`): name it, press Create on GitHub, install it. It can
+  only open and label issues, works in private repos too, and nothing
+  expires. There's no second GitHub account or token to make any more.
+- In a private repo, the form thanks the player instead of linking an
+  issue they couldn't open.
+- Made a report account and token for yesterday's version? Neither is used
+  any more: delete the token (or the account) on GitHub, and the
+  `FEEDBACK_GITHUB_TOKEN` line from your `.env`.
+
 ## v2026.12.26
 
 - Reports filed by the game now go through one server for all your games,

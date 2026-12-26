@@ -24,8 +24,9 @@ web games and stop.
 Change nothing until the person confirms in step 2. **A game with online
 play** (`Online: yes` in `design/STATUS.md`) also puts its server online:
 follow "Publishing it" in online.md alongside these steps, on either host.
-**A game with "Report a bug"** and `FEEDBACK_GITHUB_TOKEN` set (unless
-`Feedback server: off`), or one whose `<gh-feedback>` has an `endpoint`,
+**A game with "Report a bug"** and a reports app (`FEEDBACK_APP_ID` set;
+unless `Feedback server: off`), or with `--feedback-server`, or one whose
+`<gh-feedback>` has an `endpoint`,
 follows "Publishing it" under "Filing reports from the game" in
 feedback.md the same way: its checks before the confirmation, its sentence
 in it, its deploy in step 3, item 7.
@@ -81,7 +82,8 @@ First, two things that stop publishing before anything else:
    repo (the game is public at its address; the repo and its README stay
    private); if theirs can't, step 4.3 says so. A game with "Report a bug"
    keeps it in a private repo, and the confirmation warns that only people
-   with access to the repo can file a report (step 3, item 7).
+   with access to the repo can file a report (step 3, item 7), unless it
+   has a report server (feedback.md), which files from a private repo too.
    With an `origin` they can't push to, publish as a new repo
    and leave that `origin` alone (add the new one as `github`, and push to
    `github` from then on).
@@ -184,10 +186,11 @@ then ask. For example:
 - **Publishing from a private repo they already have:** say it stays private,
   and that the game itself will be public at its address. Don't say Pages
   needs a public repo: paid GitHub plans don't. For a game with "Report a
-  bug", warn that the repo is private, so only people with access to it can
+  bug" and no report server, warn that the repo is private, so only people with access to it can
   file a report: if the game's link goes to someone without access, the Report
   a bug button leads them to a GitHub page they can't open. With
-  `Feedback: hidden`, the same warning goes with the `?feedback` link.
+  `Feedback: hidden`, the same warning goes with the `?feedback` link. With
+  a report server there's no warning: anyone can report.
 - **Turning on issues** for "Report a bug", when they're off (step 4.1 or
   "Updating a published game"): say so.
 - **A Pages site gamegen didn't set up** (step 1.2): say what's there and
@@ -286,11 +289,11 @@ correction: adjust, show the line again, and ask again.
    In a private repo the button works for everyone with access to it (a
    developer or testers playing on real devices before it goes public), so
    keep it, and the confirmation and the report warn that only people with
-   access can file a report. Only `--feedback off`, or the person saying so,
-   takes it out.
+   access can file a report (not with a report server: it files there for
+   anyone). Only `--feedback off`, or the person saying so, takes it out.
 
    With a report server (feedback.md, "Filing reports from the game"):
-   its steps 4 and 5 here, on the first publish and every update; and when
+   its steps 3 and 4 here, on the first publish and every update; and when
    it's off but the game has an `endpoint`, "When it's off" there.
 
    The labels and the check that issues are on come later,
@@ -428,7 +431,7 @@ as its entry in the gallery.
 ## 6. Report
 
 Short and happy: the game's address, first and on its own line; the repo; the
-gallery, if any; for a game with "Report a bug" in a private repo, the warning
+gallery, if any; for a game with "Report a bug" in a private repo and no report server, the warning
 that only people with access to the repo can file a report (a link sent to
 anyone else leads them to a GitHub page they can't open); for a game with
 `Feedback: hidden`, the `?feedback` link and the shortcut to hand to testers;

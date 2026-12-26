@@ -4,6 +4,9 @@
 //   2. Set ALLOWED_ORIGINS to your site's origin (not "*" in production!)
 //   3. npx wrangler secret put GITHUB_TOKEN
 //   4. npx wrangler deploy
+// Or sign in as a GitHub App (any repo it's installed on, private ones too, with only
+// the permissions it has): set GITHUB_APP_ID and the secret GITHUB_APP_KEY (its private
+// key, as GitHub gives it) instead of GITHUB_TOKEN.
 // One worker for many repos: instead of GITHUB_REPO, set ALLOWED_REPOS to the
 // repos (owner/name, comma-separated) it may file in; each report names its repo
 // (the component sends it), and only those are accepted.
@@ -57,6 +60,67 @@ async function readCapped(request, cap) {
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.byteLength; }
   return out;
+}
+
+// --- Signing in as a GitHub App ---
+
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const textB64url = (s) => b64url(new TextEncoder().encode(s));
+
+/** The app's private key (GitHub's PEM, PKCS#1 or PKCS#8, or its base64) as a CryptoKey. */
+async function appKey(pem) {
+  let text = String(pem).trim();
+  if (!text.includes('-----BEGIN')) { try { text = atob(text.replace(/\s+/g, '')); } catch { /* not base64 */ } }
+  const pkcs1 = text.includes('BEGIN RSA PRIVATE KEY');
+  const der = Uint8Array.from(atob(text.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
+  // GitHub hands out PKCS#1; Web Crypto takes PKCS#8: wrap it (rsaEncryption, NULL).
+  const pkcs8 = pkcs1 ? derSeq([new Uint8Array([2, 1, 0]),
+    derSeq([new Uint8Array([6, 9, 42, 134, 72, 134, 247, 13, 1, 1, 1, 5, 0])]).slice(0),
+    derTag(4, der)]) : der;
+  return crypto.subtle.importKey('pkcs8', pkcs8, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+}
+function derLen(n) {
+  if (n < 128) return [n];
+  const out = []; for (let v = n; v > 0; v >>= 8) out.unshift(v & 255);
+  return [128 | out.length, ...out];
+}
+function derTag(tag, body) { return new Uint8Array([tag, ...derLen(body.length), ...body]); }
+function derSeq(parts) {
+  const body = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0; for (const p of parts) { body.set(p, at); at += p.length; }
+  return derTag(0x30, body);
+}
+
+/** A JSON Web Token for the app, good for 9 minutes. */
+async function appJwt(env) {
+  const now = Math.floor(Date.now() / 1000);
+  const head = textB64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claims = textB64url(JSON.stringify({ iat: now - 60, exp: now + 540, iss: String(env.GITHUB_APP_ID) }));
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', await appKey(env.GITHUB_APP_KEY), new TextEncoder().encode(`${head}.${claims}`));
+  return `${head}.${claims}.${b64url(sig)}`;
+}
+
+// Tokens for each repo, kept for most of their hour, per running copy of the worker.
+const appTokens = new Map();
+
+/** A token for one repo where the app is installed: { token } or { error, status }. */
+async function appToken(env, repo) {
+  const kept = appTokens.get(repo.toLowerCase());
+  if (kept && kept.until > Date.now()) return { token: kept.token, isPrivate: kept.isPrivate };
+  const headers = { 'Authorization': `Bearer ${await appJwt(env)}`, 'Accept': 'application/vnd.github+json',
+    'User-Agent': 'gh-feedback-proxy/1.0', 'Content-Type': 'application/json' };
+  const inst = await fetch(`https://api.github.com/repos/${repo}/installation`, { headers });
+  if (inst.status === 404) return { error: 'The reporting app isn\'t installed on this repository', status: 404 };
+  if (inst.status === 401) return { error: 'The reporting app\'s key was refused', status: 401 };
+  if (!inst.ok) return { error: 'GitHub API error', status: 502 };
+  const { id } = await inst.json();
+  const res = await fetch(`https://api.github.com/app/installations/${id}/access_tokens`, { method: 'POST', headers,
+    body: JSON.stringify({ repositories: [repo.split('/')[1]], permissions: { issues: 'write', metadata: 'read' } }) });
+  if (!res.ok) return { error: res.status === 422 ? 'The reporting app needs the Issues permission' : 'GitHub API error', status: res.status === 422 ? 403 : 502 };
+  const { token, expires_at, repositories } = await res.json();
+  const isPrivate = !!(repositories || [])[0]?.private;
+  appTokens.set(repo.toLowerCase(), { token, isPrivate, until: Math.min(Date.parse(expires_at) || 0, Date.now() + 3_600_000) - 300_000 });
+  return { token, isPrivate };
 }
 
 /** One screenshot, kept in its own Durable Object (SQLite storage). */
@@ -147,7 +211,8 @@ export default {
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, cors);
     if (url.pathname !== '/' && url.pathname !== '/feedback') return json({ error: 'Not found' }, 404, cors);
     if (!originAllowed(origin, env)) return json({ error: 'Origin not allowed' }, 403, cors);
-    if (!env.GITHUB_TOKEN || !(env.GITHUB_REPO || env.ALLOWED_REPOS)) return json({ error: 'Server misconfigured' }, 500, cors);
+    const hasAuth = env.GITHUB_TOKEN || (env.GITHUB_APP_ID && env.GITHUB_APP_KEY);
+    if (!hasAuth || !(env.GITHUB_REPO || env.ALLOWED_REPOS)) return json({ error: 'Server misconfigured' }, 500, cors);
     if (env.REPORTS) {
       const key = request.headers.get('CF-Connecting-IP') || 'unknown';
       let ok = true;
@@ -243,20 +308,47 @@ export default {
       }
     }
     labels = labels.slice(0, 10);
+    // As an app, which can make new labels in the repo, only the type's label and
+    // the ones ALLOWED_LABELS names, so nobody can fill a repo with labels.
+    if (env.GITHUB_APP_ID && env.GITHUB_APP_KEY) {
+      const allowed = new Set([TYPE_LABELS[type], 'priority: high', 'priority: critical', ...String(env.ALLOWED_LABELS || '').split(',').map(l => l.trim()).filter(Boolean)]);
+      labels = labels.filter(l => allowed.has(l));
+    }
+
+    // As a GitHub App (GITHUB_APP_ID and GITHUB_APP_KEY), with a short-lived token
+    // for this one repo; else with GITHUB_TOKEN.
+    let token = env.GITHUB_TOKEN, isPrivate = false;
+    if (env.GITHUB_APP_ID && env.GITHUB_APP_KEY) {
+      let got;
+      try { got = await appToken(env, repo); } catch { return json({ error: 'Failed to reach GitHub API' }, 502, cors); }
+      if (got.error) return json({ error: got.error }, got.status, cors);
+      ({ token, isPrivate } = got);
+    }
+    const gh = (path, init = {}) => fetch(`https://api.github.com${path}`, { ...init,
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json',
+        'Accept': 'application/vnd.github+json', 'User-Agent': 'gh-feedback-proxy/1.0' } });
 
     let ghRes;
     try {
-      ghRes = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${env.GITHUB_TOKEN}`, 'Content-Type': 'application/json',
-          'Accept': 'application/vnd.github+json', 'User-Agent': 'gh-feedback-proxy/1.0' },
-        body: JSON.stringify({ title: body.title, body: issueBody, labels }),
-      });
+      ghRes = await gh(`/repos/${repo}/issues`, { method: 'POST', body: JSON.stringify({ title: body.title, body: issueBody, labels }) });
     } catch { return json({ error: 'Failed to reach GitHub API' }, 502, cors); }
+
+    // A token refused (the app reinstalled, or this repo taken off it) is dropped,
+    // so the next report gets a fresh one.
+    if ([401, 403, 404].includes(ghRes.status)) appTokens.delete(repo.toLowerCase());
 
     if (ghRes.status === 201) {
       const data = await ghRes.json();
-      return json({ issueNumber: data.number, issueUrl: data.html_url }, 201, cors);
+      // As an app, add any labels GitHub didn't set at creation (an app with issues
+      // access may; a token without push access can't, so it isn't asked).
+      const got = new Set((data.labels || []).map(l => (typeof l === 'string' ? l : l.name)));
+      const missing = labels.filter(l => !got.has(l));
+      if (missing.length && env.GITHUB_APP_ID && env.GITHUB_APP_KEY) {
+        try { await gh(`/repos/${repo}/issues/${data.number}/labels`, { method: 'POST', body: JSON.stringify({ labels: missing }) }); } catch { /* the report is filed */ }
+      }
+      // In a private repo the reporter can't open the issue, so the form doesn't link it
+      // (an app's token says whether the repo is private).
+      return json({ issueNumber: data.number, issueUrl: data.html_url, ...(isPrivate ? { private: true } : {}) }, 201, cors);
     }
 
     const errors = { 401: 'GitHub token invalid or expired', 403: 'GitHub rate limit exceeded or insufficient permissions',

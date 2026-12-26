@@ -32,7 +32,7 @@
 #                                          HTTPS required (PUBLISH_WAIT seconds,
 #                                          default 540, under a 10-minute call)
 #   publish.sh labels <owner/name>         for "Report a bug": prints the repo's
-#                                          visibility; for a public one, turns
+#                                          visibility, turns
 #                                          issues on and adds the bug and
 #                                          player-report labels if missing
 #                                          (never changes an existing label)
@@ -87,19 +87,26 @@ set -u
 #
 # Reports filed by the game itself (`Feedback server`, references/feedback.md):
 # one Cloudflare Worker for all the account's games, gamegen-feedback.<subdomain>
-# .workers.dev, runs gh-feedback's worker.js with the report account's GitHub
-# token (FEEDBACK_GITHUB_TOKEN, never printed) as its secret, for the game repos
-# in its ALLOWED_REPOS. Same Workers token and account as online play.
+# .workers.dev, runs gh-feedback's worker.js signed in as the person's reports
+# app (a GitHub App: FEEDBACK_APP_ID and FEEDBACK_APP_KEY, never printed, as its
+# secrets), for the game repos in its ALLOWED_REPOS. Same Workers token and
+# account as online play.
 #
-#   publish.sh feedback-check              do both keys work? prints the report
-#                                          account's GitHub name and its token's
-#                                          kind. Read-only
+#   publish.sh feedback-check              do the Workers key and the reports
+#                                          app work? Is the app installed? Is
+#                                          the server there? Read-only
+#   publish.sh feedback-app-setup "<name>" [homepage]
+#                                          make the reports app in one click:
+#                                          prints "open: <url>", then saves the
+#                                          app in .env when it's made
+#   publish.sh feedback-app-code <address> the same, from the address GitHub
+#                                          sent them to, if that didn't load
 #   publish.sh feedback-server <owner/name>
 #                                          deploy (or update) the one report
 #                                          server, adding that repo to the
 #                                          ones it files in, store the
-#                                          token, and check it answers for that
-#                                          repo; prints its url
+#                                          app's key, and check it answers for
+#                                          that repo; prints its url
 
 die() { echo "$1"; exit 1; }
 
@@ -319,33 +326,37 @@ online_subdomain() { # prints the account's workers.dev subdomain, or nothing
   esac
 }
 
-# The report account's token, checked with GitHub: sets fb_login and fb_kind
-# (classic or fine-grained), or exits with a plain reason.
-feedback_token() {
-  FEEDBACK_GITHUB_TOKEN="$(setting FEEDBACK_GITHUB_TOKEN)"
-  [ -n "$FEEDBACK_GITHUB_TOKEN" ] \
-    || die "feedback: FEEDBACK_GITHUB_TOKEN isn't set in .env (README.md, \"Reports without a GitHub account\", says how to make it: a classic GitHub token with public_repo, from the account reports come from)"
-  ( umask 077; printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\n' "$FEEDBACK_GITHUB_TOKEN" > "$cf_tmp/gh" )
-  local code
-  code="$(curl -s -o "$cf_tmp/user" -D "$cf_tmp/user-headers" -w '%{http_code}' --max-time 30 -H @"$cf_tmp/gh" "${FEEDBACK_GITHUB_API:-https://api.github.com}/user" < /dev/null)"
-  case "$code" in
-    200) ;;
-    401) die "feedback: GitHub refused FEEDBACK_GITHUB_TOKEN (mistyped, expired or deleted: make a new one)" ;;
-    000) die "feedback: couldn't reach api.github.com" ;;
-    *) die "feedback: GitHub answered HTTP $code for FEEDBACK_GITHUB_TOKEN" ;;
-  esac
-  fb_login="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("login") or "")' "$cf_tmp/user" 2>/dev/null)"
-  [ -n "$fb_login" ] || die "feedback: couldn't read the token's GitHub account"
-  case "$FEEDBACK_GITHUB_TOKEN" in
-    github_pat_*) fb_kind=fine-grained ;;
-    *)
-      fb_kind=classic
-      local scopes
-      scopes="$(grep -i '^x-oauth-scopes:' "$cf_tmp/user-headers" | cut -d: -f2- | tr -d ' \r')"
-      case ",$scopes," in *,public_repo,*|*,repo,*) ;;
-        *) die "feedback: the token can't open issues: in its settings on GitHub, tick public_repo" ;; esac
-      ;;
-  esac
+# The reports app (a GitHub App, made by `feedback-app-setup`): its ID, name and
+# key from .env (FEEDBACK_APP_ID, FEEDBACK_APP_SLUG, FEEDBACK_APP_KEY, the key's
+# PEM in base64), never printed. fb_app sets fb_id, fb_slug and the key file.
+fb_app() {
+  fb_id="$(setting FEEDBACK_APP_ID)"; fb_slug="$(setting FEEDBACK_APP_SLUG)"
+  local key; key="$(setting FEEDBACK_APP_KEY)"
+  [ -n "$fb_id" ] && [ -n "$key" ] || return 1
+  case "$fb_id" in *[!0-9]*) die "feedback: FEEDBACK_APP_ID in .env should be the app's number" ;; esac
+  ( umask 077; printf '%s' "$key" | openssl base64 -d -A > "$cf_tmp/app.pem" 2>/dev/null ) \
+    || die "feedback: FEEDBACK_APP_KEY in .env isn't readable (make the app again: publish.sh feedback-app-setup)"
+  openssl pkey -in "$cf_tmp/app.pem" -noout 2>/dev/null \
+    || die "feedback: FEEDBACK_APP_KEY in .env isn't a whole key (make the app again: publish.sh feedback-app-setup)"
+  fb_key64="$key"
+}
+
+# A JSON Web Token for the app (9 minutes), signed with its key.
+fb_jwt() {
+  local now head claims sig
+  now="$(date +%s)"
+  b64u() { openssl base64 -A | tr '+/' '-_' | tr -d '=\n'; }   # openssl, not base64: macOS's has no -w0
+  head="$(printf '{"alg":"RS256","typ":"JWT"}' | b64u)"
+  claims="$(printf '{"iat":%s,"exp":%s,"iss":"%s"}' "$((now - 60))" "$((now + 540))" "$fb_id" | b64u)"
+  sig="$(printf '%s.%s' "$head" "$claims" | openssl dgst -sha256 -sign "$cf_tmp/app.pem" -binary 2>/dev/null | b64u)"
+  [ -n "$sig" ] || die "feedback: couldn't sign with the app's key (is FEEDBACK_APP_KEY its whole key?)"
+  printf '%s.%s.%s' "$head" "$claims" "$sig"
+}
+
+# fb_gh PATH: GitHub's API as the app; prints the HTTP status, the reply in $cf_tmp/gh.json.
+fb_gh() {
+  ( umask 077; printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\nUser-Agent: gamegen\n' "$(fb_jwt)" > "$cf_tmp/gh-headers" )
+  curl -s -o "$cf_tmp/gh.json" -w '%{http_code}' --max-time 30 -H @"$cf_tmp/gh-headers" "${FEEDBACK_GITHUB_API:-https://api.github.com}$1" < /dev/null
 }
 
 cmd="${1:-}"; shift || true
@@ -566,7 +577,6 @@ case "$cmd" in
       --jq '"\(.visibility|ascii_downcase) \(.hasIssuesEnabled)"' 2>/dev/null)" \
       || die "labels: couldn't read $full"
     echo "visibility: ${info% *}"
-    [ "${info% *}" = public ] || { echo "labels: skipped (not a public repo)"; exit 0; }
     if [ "${info#* }" = true ]; then echo "issues: on"
     else
       gh repo edit "$full" --enable-issues >/dev/null 2>&1 || die "issues: off, and couldn't turn them on"
@@ -801,9 +811,21 @@ PY
     code="$(cf_api GET "/scripts")"
     [ "$code" = 200 ] || online_refused "$code"
     echo "online: ok (it can manage Workers in this account)"
-    feedback_token
-    echo "account: $fb_login"
-    echo "token: $fb_kind"
+    if ! fb_app; then echo "app: none"; else
+      code="$(fb_gh /app)"
+      case "$code" in
+        200) ;;
+        401) die "feedback: GitHub refused the reports app's key (deleted, or a new key made? make the app again: publish.sh feedback-app-setup)" ;;
+        000) die "feedback: couldn't reach api.github.com" ;;
+        *) die "feedback: GitHub answered HTTP $code for the reports app" ;;
+      esac
+      IFS=$'\t' read -r slug name owner perm <<< "$(python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); print("\t".join([a.get("slug",""), a.get("name","").replace("\t"," "), (a.get("owner") or {}).get("login",""), (a.get("permissions") or {}).get("issues","")]))' "$cf_tmp/gh.json")"
+      echo "app: $slug ($name, on $owner's account)"
+      [ "$perm" = write ] || echo "permission: the app can't write issues (in its settings, give it Issues: Read and write)"
+      code="$(fb_gh /app/installations)"
+      n="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$cf_tmp/gh.json" 2>/dev/null || echo 0)"
+      if [ "$code" = 200 ] && [ "${n:-0}" -gt 0 ]; then echo "installed: yes"; else echo "installed: no (https://github.com/apps/$slug/installations/new)"; fi
+    fi
     sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
     echo "subdomain: ${sub:-none}"
     # The one report server: there already (gamegen's), not yet, or someone else's.
@@ -815,23 +837,37 @@ PY
     esac
     ;;
 
+  feedback-app-setup)
+    # The one-click reports app: prints "open: <url>" at once, then waits for it to be made.
+    [ -n "${1:-}" ] || die "usage: publish.sh feedback-app-setup \"<name>\" [homepage]"
+    exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/feedback-app.py" setup "$@"
+    ;;
+
+  feedback-app-code)
+    [ -n "${1:-}" ] || die "usage: publish.sh feedback-app-code <the address GitHub sent you to>"
+    exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/feedback-app.py" code "$1"
+    ;;
+
   feedback-server)
     full="${1:-}"; case "$full" in */*) ;; *) die "usage: publish.sh feedback-server <owner/name>" ;; esac
     online_setup
-    feedback_token
-    # The report account must see the repo, and it must be public (GitHub
-    # answers 404 for a private repo it can't see).
-    code="$(curl -s -o "$cf_tmp/repo" -w '%{http_code}' --max-time 30 -H @"$cf_tmp/gh" "${FEEDBACK_GITHUB_API:-https://api.github.com}/repos/$full" < /dev/null)"
+    fb_app || die "feedback: no reports app yet (publish.sh feedback-app-setup \"<name>\" makes it)"
+    # The app must be installed where the game's repo is (public or private).
+    code="$(fb_gh "/repos/$full/installation")"
     case "$code" in
       200) ;;
-      404) die "feedback: $fb_login can't see $full (is it private? reports from the game need a public repo)" ;;
+      404)
+        # An app made on a personal account installs only on that account's repos.
+        code="$(fb_gh /app)"
+        appowner="$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("owner") or {}).get("login",""))' "$cf_tmp/gh.json" 2>/dev/null)"
+        if [ -n "$appowner" ] && [ "$(printf '%s' "$appowner" | tr 'A-Z' 'a-z')" != "$(printf '%s' "${full%%/*}" | tr 'A-Z' 'a-z')" ]; then
+          die "feedback: the reports app is on $appowner's account, so it can't be installed on ${full%%/*}'s repos: this game stays on GitHub links"
+        fi
+        die "feedback: the reports app isn't installed on $full: install it at https://github.com/apps/${fb_slug:-your-app}/installations/new (All repositories, or add this one)" ;;
+      401) die "feedback: GitHub refused the reports app's key (make the app again: publish.sh feedback-app-setup)" ;;
+      000) die "feedback: couldn't reach api.github.com" ;;
       *) die "feedback: GitHub answered HTTP $code for $full" ;;
     esac
-    priv="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("private"))' "$cf_tmp/repo" 2>/dev/null)"
-    [ "$priv" = False ] || die "feedback: $full is private, so reports from the game can't be filed there (they open GitHub instead)"
-    owner="${full%%/*}"
-    [ "$fb_kind" = classic ] || [ "$fb_login" = "$owner" ] \
-      || die "feedback: FEEDBACK_GITHUB_TOKEN is a fine-grained token, which can't open issues on $full (owned by $owner): make a classic one with public_repo"
     sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
     [ -n "$sub" ] || die "feedback: this account has no workers.dev name yet (publish.sh online-subdomain <name>)"
     # One server for all the account's games. If it's there, it must be gamegen's
@@ -874,11 +910,12 @@ PY
       ${FEEDBACK_WRANGLER:-npx --yes wrangler@4.176.0} "$@"); }
     wr deploy > "$cf_tmp/deploy.log" 2>&1 \
       || { tail -5 "$cf_tmp/deploy.log"; die "feedback: the deploy failed (above: Cloudflare's words)"; }
-    printf '%s' "$FEEDBACK_GITHUB_TOKEN" | wr secret put GITHUB_TOKEN > "$cf_tmp/secret.log" 2>&1 \
-      || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the token in the server"; }
+    printf '%s' "$fb_id" | wr secret put GITHUB_APP_ID > "$cf_tmp/secret.log" 2>&1 \
+      && printf '%s' "$fb_key64" | wr secret put GITHUB_APP_KEY >> "$cf_tmp/secret.log" 2>&1 \
+      || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the app's key in the server"; }
     url="${FEEDBACK_URL:-https://$name.$sub.workers.dev/feedback}"
     # An empty report for this repo: "Title is required" (400) means it's up,
-    # has its token and takes this repo, and files nothing.
+    # has the app's key and takes this repo, and files nothing.
     body="$(python3 -c 'import json,sys; print(json.dumps({"repo": sys.argv[1]}))' "$full")"
     n=0
     while :; do
@@ -891,10 +928,10 @@ PY
       [ "$code" = 429 ] && sleep "${FEEDBACK_PAUSE:-12}"
       sleep "${FEEDBACK_PAUSE:-5}"
     done
-    echo "account: $fb_login"
+    echo "app: ${fb_slug:-$fb_id}"
     echo "repos: $repos"
     echo "url: $url"
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | feedback-check | feedback-server <owner/name>" ;;
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <address> | feedback-server <owner/name>" ;;
 esac

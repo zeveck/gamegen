@@ -1672,7 +1672,7 @@ class GhFeedback extends HTMLElement {
       const issueNumber = data.issueNumber ?? data.number;
       const issueUrl = data.issueUrl ?? data.html_url;
 
-      this._onSuccess(issueNumber, issueUrl);
+      this._onSuccess(issueNumber, issueUrl, data.private === true);
 
     } catch (err) {
       if (id !== this._submitId) return; // aborted by close, or stale
@@ -1843,7 +1843,7 @@ class GhFeedback extends HTMLElement {
     }));
   }
 
-  _onSuccess(issueNumber, issueUrl) {
+  _onSuccess(issueNumber, issueUrl, isPrivate = false) {
     const shadow = this.shadowRoot;
     const formView = shadow.querySelector('.form-view');
     const successMsg = shadow.querySelector('.success-msg');
@@ -1853,13 +1853,18 @@ class GhFeedback extends HTMLElement {
     successMsg.style.display = 'block';
     shadow.querySelector('.check').style.display = '';
     successText.textContent = '';
-    successText.append('Issue filed! ');
-    const link = document.createElement('a');
-    link.href = issueUrl;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = `#${issueNumber}`;
-    successText.append(link);
+    if (isPrivate) {
+      // A private repo: the reporter couldn't open the issue, so no link.
+      successText.append('Thanks, it\'s been sent.');
+    } else {
+      successText.append('Issue filed! ');
+      const link = document.createElement('a');
+      link.href = issueUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = `#${issueNumber}`;
+      successText.append(link);
+    }
 
     // Dispatch filed event
     this.dispatchEvent(new CustomEvent('gh-feedback:filed', {

@@ -13,6 +13,7 @@
   // Screenshots sent with reports, one small object each, shown in the issue.
   "durable_objects": { "bindings": [{ "name": "SHOTS", "class_name": "Shots" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shots"] }],
+  // ALLOWED_LABELS: the only label, beside the type's, a report may ask for.
   // GAMEGEN_FEEDBACK marks it as gamegen's, so publishing never touches another Worker.
-  "vars": { "ALLOWED_REPOS": "GAME_REPOS", "ALLOWED_ORIGINS": "*", "GAMEGEN_FEEDBACK": "1" }
+  "vars": { "ALLOWED_REPOS": "GAME_REPOS", "ALLOWED_LABELS": "player-report", "ALLOWED_ORIGINS": "*", "GAMEGEN_FEEDBACK": "1" }
 }

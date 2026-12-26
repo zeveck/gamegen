@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Make your reports app</title>
+<meta name="robots" content="noindex">
+<body style="font:16px system-ui;max-width:36em;margin:3em auto;padding:0 1em">
+<h1>Make your reports app</h1>
+<p id="say">gamegen sends you here to make the GitHub App that files players' bug reports. GitHub will show it filled in: press <b>Create GitHub App</b> there.</p>
+<form id="f" method="post"><input type="hidden" name="manifest"><button>Go to GitHub</button></form>
+<script>
+// The app's description comes after the # in this page's address, put there by
+// gamegen on your computer: it never reaches this site's server.
+try {
+  const { manifest, state } = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  if (!manifest || !/^[0-9a-f]{32}$/.test(state)) throw new Error();
+  // Only an app gamegen describes: it sends the code back to this computer, and
+  // asks for issues and nothing else, so a link someone else made can't misuse it.
+  const perms = JSON.stringify(manifest.default_permissions);
+  if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/done$/.test(manifest.redirect_url || '') ||
+      perms !== '{"issues":"write","metadata":"read"}' || manifest.public !== false ||
+      (manifest.hook_attributes && manifest.hook_attributes.active !== false)) throw new Error();
+  document.getElementById('say').textContent = 'Taking you to GitHub to make "' + manifest.name +
+    '", which can only open and label issues. Press Create GitHub App there.';
+  const f = document.getElementById('f');
+  f.action = 'https://github.com/settings/apps/new?state=' + state;
+  f.manifest.value = JSON.stringify(manifest);
+  f.submit();
+} catch {
+  document.getElementById('say').textContent = 'This page needs the link gamegen gives you: run it again from gamegen.';
+  document.getElementById('f').hidden = true;
+}
+</script>

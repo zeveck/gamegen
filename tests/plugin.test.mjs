@@ -629,14 +629,14 @@ test('publishing: "Report a bug" in a public or private repo, with a warning for
   assert.match(pub, /set `repo="<owner>\/<repo>"` on the `<gh-feedback>` element[\s\S]*whether the repo is public or private/);
   assert.match(pub, /Only `--feedback off`, or the person saying so,\s+takes it out/);
   assert.match(fb, /Only `--feedback off`, or the person saying so, takes it out/);
-  assert.match(fb, /In a private repo,\s+the confirmation and the report warn that only people with access to it can\s+file a report/);
+  assert.match(fb, /In a private repo\s+without a report server, the confirmation and the report warn that only\s+people with access to it can file a report/);
   assert.doesNotMatch(read('README.md'), /has to be public|button is left out/);
   // The warning, in the confirmation and the report, and with the ?feedback link for hidden.
   const ws = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
   assert.match(pub, ws("only people with access to it can file a report: if the game's link goes to someone without access, the Report a bug button leads them to a GitHub page they can't open"));
   assert.match(pub, ws('With `Feedback: hidden`, the same warning goes with the `?feedback` link'));
   const report = pub.slice(pub.indexOf('## 6. Report'));
-  assert.match(report, ws('in a private repo, the warning that only people with access to the repo can file a report'));
+  assert.match(report, ws('in a private repo and no report server, the warning that only people with access to the repo can file a report'));
   // The label and the issues check come after the repo is created, not in step 3, for any repo.
   const step3 = pub.slice(pub.indexOf('## 3. Get the repository ready'), pub.indexOf('## 4. Publish'));
   const step4 = pub.slice(pub.indexOf('## 4. Publish'), pub.indexOf('## 5.'));
@@ -1608,8 +1608,8 @@ test('publish: labels for "Report a bug" never change an existing one; preview s
   assert.ok(!r.calls.some((c) => /label (edit|delete)|label create bug/.test(c)), 'an existing label is left alone');
   const dir2 = scratch(); t.after(() => rmSync(dir2, { recursive: true, force: true }));
   const priv = publish(dir2, ['labels', 'me/secret']);
-  assert.equal(priv.stdout, 'visibility: private\nlabels: skipped (not a public repo)\n');
-  assert.ok(!priv.calls.some((c) => /label|repo edit/.test(c)));
+  // A private repo gets them too: the reports app files there as well.
+  assert.match(priv.stdout, /^visibility: private\n(issues: .*\n)?label: bug .*\nlabel: player-report .*\n$/);
   assert.equal(publish(dir, ['preview', 'me/frog']).stdout, 'preview: none\n');
 });
 

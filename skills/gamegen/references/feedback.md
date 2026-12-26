@@ -34,7 +34,7 @@ means:
 - **A GitHub account.** The form says so before they submit ("Opens GitHub to
   finish your report"), so nobody is surprised.
 - **A repo with issues turned on that they can see.** In a public repo,
-  that's anyone. In a private repo, only people with access to it can file a
+  that's anyone. In a private repo (without a report server), only people with access to it can file a
   report (others get a GitHub page they can't open), which suits a developer
   or testers playing it before it goes public: it's kept, with a warning (see
   "Publishing"). The button only works once the game is published (it needs
@@ -203,9 +203,9 @@ Publishing (publish.md) sets it up, in a public or a private repo: it fills
 in `repo="<owner>/<repo>"` and adds the issue form
 (`${CLAUDE_SKILL_DIR}/templates/feedback/bug.yml`) in step 3, item 7, then
 creates the `bug` and `player-report` labels and checks issues are on once
-the repo exists (after step 4.1, or "Updating" step 3). In a private repo,
-the confirmation and the report warn that only people with access to it can
-file a report; with `Feedback: hidden`, the warning goes with the `?feedback`
+the repo exists (after step 4.1, or "Updating" step 3). In a private repo
+without a report server, the confirmation and the report warn that only
+people with access to it can file a report; with `Feedback: hidden`, the warning goes with the `?feedback`
 link. Only `--feedback off`, or the person saying so, takes it out.
 With a report server, publishing also sets that up ("Filing reports from
 the game", above).
@@ -213,56 +213,76 @@ the game", above).
 ## Filing reports from the game (`--feedback-server`)
 
 With a report server, the form files the report itself: the player presses
-Send and it's an issue in the game's repo, with the screenshot, with no
-GitHub account and no new tab. It's decided each time the game is
-published: on for a game with `--feedback on` or `hidden` in a public repo
-when `FEEDBACK_GITHUB_TOKEN` is set in `.env`, and off otherwise (link
-mode). `--feedback-server off` keeps a game on GitHub links: write
-`Feedback server: off` in `design/STATUS.md` then, and only then, so later
-runs keep it (`--feedback-server` alone takes that line out again).
-`--feedback-server` on a game without the token says what to set up
-(README.md, "Reports without a GitHub account").
+Send and it's an issue in the game's repo, public or private, with the
+screenshot, with no GitHub account and no new tab. It's decided each time
+the game is published: on for a game with `--feedback on` or `hidden` once
+the person has a reports app (`FEEDBACK_APP_ID` in `.env`), and off
+otherwise (link mode). `--feedback-server` makes the reports app if there
+isn't one yet ("The reports app", below) and turns it on. `--feedback-server
+off` keeps a game on GitHub links: write `Feedback server: off` in
+`design/STATUS.md` then, and only then, so later runs keep it
+(`--feedback-server` alone takes that line out again).
 
-- **How it works:** one small Cloudflare Worker serves all of the person's
+- **The reports app:** a GitHub App on the person's own account, made once
+  in one click, with one permission, Issues (read and write): it can open
+  and label issues, and nothing else (no code, no settings). It's
+  installed on their repos (all, or the ones they pick), public or private:
+  only repos of the account that made it (an organization's repo stays on
+  links). Reports show as filed by the app, under its short name
+  ("synaptic-noise-bug-reports [bot]"). There's no second account and no
+  token to expire.
+- **The server:** one small Cloudflare Worker serves all of the person's
   games: `gamegen-feedback.<subdomain>.workers.dev`, in their Cloudflare
   account, set up the first time a game needs it. It runs gh-feedback's
   `worker.js` (`${CLAUDE_SKILL_DIR}/templates/feedback/worker.js`, an
-  unchanged copy, named in `SOURCE`) and files each report in the repo the
-  game names, but only in the games' own repos (`ALLOWED_REPOS`: each game
-  published with it adds its repo, and no other repo is accepted), with the
-  report account's token, stored only as the Worker's secret: never in the
-  game, the repo or a command line. It keeps the screenshot (in a small
-  Durable Object, at an address nobody can guess) and shows it in the
-  issue. At most 5 reports a minute from one address, and long details are
-  clipped to fit. Anyone can send reports to it with a program (that's
-  the point: players have no account): if spam comes, deleting the token
-  on GitHub stops it at once, for every game.
-- **The report account:** reports show as filed by whichever GitHub account
-  the token belongs to: one made for it ("gamefeedback") so they don't show
-  the developer's name, or the developer's own. It's never added to the
-  game's repo as a collaborator (on a personal repo that's full write
-  access, so a leaked token could change the game). Anyone can open an
-  issue on a public repo, so it needs none: its token is a classic one with
-  `public_repo`. A fine-grained token works only for repos the same
-  account owns.
-- **Labels:** GitHub drops the labels a non-collaborator asks for, so the
-  repo gets `.github/workflows/player-report.yml`
-  (`${CLAUDE_SKILL_DIR}/templates/feedback/player-report.yml`, with
-  `BOT_LOGIN` set to the report account), which adds `bug` (or
-  `enhancement` for a feature) and `player-report` to that account's issues
-  with the repo's own token. When the report account is the developer's
-  own, it labels their own hand-filed issues too, which is harmless.
-- **A public repo only:** the report account can't see a private one. For a
-  private repo, the game stays on link mode, and the confirmation and the
-  report say why.
+  unchanged copy, named in `SOURCE`) signed in as the app (its key is the
+  Worker's secret: never in a game, a repo or a command line), and files
+  each report in the repo the game names, but only in the games' own repos
+  (`ALLOWED_REPOS`: each game published with it adds its repo). It adds the
+  `bug` (or `enhancement`) and `player-report` labels, keeps the screenshot
+  (in a small Durable Object, at an address nobody can guess) and shows it
+  in the issue. At most 5 reports a minute from one address, and long
+  details are clipped to fit. Anyone can send reports to it with a program
+  (that's the point: players have no account): if spam comes, suspending
+  the app on GitHub stops it at once, for every game.
+- **A private repo works too:** the "filed" screen then says "Thanks, it's
+  been sent", without a link the player couldn't open.
 - **Players are anonymous:** there's no one to reply to, and anyone can
   send one. Each issue ends "Filed via gh-feedback", and `--fix` treats
-  these as filed by someone else (change.md), whoever's account filed
-  them: they wait for the developer's OK.
+  these as filed by someone else (change.md): they wait for the
+  developer's OK.
 
 Nothing changes in the game while it's made: the element has no
 `endpoint` until publishing, so it's in link mode, and with `repo` empty
 the button isn't shown.
+
+### The reports app
+
+Made once, the first time it's needed (on with `--feedback-server`, or the
+person asking), never without asking:
+
+1. **Its name,** asked once (with `--no-confirm` too: it's public, on every
+   report): suggest one from their gallery's or site's name, else their
+   GitHub name ("Synaptic Noise Bug Reports"), at most 34 characters, unique
+   on GitHub. Its homepage: their gallery's address, else their GitHub
+   profile.
+2. **Make it:** run `publish.sh feedback-app-setup "<name>" <homepage>` in
+   the background (it waits up to 20 minutes). It prints `open:
+   http://127.0.0.1:8766/` at once: give them that link, and say: "Open
+   this, and press **Create GitHub App** on the page GitHub shows. Then
+   choose **All repositories** (or the games you want) and **Install**."
+   When it's made, it prints `app:`, `saved:` (the `.env` it wrote) and
+   `install:`; the page has already sent them to install it.
+3. **If the link doesn't open** (their browser can't reach this machine):
+   give them the `or:` link it printed instead, the same page on gamegen's
+   site. Then, after Create, GitHub's next page won't load either: ask them
+   to copy the address from its address bar (it starts
+   `http://127.0.0.1:8766/done?code=`) and paste it, then `publish.sh
+   feedback-app-code "<address>"`. The code works once, for an hour.
+4. **Installed?** `publish.sh feedback-check` says `installed: yes`, or no,
+   with the install link to give them.
+
+If GitHub refuses the name (taken), ask for another and run step 2 again.
 
 ### Publishing it
 
@@ -271,53 +291,43 @@ the button isn't shown.
 
 1. **The keys.** `publish.sh feedback-check`. It needs the Workers token
    and account of online play (`CLOUDFLARE_WORKERS_TOKEN`,
-   `CLOUDFLARE_ACCOUNT_ID`; online.md, "Publishing it", step 1) and
-   `FEEDBACK_GITHUB_TOKEN`. If one is missing or refused, say which and
-   where it comes from (README.md, "Reports without a GitHub account"), and
-   offer to publish with GitHub links instead. It prints `account:` (the
-   report account's GitHub name) and `token: classic` or `fine-grained`;
-   a fine-grained token works only when that account owns the repo: if it
-   doesn't, say so (a classic token with `public_repo` is needed) and offer
-   links instead. `subdomain: none`: choose the account's workers.dev name
-   first, as online.md's step 2 says. `server: taken`: a Worker of theirs
-   is already called `gamegen-feedback` and isn't gamegen's; say so and
-   publish with links (never touch it).
-2. **Public or private.** From step 1.5: a private repo stays on link mode
-   (above), and nothing below happens.
-3. **Confirm** with the rest of the publish (step 2). When `feedback-check`
-   said `server: not yet`: "Players' bug reports go straight into the repo's
-   issues, with a screenshot, filed by <account>, through one small server
-   in your Cloudflare account (free) that all your games share, so players
-   don't need a GitHub account." When it's set up, and the game is switching
-   on, or the report account changed: "…through your games' report server,
-   filed by <account>." On an update that changes nothing about it, say
-   nothing.
+   `CLOUDFLARE_ACCOUNT_ID`; online.md, "Publishing it", step 1); if one is
+   missing or refused, say which and where it comes from, and offer to
+   publish with GitHub links instead. `app: none`: make it ("The reports
+   app"). `installed: no`: give them the install link. `subdomain: none`:
+   choose the account's workers.dev name first, as online.md's step 2 says.
+   `server: taken`: a Worker of theirs is already called `gamegen-feedback`
+   and isn't gamegen's; say so and publish with links (never touch it).
+2. **Confirm** with the rest of the publish (step 2). When `feedback-check`
+   said `server: not yet`: "Players' bug reports go straight into the
+   repo's issues, with a screenshot, filed by your reports app, through one
+   small server in your Cloudflare account (free) that all your games
+   share, so players don't need a GitHub account." When it's set up and
+   the game is switching on: "…through your games' report server." On an
+   update that changes nothing about it, say nothing.
 
 **Then, in step 3, item 7:**
 
-4. **The server:** `publish.sh feedback-server <owner>/<repo>`. It checks
-   the report account can see the repo and that it's public, deploys (or
-   updates) the one server, adding this repo to the ones it files in,
-   stores the token, checks it answers for this repo (without
-   filing anything), and prints `url:`. If it fails, say why (it prints the
-   reason) and offer to publish with links instead.
-5. **Into the game:** `endpoint="<url>"` and `send-screenshot` on the
-   `<gh-feedback>` element (with `repo`, as now), and the labeling workflow
-   copied to `.github/workflows/player-report.yml` with `BOT_LOGIN` set to
-   the account name. The issue form (`bug.yml`) is copied as always.
+3. **The server:** `publish.sh feedback-server <owner>/<repo>`. It checks
+   the app is installed on the repo (if not, it prints the install link:
+   give it to them, and run it again once they have; for a repo of another
+   account, such as an organization, it says the game stays on links), deploys (or updates)
+   the one server, adding this repo to the ones it files in, stores the
+   app's key, checks it answers for this repo (without filing anything),
+   and prints `url:`. If it fails, say why (it prints the reason) and offer
+   to publish with links instead.
+4. **Into the game:** `endpoint="<url>"`, `send-screenshot` and
+   `labels="player-report"` on the `<gh-feedback>` element (with `repo`, as
+   now). The issue form (`bug.yml`) is copied as always.
 
-On every publish of a game with it on, do these again: it's quick, and it
-keeps the one server on gamegen's current worker and the current token,
+On every publish of a game with it on, do 3 and 4 again: it's quick, and
+it keeps the one server on gamegen's current worker and the app's key,
 for every game at once.
 
-**When it's off** (`Feedback server: off`, `--feedback off`, no token any
-more, or the repo turned private), and the game has an `endpoint`: remove
-it, `send-screenshot` and `player-report.yml`, so the game is back on
-links. Never delete or change the server: other games use it.
-
-**When the token is replaced** (after an expiry, or after spam): put the
-new one in `.env` and publish any one game: the server gets it, and every
-game's reports work again.
+**When it's off** (`Feedback server: off`, `--feedback off`, or no app any
+more), and the game has an `endpoint`: remove it, `send-screenshot` and
+`labels`, so the game is back on links. Never delete or change the
+server, or the app: other games use them.
 
 ## Play-testing it
 
