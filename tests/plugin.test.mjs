@@ -2439,3 +2439,29 @@ test('any real-time game can be stopped, stepped and set up for a tester (#95)',
   assert.match(three, /web-target\.md, "Stopping time"/);
   assert.match(three, /window\.__game\.quiet/, 'what only 3D needs stays there');
 });
+
+test('sounds: a missed first play is caught, and the limiter touches only the peaks (#94)', { skip: !hasPlaywright && 'no playwright-cli' }, async (t) => {
+  const web = read(`${REFS}/web-target.md`), guide = read(`${REFS}/playtest-guide.md`);
+  assert.match(web, /\*\*The sound log\*\*[\s\S]*`missed`[\s\S]*`muted`, `far`, or `locked`/);
+  assert.match(guide, /window\.__game\.sounds\(\)\.filter/);
+  const code = web.match(/  const master = [\s\S]*?audioCtx\.destination\);/)[0];
+  const { execFile } = await import('node:child_process');
+  const dir = scratch();
+  mkdirSync(join(dir, '.playwright'));
+  writeFileSync(join(dir, '.playwright/cli.config.json'), JSON.stringify({ browser: { browserName: 'chromium', launchOptions: { headless: true, args: ['--no-sandbox'] } }, outputDir: '.playwright/output' }));
+  const cli = (...args) => new Promise((ok, fail) => execFile('playwright-cli', ['-s=limiter', ...args], { cwd: dir }, (err, stdout) => (err ? fail(err) : ok(stdout))));
+  t.after(async () => { await cli('close').catch(() => {}); rmSync(dir, { recursive: true, force: true }); });
+  await cli('open', 'about:blank');
+  const out = await cli('run-code', `async page => JSON.stringify(await page.evaluate(async (code) => {
+    const peak = async (limit, volumes) => {
+      const audioCtx = new OfflineAudioContext(1, 48000, 48000);
+      const to = limit ? new Function('audioCtx', code + '; return master;')(audioCtx) : audioCtx.destination;
+      volumes.forEach((v, i) => { const o = new OscillatorNode(audioCtx, { frequency: 110 * (i + 1) }), g = new GainNode(audioCtx, { gain: v }); o.connect(g).connect(to); o.start(); });
+      return (await audioCtx.startRendering()).getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+    };
+    return [await peak(true, [0.5]), await peak(false, [0.5, 0.5, 0.5, 0.5]), await peak(true, [0.5, 0.5, 0.5, 0.5])];
+  }, ${JSON.stringify(code)}))`);
+  const [usual, bare, stacked] = JSON.parse(JSON.parse(out.split('\n')[1]));
+  assert.ok(Math.abs(usual - 0.5) < 0.01, `ordinary sound is left as it is (${usual})`);
+  assert.ok(bare > 1.2 && stacked <= 1, `stacked sound stays under full volume (${bare} -> ${stacked})`);
+});

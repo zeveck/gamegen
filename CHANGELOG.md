@@ -6,6 +6,8 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- Sound: the play-test catches a sound that stays silent the first time it's
+  wanted, and loud moments no longer distort (#94).
 - Testing real-time games: every one can now be stopped, moved on a little
   at a time and put straight into a moment, as 3D games could, and the text
   check says so when a game draws its words on a canvas, instead of passing

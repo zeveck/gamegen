@@ -260,7 +260,19 @@ Work through the design's definition of done. At minimum:
    person's" above), and check it does what it says.
 6. **Audio.** After the first input, `eval "JSON.stringify(window.__game.audioState())"`
    shows the audio context `running`, and it shows muted after the M key and
-   after clicking the mute button on screen (each one, on its own).
+   after clicking the mute button on screen (each one, on its own). Then
+   check every sound is heard the first time it's wanted. In a fresh
+   session with the sound files slowed (this machine loads them too fast to
+   show it), play from the title into the first level:
+
+   ```bash
+   playwright-cli -s=sounds run-code "async page => { await page.route(/\\.(mp3|ogg|wav|m4a|webm)(\\?|$)/, async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue(); }); await page.reload(); }"
+   playwright-cli -s=sounds eval "JSON.stringify(window.__game.sounds().filter(([, what]) => what === 'missed'))"
+   ```
+
+   It must print `[]`: load what's missed before the screen that wants it
+   ("Load sounds by screen" in web-target.md). An empty `sounds()` is a
+   broken log, not a pass.
 7. **Saving.** Make progress, reload, and check it's still there
    (`localstorage-list`).
 8. **Pausing.** Pausing, switching tabs and coming back, and resizing in the

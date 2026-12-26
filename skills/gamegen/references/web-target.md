@@ -206,6 +206,16 @@ afterwards, and remembers that it was dismissed. The game:
 - Mute with M and a button on screen; remember the choice in `localStorage`.
   Separate music and sound toggles are a bonus.
 - Stop or duck the music when paused, and never stack two copies of a track.
+- **Loud moments don't distort.** Music, a voice and a few effects at once
+  can add up to more than full volume. Send everything through one limiter,
+  which leaves ordinary sound as it is (a `DynamicsCompressorNode` with its
+  default settings squashes that too, and makes it louder):
+
+  ```js
+  const master = new DynamicsCompressorNode(audioCtx, { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.1 });
+  const level = new GainNode(audioCtx, { gain: 0.82 }); // takes off the boost the browser adds
+  master.connect(level).connect(audioCtx.destination); // every sound connects to master
+  ```
 - **By distance.** A creature's sounds, and the screen shake it causes, come
   only when it's on screen or near it, quieter further away; a looping
   hazard sound fades with distance. Otherwise they play from anywhere in
@@ -392,6 +402,7 @@ window.__game = {
   levels: () => /* number of levels */,
   goToLevel: (n) => { /* start level n fresh, as if just arrived */ },
   audioState: () => ({ context: audioCtx?.state, musicMuted, sfxMuted }),
+  sounds: () => soundLog, // see "The sound log" below
   // Only in a game that moves on by itself: see "Stopping time" below.
   step: (seconds) => { /* stop, and move on that long */ }, resume: () => {},
   setUp: (moment) => { /* { health: 1, x: 300, enemies: 'idle' }, whatever this game has */ },
@@ -434,6 +445,13 @@ single `screen` variable, it's that plus any open overlay
 (`screen + (dialogOpen ? '>dialog' : '')`). For menus made of HTML elements,
 log the visible ones in a `requestAnimationFrame` callback (for example the
 ids of `[data-screen]:not([hidden])`, joined with `>`).
+
+**The sound log** says what came of each sound the game wanted, as
+`[name, what]`, the last 300. Push it where sounds are played: `played` as
+one starts; `missed` when it couldn't (not loaded yet, or failed to load);
+or why it was left out on purpose: `muted`, `far`, or `locked`, only before
+the first press. The press that starts the sound counts as after it, so its
+own sound is `played` or `missed`.
 
 Keep it harmless: it shouldn't change normal play. The play-test drives the
 game with real key presses and touches, and uses the hook only to read state
