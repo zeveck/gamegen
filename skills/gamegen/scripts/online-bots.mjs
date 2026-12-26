@@ -239,13 +239,26 @@ async function limits() {
   console.log(`limits: third player: ${full?.why}`);
   if (full?.why !== 'full') fail('limits: a third player should be told the room is full');
 
-  // Out-of-range inputs: the server closes that player.
-  let closed = null;
-  b.ws.addEventListener('close', (e) => { closed = e.code; });
-  b.ws.send(JSON.stringify({ t: 'in', f: b.sent, i: [[999, 1]] }));
-  await run([ba], () => closed !== null, 3000);
-  console.log(`limits: bad inputs closed with ${closed}`);
-  if (closed !== 1008) fail('limits: bad inputs should close the connection (1008)');
+  // Bad messages: the server closes that player, who then comes back (no new
+  // room each time: a live server allows ten a minute). One frame over the
+  // most a message may hold is enough to show it's counted: this runs
+  // against live servers too, so nothing here is big.
+  const inputs = (i) => ({ t: 'in', f: b.sent, i });
+  for (const [what, msg, code] of [
+    ['a button that isn\'t one', inputs([[999, 1]]), 1008],
+    ['more frames than a message may hold', inputs([[0, 361]]), 1008],
+    ['half a frame', inputs([[0, 1.5]]), 1008],
+    ['less than no frames', inputs([[0, -1]]), 1008],
+    ['null', null, 1007],
+  ]) {
+    await run([ba, bb], () => a.status === 'playing' && b.status === 'playing' && b.ws.readyState === 1, 10000);
+    let closed = null;
+    b.ws.addEventListener('close', (e) => { closed = e.code; });
+    b.ws.send(JSON.stringify(msg));
+    await run([ba], () => closed !== null, 3000);
+    console.log(`limits: ${what}: closed with ${closed}`);
+    if (closed !== code) fail(`limits: ${what} should close the connection (${code})`);
+  }
   a.leave(); b.leave();
 }
 

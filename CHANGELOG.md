@@ -4,6 +4,17 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.26.3
+
+- Safety fix for games with online play: the game's server checks how much a
+  message holds before unpacking it, so one tiny message can't tie the
+  server up. An empty (`null`) message is refused like any other bad one
+  (#90).
+- **A game you've already published with `--online` keeps its old server
+  until you publish it again:** run `/gamegen --publish` in its folder, and
+  it gets this fix. Files you've edited yourself are never replaced: it tells
+  you instead.
+
 ## v2026.12.26.2
 
 - Reports filed by the game now go through your own **reports app**, a

@@ -188,8 +188,9 @@ nobody can run up its use:
 
 - Two players a room; a third is told it's full. A room nobody's playing in
   closes after 10 minutes; a match ends after 30 minutes at most.
-- Messages are small and few: at most 4,096 characters, and 200 in two
-  seconds, per player (more closes that player's connection). Presses are
+- Messages are small and few: at most 4,096 characters, holding at most 6
+  seconds of presses, and 200 in two seconds, per player (more closes that
+  player's connection). Presses are
   sent a few frames at a time, only with changes.
 - A player's presses can't run more than 3 seconds ahead of the match's
   clock, and only whole numbers 0 to 255.
@@ -307,7 +308,11 @@ after its step 1 checks and before the push. In order:
 8. **Play it live,** in the browser, at the game's real address: make a room
    in one tab and join it from another, and play a round.
 
-An update deploys the server again only when `server/`, `game/rules.js`,
+**An update** starts with `publish.sh online-files game server`, which
+brings in gamegen's current `netplay.js` and `worker.js` when the game's
+are older unedited ones. If it says `updated`, run the bots (above) before
+going on. If they were left alone, say so in the report, with why.
+The server is deployed again only when `server/`, `game/rules.js`,
 `game/rules/` or `game/netplay.js` changed. A deploy ends any match being
 played ("The match was interrupted"), and a copy of the game with other
 rules is told to reload.

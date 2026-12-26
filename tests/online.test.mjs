@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, chmodSync,
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,6 +125,72 @@ test('online: the server shares the game\'s rules and netplay, and its config fi
   for (const f of ['online-bots.mjs', 'lag-proxy.mjs']) {
     assert.equal(spawnSync(process.execPath, ['--check', join(SKILL, 'scripts', f)]).status, 0, f);
   }
+});
+
+// The server's own code, without Cloudflare: its two imports are pretend ones.
+async function loadWorker(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-worker-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'game')); mkdirSync(join(dir, 'server'));
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  writeFileSync(join(dir, 'game/netplay.js'), read(`${TPL}/netplay.js`));
+  writeFileSync(join(dir, 'game/rules.js'), 'export default { init: () => ({ t: 0 }), step(s) { s.t++; }, winner: () => null };');
+  writeFileSync(join(dir, 'server/cf.js'), 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }');
+  writeFileSync(join(dir, 'server/worker.js'), read(`${TPL}/worker.js`).replace("'cloudflare:workers'", "'./cf.js'"));
+  return import(pathToFileURL(join(dir, 'server/worker.js')));
+}
+
+test('online: the server counts a message\'s frames before unpacking, and refuses what makes no sense (#90)', async (t) => {
+  globalThis.WebSocketRequestResponsePair ??= class {};
+  const { Match } = await loadWorker(t);
+  const room = new Match({ setWebSocketAutoResponse() {}, getWebSockets: () => [], storage: { put() {}, setAlarm() {} } }, {});
+  const send = async (msg) => {
+    room._meta = { status: 'playing', gone: [0, 0], startedAt: Date.now() };
+    room.m = { log: [[], []], heard: [Date.now(), Date.now()], startedAt: Date.now(), frame: 0, state: { t: 0 }, sums: new Map(), pending: [new Map(), new Map()] };
+    let closed = null;
+    await room.webSocketMessage({ close: (code) => { closed = code; }, deserializeAttachment: () => ({ p: 0 }) }, JSON.stringify(msg));
+    return { closed, frames: room.m.log[0].length };
+  };
+  assert.deepEqual(await send({ t: 'in', f: 0, i: [[0, 3], [5, 2]] }), { closed: null, frames: 5 });
+  // A count this big could never be unpacked: refused at once, so it was never tried.
+  for (const i of [[[0, 1e15]], [[0, 200], [1, 161]], [[0, 1.5]], [[0, 0]], [[0, -1]], [[0, '3']], [[0, null]], [[0]], [7], [null], 'x', null, undefined, [[256, 1]], [[-1, 1]]]) {
+    assert.deepEqual(await send({ t: 'in', f: 0, i }), { closed: 1008, frames: 0 }, JSON.stringify(i));
+  }
+  for (const msg of [null, 5, 'x', true]) assert.deepEqual(await send(msg), { closed: 1007, frames: 0 }, JSON.stringify(msg));
+  // The bots check the same against the real server, with nothing big in it.
+  assert.match(read('skills/gamegen/scripts/online-bots.mjs'), /\[\[0, 361\]\]/);
+});
+
+test('online: publishing brings in the current netplay.js and worker.js, together, and only when unedited', (t) => {
+  const released = read(`${TPL}/released.txt`);
+  for (const f of ['netplay.js', 'worker.js']) {
+    const sum = createHash('sha256').update(read(`${TPL}/${f}`)).digest('hex');
+    assert.ok(released.includes(`${sum}  ${f}\n`), `${f} changed: add "${sum}  ${f}" to templates/online/released.txt`);
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-online-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // A copy of the skill whose list also knows a pretend older pair.
+  const skill = join(dir, 'skill');
+  mkdirSync(join(skill, 'scripts'), { recursive: true }); mkdirSync(join(skill, 'templates/online'), { recursive: true });
+  writeFileSync(join(skill, 'scripts/publish.sh'), readFileSync(PUBLISH));
+  for (const f of ['netplay.js', 'worker.js']) writeFileSync(join(skill, 'templates/online', f), read(`${TPL}/${f}`));
+  const old = { 'netplay.js': '// old netplay\n', 'worker.js': '// old worker\n' };
+  writeFileSync(join(skill, 'templates/online/released.txt'), released + Object.entries(old).map(([f, s]) => `${createHash('sha256').update(s).digest('hex')}  ${f}\n`).join(''));
+  const game = (net, worker, main = 'worker.js') => {
+    mkdirSync(join(dir, 'game'), { recursive: true }); mkdirSync(join(dir, 'server'), { recursive: true });
+    writeFileSync(join(dir, 'game/netplay.js'), net); writeFileSync(join(dir, 'server/worker.js'), worker);
+    writeFileSync(join(dir, 'server/wrangler.jsonc'), read(`${TPL}/wrangler.jsonc`).replace('"worker.js"', `"${main}"`));
+    const out = spawnSync('bash', [join(skill, 'scripts/publish.sh'), 'online-files', 'game', 'server'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
+    return [out, readFileSync(join(dir, 'game/netplay.js'), 'utf8'), readFileSync(join(dir, 'server/worker.js'), 'utf8')];
+  };
+  const now = [read(`${TPL}/netplay.js`), read(`${TPL}/worker.js`)];
+  assert.deepEqual(game(old['netplay.js'], old['worker.js']), ['online files: updated game/netplay.js and server/worker.js', ...now]);
+  assert.deepEqual(game(old['netplay.js'].replace('\n', '\r\n'), now[1]), ['online files: updated game/netplay.js and server/worker.js', ...now]);
+  assert.deepEqual(game(...now), ['online files: current', ...now]);
+  const mine = old['worker.js'] + '// mine\n';
+  assert.deepEqual(game(old['netplay.js'], mine), ['online files: behind, but server/worker.js was edited, so both were left alone', old['netplay.js'], mine]);
+  const wrapped = game(old['netplay.js'], old['worker.js'], 'index.js');
+  assert.match(wrapped[0], /adds code of its own around worker\.js, so both were left alone/);
+  assert.deepEqual(wrapped.slice(1), [old['netplay.js'], old['worker.js']]);
+  assert.match(read('skills/gamegen/references/online.md'), /publish\.sh online-files game server/);
 });
 
 test('online: only online games read the online guides, and the flag is everywhere', () => {

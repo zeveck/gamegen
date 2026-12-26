@@ -83,6 +83,10 @@
 #                                          changes one that's set)
 #   publish.sh online-repo <owner/name>    store the token and account as the
 #                                          repo's Actions secrets
+#   publish.sh online-files [game] [server]  bring a game's netplay.js and
+#                                          worker.js up to gamegen's current
+#                                          ones: both together, and only when
+#                                          neither was edited
 set -u
 #
 # Reports filed by the game itself (`Feedback server`, references/feedback.md):
@@ -806,6 +810,24 @@ PY
     echo "secrets: set (CLOUDFLARE_WORKERS_TOKEN, CLOUDFLARE_ACCOUNT_ID)"
     ;;
 
+  online-files)
+    game="${1:-game}"; srv="${2:-server}"
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/templates/online"
+    [ -f "$game/netplay.js" ] && [ -f "$srv/worker.js" ] || die "online files: no $game/netplay.js and $srv/worker.js here"
+    # Line endings don't count: a Windows checkout changes them.
+    sum() { tr -d '\r' < "$1" | python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'; }
+    if [ "$(sum "$game/netplay.js")" = "$(sum "$here/netplay.js")" ] && [ "$(sum "$srv/worker.js")" = "$(sum "$here/worker.js")" ]; then
+      echo "online files: current"; exit 0
+    fi
+    for f in "$game/netplay.js" "$srv/worker.js"; do
+      grep -q "^$(sum "$f")  $(basename "$f")\$" "$here/released.txt" || die "online files: behind, but $f was edited, so both were left alone"
+    done
+    grep -Eq '^[^/]*"main": *"(\./)?worker\.js"' "$srv/wrangler.jsonc" 2>/dev/null \
+      || die "online files: behind, but this game's server adds code of its own around worker.js, so both were left alone"
+    cp "$here/netplay.js" "$game/netplay.js" && cp "$here/worker.js" "$srv/worker.js" || die "online files: couldn't replace them"
+    echo "online files: updated $game/netplay.js and $srv/worker.js"
+    ;;
+
   feedback-check)
     online_setup
     code="$(cf_api GET "/scripts")"
@@ -933,5 +955,5 @@ PY
     echo "url: $url"
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <address> | feedback-server <owner/name>" ;;
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <address> | feedback-server <owner/name>" ;;
 esac

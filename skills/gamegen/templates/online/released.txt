@@ -1,0 +1,6 @@
+# Every netplay.js and worker.js gamegen has released (sha256), so publish.sh
+# online-files can tell an old copy from an edited one. Changing either file:
+# add its new line here in the same release, and never remove one.
+d1c487a290341440d773cadff0c85d11e80dd71311627b607c50ebe914260054  netplay.js
+b616b560dd3f35bf2fce4064e1ae8ae4faafc0bd11087658c8378898ddb0abd8  worker.js
+b373dcecb4f416a93e2ea521de26b645f83b109be3bd11d0d16ab242ebb9682e  worker.js

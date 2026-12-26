@@ -59,6 +59,11 @@ audiogen plugins for art and sound, and meshgen for 3D games.
   gamegen's own: the plumbing that connects the form to a game (the shortcut,
   the screenshot, the details), copied into each game unchanged. `--gamepad`
   is in references/gamepad.md.
+- `templates/online/`: `netplay.js` and `worker.js` are copied into each
+  `--online` game unchanged, and publishing replaces older copies, both
+  together. `released.txt` lists every released copy's checksum: add the new
+  one when either changes (a test checks). Old and new copies meet (a tab
+  left open, a server not updated yet), so both must still play.
 - `docs/` is the site at gamegen.synapticnoise.com (GitHub Pages, from
   `main`'s `/docs`): the home page and the Steam guide (`docs/steam-guide.md`).
   Everything in `docs/` is public.

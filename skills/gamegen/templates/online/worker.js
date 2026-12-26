@@ -21,6 +21,18 @@ const QUIET = 3000;                 // a player silent this long (a hidden tab) 
 
 const text = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/plain' } });
 
+// How many frames a message's presses hold, or Infinity when they make no
+// sense. Counted before unpacking: a few characters can claim millions.
+function framesIn(runs) {
+  if (!Array.isArray(runs)) return Infinity;
+  let total = 0;
+  for (const run of runs) {
+    if (!Array.isArray(run) || run.length !== 2 || !Number.isInteger(run[1]) || run[1] < 1) return Infinity;
+    total += run[1];
+  }
+  return total;
+}
+
 let version;
 
 // The game's own pages, and any served from this machine (for testing).
@@ -161,6 +173,7 @@ export class Match extends DurableObject {
 
     let msg;
     try { msg = JSON.parse(raw); } catch { ws.close(1007, 'not JSON'); return; }
+    if (msg === null || typeof msg !== 'object') { ws.close(1007, 'not a message'); return; }
     const { p } = ws.deserializeAttachment();
     const meta = await this.meta();
     if (!meta) { ws.close(4000, 'unknown'); return; }
@@ -196,10 +209,9 @@ export class Match extends DurableObject {
 
     if (msg.t === 'in') {
       const log = this.m.log[p];
-      if (!Number.isInteger(msg.f) || !Array.isArray(msg.i) || msg.f > log.length) { ws.close(1008, 'bad inputs'); return; }
-      let list;
-      try { list = unpackInputs(msg.i); } catch { ws.close(1008, 'bad inputs'); return; }
-      if (list.length > 2 * AHEAD || !list.every((v) => Number.isInteger(v) && v >= 0 && v <= 255)) { ws.close(1008, 'bad inputs'); return; }
+      if (!Number.isInteger(msg.f) || msg.f > log.length || framesIn(msg.i) > 2 * AHEAD) { ws.close(1008, 'bad inputs'); return; }
+      let list = unpackInputs(msg.i);
+      if (!list.every((v) => Number.isInteger(v) && v >= 0 && v <= 255)) { ws.close(1008, 'bad inputs'); return; }
       list = list.slice(log.length - msg.f); // drop any we already have
       if (!list.length) return;
       const clock = (now - this.m.startedAt) / 1000 * FPS;
