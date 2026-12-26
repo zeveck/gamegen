@@ -97,6 +97,11 @@ and a helper that stalls sends no word. So, for every helper:
   (done, doing, next) at least every 10 minutes, even if only "still
   waiting on X"; to wait on long jobs in the foreground in chunks of 10
   minutes at most; and never to end its turn waiting on a background job.
+- When several work side by side, give each a folder of its own for scripts
+  and scratch (`.gamegen/<name>/`), and name the game's files that are its
+  to change: a file two of them need goes to one at a time. Start each with
+  the numbers and names already fixed that its work must fit (an
+  animation's frame count, a size, a file name).
 - Watch it: start `bash "${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh"
   <game folder>/.gamegen/progress/<name>.md 30` in the background. If it
   says stalled, read the progress file and message the helper ("quiet for 30

@@ -6,6 +6,8 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- Helpers that work side by side no longer overwrite each other: each has
+  its own folder, and its own of the game's files to change (#97).
 - Online play: each player's game knows whether the other one is in the
   room, ready, or gone, before, during and after a match. Leaving on purpose
   ends the match at once, instead of keeping the other player waiting 30

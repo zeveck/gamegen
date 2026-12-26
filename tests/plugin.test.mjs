@@ -2402,3 +2402,8 @@ test('files the host refuses: load-retry.js asks again, and the instructions (v2
   assert.match(read(`${REFS}/feedback.md`), /src="vendor\/gh-feedback\.js" data-optional/, 'the form is optional; report.js is not');
   new vm.Script(read('skills/gamegen/scripts/refuse-check.cjs'), { filename: 'refuse-check.cjs' });
 });
+
+test('helpers side by side have a folder each and files of their own (#97)', () => {
+  const helpers = read('skills/gamegen/SKILL.md').match(/\*\*Running helpers\.\*\*[\s\S]*?\n### /)[0];
+  assert.match(helpers, /a folder of its own[\s\S]*to change[\s\S]*already fixed/);
+});
