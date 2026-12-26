@@ -366,6 +366,18 @@ in web-target.md). A fade-in as the title appears is fine. The connection is
 slowed to make those changes easy to see; how long the load takes on it
 isn't a problem in itself.
 
+**The heaviest pictures.** List them, the first screen's (what had loaded
+once the title was up, in a fresh session), then the whole game's:
+
+```bash
+playwright-cli -s=desktop eval "JSON.stringify(performance.getEntriesByType('resource').filter(e => /\\.(png|jpe?g|webp|gif|avif)(\\?|$)/.test(e.name)).sort((a, b) => b.encodedBodySize - a.encodedBodySize).slice(0, 8).map(e => Math.round(e.encodedBodySize / 1024) + ' KB ' + e.name.split('/').pop()))"
+find game -type f \( -name '*.png' -o -name '*.jp*g' -o -name '*.webp' -o -name '*.gif' \) -size +100k -printf '%k KB %p\n' | sort -rn | head -12
+```
+
+It's a prompt to look, not a failure: some pictures have to be big. A
+painted one that's still a PNG, or lossless, probably doesn't ("Light files"
+in asset-guide.md).
+
 ## Files the host refuses
 
 Check that the game still starts when the host refuses files (the copy of

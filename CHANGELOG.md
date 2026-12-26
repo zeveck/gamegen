@@ -6,6 +6,9 @@ so on (`v2026.10.20.2`).
 
 ## v2026.12.26.4
 
+- Lighter pictures: painted art goes into games as small WebP files, with the
+  full-quality originals kept beside the game, and the play-test lists the
+  heaviest pictures (#96).
 - Smaller things (#98): a controller plugged back in never unpauses a game
   that was already paused; M and the F-keys can't be given to an action; How
   to Play shows only the controls in use; games say what quitting partway

@@ -2484,3 +2484,10 @@ test('sounds: a missed first play is caught, and the limiter touches only the pe
   assert.ok(Math.abs(usual - 0.5) < 0.01, `ordinary sound is left as it is (${usual})`);
   assert.ok(bare > 1.2 && stacked <= 1, `stacked sound stays under full volume (${bare} -> ${stacked})`);
 });
+
+test('painted art ships light, with its original kept out of the repo (#96)', () => {
+  const guide = read(`${REFS}/asset-guide.md`);
+  assert.match(guide, /\*\*Light files\.\*\*[\s\S]*lossy WebP[\s\S]*Pixel art stays lossless[\s\S]*app icons/);
+  for (const f of ['skills/gamegen/SKILL.md', `${REFS}/publish.md`]) assert.match(read(f), /`originals\/`/, `${f} keeps originals out`);
+  assert.match(read(`${REFS}/playtest-guide.md`), /\*\*The heaviest pictures\.\*\*[\s\S]*not a failure/);
+});

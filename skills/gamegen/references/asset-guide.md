@@ -117,7 +117,23 @@ Make every image and sound in a candidates folder, `.gamegen/candidates/`, and
 copy only the accepted take to its final name in `game/assets/`. The plugins
 don't overwrite existing files (they add `-v2` and so on), so making retries
 straight into `game/assets/` leaves rejected takes behind under the names the
-game loads. Delete `.gamegen/` when the game is finished, or keep it out of
+game loads.
+
+**Light files.** Painted art and backgrounds go into `game/` as lossy WebP,
+which keeps transparency too:
+
+```bash
+python3 -c "from PIL import Image; Image.open('originals/title.png').save('game/assets/title.webp', quality=90, method=6)"
+```
+
+Look at it beside the original at the size it's drawn, and raise the quality
+if you can see a difference. In one game the title picture went from 600 KB
+to 45 KB with none. Pixel art stays lossless (PNG, or WebP with
+`lossless=True`), and app icons, the social card and the GitHub preview
+image keep the formats they need. Keep each full-quality original in
+`originals/`, beside `game/`: it's never published, and never cleaned away.
+
+Delete `.gamegen/` when the game is finished, or keep it out of
 git.
 
 ## Look at everything

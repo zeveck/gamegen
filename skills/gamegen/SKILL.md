@@ -526,7 +526,7 @@ Record a solution for each level as you build it (see
 
 If the game folder is in a git repository, commit after each milestone with a
 plain description of what now works. Before the first commit, make sure
-`.gitignore` keeps out `.env`, `.gamegen/`, `.anim8gen/`, `assets/anim8gen/`,
+`.gitignore` keeps out `.env`, `.gamegen/`, `.anim8gen/`, `assets/anim8gen/`, `originals/`,
 `.playwright/` and the generators' history files (`.*-history.jsonl`), and
 that `.gitattributes` (from `${CLAUDE_SKILL_DIR}/templates/gitattributes`)
 keeps line endings the same on every computer. Stage only the game's own

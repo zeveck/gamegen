@@ -243,7 +243,8 @@ correction: adjust, show the line again, and ask again.
    their runner is too. The README's "Replaying the tests" section says how
    to use them.
 2. **What never goes in:** `.gitignore` keeps out `.env`, `.gamegen/`,
-   `.anim8gen/`, `assets/anim8gen/`, `.playwright/`, `.wrangler/` (the
+   `.anim8gen/`, `assets/anim8gen/`, `originals/` (full-quality art),
+   `.playwright/`, `.wrangler/` (the
    local online server's scratch) and `.*-history.jsonl`.
 3. **The Pages workflow** is at the repository's root with `GAME_DIR` set to
    `game`.
