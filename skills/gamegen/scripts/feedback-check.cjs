@@ -3,7 +3,8 @@
 // nothing is ever filed, and with a pretend controller that's listed twice, the first a copy that never
 // changes. Checks, in a published (endpoint set) game:
 //   1. the form has its server settings, and the bundled files are gamegen's current ones,
-//   2. Ctrl+Shift+F opens it, and Send sends the title, the game's details and a screenshot,
+//   2. Ctrl+Shift+F opens it, and Send sends the title, the game's details and a screenshot that isn't blank,
+//      on a title screen too,
 //   3. with controller support: a press is noticed despite the dead copy (when the game's state() says
 //      what's in use), a tap of Create doesn't open the form, and holding it for a second does.
 //
@@ -59,6 +60,8 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
     await page.keyboard.press('Control+Shift+KeyF');
     say(await until(OPEN, 5), 'Ctrl+Shift+F opens the form');
     await page.waitForTimeout(800);
+    // The picture is drawn while the form is open; a player is still typing by then.
+    await until("!document.getElementById('report').shadowRoot.querySelector('.shot').hidden", 20);
     await page.screenshot({ path: `${out}-form.png` });
     await page.evaluate(() => { const s = document.getElementById('report').shadowRoot; s.querySelector('#ghf-desc').value = 'gamegen check: the door is stuck. Second sentence.'; s.querySelector('.submit-btn').click(); });
     for (let i = 0; i < 200 && !sent.length; i++) await page.waitForTimeout(100);
@@ -69,6 +72,14 @@ if (!pw) { console.error('playwright-core not found: set PLAYWRIGHT_CORE'); proc
     say(/filename="screenshot\.jpg"/.test(body) && body.length > 5000, 'with a screenshot');
     const shot = body.match(/filename="screenshot\.jpg"\r\n[^]*?\r\n\r\n([^]*?)\r\n--/);
     if (shot) fs.writeFileSync(`${out}-sent.jpg`, Buffer.from(shot[1], 'latin1'));
+    const real = shot && await page.evaluate(async (b64) => {
+      const im = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
+      const g = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d');
+      g.drawImage(im, 0, 0, 64, 36);
+      const d = g.getImageData(0, 0, 64, 36).data;
+      return !d.every((v, i) => Math.abs(v - d[i % 4]) < 8);
+    }, Buffer.from(shot[1], 'latin1').toString('base64'));
+    say(real, "the screenshot isn't blank");
     await page.evaluate(() => document.getElementById('report').close());
     await page.waitForTimeout(500);
 

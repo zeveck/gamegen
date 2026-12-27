@@ -927,6 +927,7 @@ test('--bugcheck reports what clears the bar, and changes nothing until asked', 
   assert.match(ref, /"The bar" in review-roles\.md/);
 });
 
+const hasPlaywright = spawnSync('sh', ['-c', 'command -v playwright-cli']).status === 0;
 // report.js in a stand-in page: the plumbing feedback.md relies on.
 function reportPage({ search = '', repo = 'test/test', desktop, attrs = {} } = {}) {
   const listeners = {}, store = new Map(), opened = [];
@@ -948,6 +949,7 @@ function reportPage({ search = '', repo = 'test/test', desktop, attrs = {} } = {
     navigator: { userAgent: 'test', getGamepads: () => pads }, innerWidth: 800, innerHeight: 600, devicePixelRatio: 2,
     requestAnimationFrame: (f) => frames.push(f),
     URLSearchParams, JSON, String, Promise, desktop, open: () => undefined,
+    setTimeout: (f, ms) => setTimeout(f, ms).unref(),
   };
   win.window = win;
   vm.runInNewContext(read('skills/gamegen/templates/feedback/report.js'), win);
@@ -1041,7 +1043,7 @@ test('report.js: the Speak button stays on the web and goes in the desktop app',
   assert.match(read(`${REFS}/feedback.md`), /template="bug\.yml" voice gamepad\n/);
 });
 
-test('report.js: the shortcut, ?feedback, the snapshot and the details', () => {
+test('report.js: the shortcut, ?feedback, the snapshot and the details', async () => {
   // The shortcut opens the form (pausing first), and stops the F reaching the game.
   let paused = 0;
   const p = reportPage();
@@ -1071,11 +1073,12 @@ test('report.js: the shortcut, ?feedback, the snapshot and the details', () => {
   app.api.setup({ key: 'tg', visibility: 'hidden' });
   assert.equal(app.api.shown(), false);
   assert.equal(app.form.openLink('x'), true, 'links count as opened in the app');
-  // The screenshot is the snapshot taken as it paused, until it resumes.
-  let shots = 0;
-  const s = reportPage(); s.api.setup({ grab: () => `shot${++shots}` });
-  s.api.snapshot(); assert.equal(s.form.getScreenshot(), 'shot1');
-  s.api.resumed(); assert.equal(s.form.getScreenshot(), 'shot2');
+  // Where the page can't be redrawn (as here), the screenshot is the game's own: the one taken as it
+  // paused, until it resumes.
+  let now = 'play';
+  const s = reportPage(); s.api.setup({ grab: () => now });
+  s.api.snapshot(); now = 'menu'; assert.equal(await s.form.getScreenshot(), 'play');
+  s.api.resumed(); assert.equal(await s.form.getScreenshot(), 'menu');
   // Details: flat one-line values and the last five errors; releaseAll as it opens.
   let released = 0;
   const d = reportPage();
@@ -1096,12 +1099,104 @@ test('report.js: the shortcut, ?feedback, the snapshot and the details', () => {
   early.api.setup({ key: 'tg', visibility: 'hidden', grab: () => 'shot' });
   early.win.document.getElementById = el;
   early.fire('DOMContentLoaded');
-  assert.equal(early.form.getScreenshot(), 'shot');
+  assert.equal(await early.form.getScreenshot(), 'shot');
   assert.equal(early.api.shown(), true);
   // feedback.md uses it, and copies it into the game.
   const ref = read(`${REFS}/feedback.md`);
   assert.match(ref, /templates\/feedback\/report\.js/);
   assert.match(ref, /window\.gameReport\?\.setup\(/);
+});
+
+test('report.js: the picture is taken before the game pauses, and a report without one says what was on the page', async () => {
+  // Opened from play: the moment itself, not what the pause left.
+  let screen = 'play', order = [];
+  const p = reportPage(), open = p.form.open;
+  p.form.open = function () { p.sent = p.form.getScreenshot(); open.call(this); };
+  p.api.setup({ grab: () => { order.push(`grab ${screen}`); return screen; }, pause: () => { screen = 'paused'; p.api.snapshot(); } });
+  p.key('KeyF');
+  assert.equal(await p.sent, 'play');
+  assert.deepEqual(order, ['grab play'], 'one frame drawn, which the pause keeps too');
+  // Then from its pause menu: still the last moment of play.
+  p.form.close(); p.api.open();
+  assert.equal(await p.sent, 'play');
+  p.api.resumed(); screen = 'later'; p.form.close(); p.api.open();
+  assert.equal(await p.sent, 'later');
+  // Quit from the pause menu without resumed(), and in play again: never the old game's last moment,
+  // unless the game has nothing newer (its pause menu, or a pause() that does nothing).
+  const q = reportPage(), qopen = q.form.open;
+  let level = 'level 1';
+  q.form.open = function () { q.sent = q.form.getScreenshot(); qopen.call(this); };
+  q.api.setup({ grab: () => level, pause: () => q.api.snapshot() });
+  q.api.snapshot(); level = 'level 2';
+  q.key('KeyF');
+  assert.equal(await q.sent, 'level 2');
+  q.form.close(); level = 'its pause menu'; q.api.setup({ pause() {} });
+  q.key('KeyF');
+  assert.equal(await q.sent, 'level 2');
+  // A grab() that throws, or has nothing: no picture, the form still opens, and the details carry the
+  // words on the page, never what's typed in a field.
+  for (const grab of [() => { throw new Error('stuck'); }, () => null, undefined]) {
+    const n = reportPage(), seen = [];
+    const el = (typed) => ({ closest: (sel) => { seen.push(sel); return typed; }, getBoundingClientRect: () => ({ width: 9, height: 9, top: 0, left: 0, bottom: 9, right: 9 }) });
+    const texts = [['Frog Pond', null], ['my secret', {}], ['Start @home', null]].map(([data, typed]) => ({ data, parentElement: el(typed) }));
+    n.win.document.createTreeWalker = () => { let i = -1; return { get currentNode() { return texts[i]; }, nextNode: () => ++i < texts.length }; };
+    n.form.open = function () { n.sent = n.form.getScreenshot(); this.isOpen = true; };
+    n.api.setup({ grab, state: () => ({ screen: 'title' }) });
+    n.key('KeyF');
+    assert.equal(n.form.isOpen, true);
+    assert.equal(await n.sent, null);
+    assert.equal(n.form.getContext().page, 'Frog Pond Start home');
+    assert.match(n.form.getContext().state, /"screen":"title"/);
+    for (const field of ['textarea', 'select', '[contenteditable]']) assert.ok(seen[0].includes(field));
+  }
+  // With a picture, no words.
+  assert.equal(p.form.getContext().page, undefined);
+  // Never the browser's screen capture: it asks the player for permission.
+  assert.doesNotMatch(read('skills/gamegen/templates/feedback/report.js'), /getDisplayMedia/);
+});
+
+test('report.js: the picture shows the page, with what is typed in its fields left blank', { skip: !hasPlaywright && 'no playwright-cli' }, async (t) => {
+  const { createServer } = await import('node:http');
+  const { execFile } = await import('node:child_process');
+  // Every piece writes in pure red; the picture is searched for red where each one is.
+  const page = `<!doctype html><style>body { margin: 0; background: #fff; } body > * { display: block; box-sizing: border-box; height: 40px; width: 300px; margin: 5px;
+      color: #f00; background: #fff; border: 0; font: 900 30px sans-serif; } ::placeholder { color: #f00; } #range { accent-color: #f00; }</style>
+    <p id="p">MMMM</p><button id="button">MMMM</button><input id="submit" type="button" value="MMMM"><input id="range" type="range" value="90"><input id="empty" placeholder="MMMM">
+    <input id="text"><input id="held" placeholder="MMMM"><input id="search" type="search"><input id="email" type="email"><input id="password" type="password"><input id="number" type="number">
+    <textarea id="area">MMMM</textarea><div id="edit" contenteditable>MMMM <b>MMMM</b></div>
+    <gh-feedback id="report" repo="test/test"></gh-feedback>
+    <script src="report.js"></script>
+    <script>for (const id of ['text', 'held', 'search', 'email', 'password']) document.getElementById(id).value = 'MMMM';
+      number.value = 8888; area.value = 'MMMM';
+      gameReport.setup({});
+      window.look = async () => {
+        const im = await createImageBitmap(await document.getElementById('report').getScreenshot());
+        const c = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight }), g = c.getContext('2d');
+        g.drawImage(im, 0, 0, c.width, c.height);
+        return [...document.querySelectorAll('body > [id]:not(gh-feedback)')].filter((el) => {
+          const b = el.getBoundingClientRect(), d = g.getImageData(b.left, b.top, b.width, b.height).data;
+          for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90) return true;
+          return false;
+        }).map((el) => el.id).join();
+      };</script>`;
+  const server = createServer((req, res) => {
+    const js = req.url === '/report.js';
+    res.setHeader('content-type', js ? 'text/javascript' : 'text/html');
+    res.end(js ? read('skills/gamegen/templates/feedback/report.js') : page);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const dir = scratch();
+  mkdirSync(join(dir, '.playwright'));
+  writeFileSync(join(dir, '.playwright/cli.config.json'), JSON.stringify({
+    browser: { browserName: 'chromium', launchOptions: { headless: true, args: ['--no-sandbox'] } },
+    outputDir: '.playwright/output',
+  }));
+  const cli = (...args) => new Promise((ok, fail) => execFile('playwright-cli', ['-s=fields', ...args], { cwd: dir },
+    (err, stdout) => (err ? fail(err) : ok(stdout))));
+  t.after(async () => { await cli('close').catch(() => {}); server.close(); rmSync(dir, { recursive: true, force: true }); });
+  await cli('open', `http://127.0.0.1:${server.address().port}/`);
+  await cli('resize', '1280', '720');
+  assert.match(await cli('eval', '() => window.look()'), /"p,button,submit,range,empty"/);
 });
 
 test('--art-sheet shows every accepted asset once the art is ready, and keeps one link', () => {
@@ -1784,7 +1879,6 @@ test('the gallery template has the placeholders publish.md fills in', () => {
 
 // The text scanner, in a real browser when playwright-cli is here (it isn't
 // in CI). The test page has each problem once, beside text that's fine.
-const hasPlaywright = spawnSync('sh', ['-c', 'command -v playwright-cli']).status === 0;
 test('scan-text finds junk, lone words and cut-off text, and nothing else', { skip: !hasPlaywright && 'no playwright-cli' }, async (t) => {
   const { createServer } = await import('node:http');
   const { execFile } = await import('node:child_process');

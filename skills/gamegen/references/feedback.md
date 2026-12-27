@@ -120,11 +120,19 @@ window.gameReport?.setup({ game: 'Pomegranate Panic 3', key: 'pp3', visibility: 
 
 Then, in the game:
 
+- **The picture** is the whole page as the player sees it, the canvas with
+  the HTML menus, titles and HUD on top: `report.js` redraws it from a copy
+  of the page, in the player's browser, without asking for anything. The
+  shortcut and holding Create take it before the game pauses. What's typed in
+  the page's fields is left blank. Where the page
+  can't be redrawn, the game's own picture goes (below); where there's none,
+  the details carry a few of the words on the page (never what's typed in a
+  field).
 - **The snapshot.** As the game pauses (from any cause), right after its last
   frame is drawn and before the pause screen, it calls
-  `window.gameReport?.snapshot()`, and `window.gameReport?.resumed()` as it resumes. The form
-  then shows what the player saw, not the pause menu. HUD or menus made of
-  HTML elements aren't in the canvas; the state covers them.
+  `window.gameReport?.snapshot()`, and `window.gameReport?.resumed()` as it resumes. A
+  report from the pause menu then shows the menu, and that last moment of
+  play below it (beside it, on a phone held upright).
 - **While the form is open, the game ignores its own input:** the player is
   typing. Its key, pointer and touch handlers return first thing while
   `window.gameReport?.isOpen()`, before any `preventDefault()` (a touch handler that
@@ -392,7 +400,7 @@ all of them. One game at a time, 2D before 3D.
    title is up. When Create has
    its own action, check by hand too that a tap still does it and a hold
    doesn't. When the plumbing moved to `report.js`, also check "Report a
-   bug" in the menus, and that the picture shows the game, not the menu.
+   bug" in the menus, and that the picture shows the menu and the game.
 6. **Put it online:** the check before committing (publish.md, step 3, item
    9), commit, push, and wait for that commit's deploy (step 4.4). Then the
    live page has `endpoint=`.
@@ -416,7 +424,7 @@ all of them. One game at a time, 2D before 3D.
 
    For `hidden`, load with `?feedback`. Pause, pick "Report a bug" (by mouse,
    by keyboard, and by controller when the game has one): the form opens,
-   with a thumbnail of the game, not the pause menu.
+   with a thumbnail of the pause menu, and the game as it was below it.
 3. Type a title, pressing the game's keys (arrows, Space, P, M, Escape last):
    the game doesn't move, unpause or mute while you type, and Escape closes
    the form, leaving the game paused. With a controller, on the pretend
@@ -440,16 +448,15 @@ all of them. One game at a time, 2D before 3D.
    (`setAttribute('endpoint', 'https://report.test/feedback')`), and answer
    it with `page.route('https://report.test/**', …)`: 201 with
    `{"issueNumber": 7, "issueUrl": "https://github.com/test/test/issues/7"}`.
-   Open the form from the pause menu: the same thumbnail of the game.
+   Open the form from the pause menu: the same thumbnail.
    Submit: the request carries the title, the type, the details (game,
-   address, state, errors) and `screenshot` (a JPEG `data:` URL of the
-   game, not the pause menu), `__opened` stays empty, and the form says
+   address, state, errors) and `screenshot` (a JPEG of the same picture), `__opened` stays empty, and the form says
    it's filed, with the link. Answer 429 once, with the Worker's body
    (`{"error": "Too many reports from here just now. Try again in a
    minute."}`): the form shows that and keeps what was typed.
 5. **The shortcut:** mid-level, not paused, press Ctrl+Shift+F (or the
    game's own letter): the form opens over the paused game, with a picture of
-   the level. Escape leaves the game on its pause menu. Nothing sticks:
+   the level and its HUD, not the pause menu. Escape leaves the game on its pause menu. Nothing sticks:
    hold an arrow, press the shortcut, release the arrow, Escape, resume, and
    the player doesn't move. Then resume, stop the
    game's loop as a crash would, and press it again: the form still opens.

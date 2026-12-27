@@ -4,6 +4,17 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.27.5
+
+- "Report a bug" now sends a picture of the whole screen: title screens,
+  menus, scores and buttons, not just the part the game draws itself. From a
+  pause menu it's the menu and the last moment of play together. Many title
+  screens and menus sent no picture before.
+- Nothing typed into a box on the page shows in the picture, and there's
+  still no permission to give.
+- If there's no picture to send, the report lists the words that were on the
+  screen instead.
+
 ## v2026.12.27.4
 
 - Online play: a match is no longer lost when both players are away at the
