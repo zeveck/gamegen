@@ -63,6 +63,14 @@ async function site(t, extra = {}) {
 }
 const arcade = (...args) => new Promise((ok) => execFile('python3', [join(ROOT, SKILL, 'scripts/arcade.py'), ...args], (err, out, errOut) => ok({ code: err ? err.code : 0, out, errOut })));
 
+test('the arcade page: a game may use the microphone, and Keep playing after leaving full screen stays in a window', () => {
+  // Speak in "Report a bug" needs it: without it, Chrome refuses at once, with no prompt.
+  assert.match(page, /allow: '[^']*\bmicrophone\b[^']*'/);
+  // Full screen ended because they chose it (F11, or Escape held): Keep playing doesn't force it back.
+  const stay = page.match(/const stay = \(\) => \{[^}]*\};/)[0];
+  assert.ok(!/goFull/.test(stay), stay);
+});
+
 test('arcade.py look: reads a game\'s name, picture and what it is played with, following its code', async (t) => {
   const at = await site(t);
   const { code, out } = await arcade('look', `${at}/pad/`, `${at}/keys/`, `${at}/shut/`, `${at}/still/`, `${at}/gone/`);

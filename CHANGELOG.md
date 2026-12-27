@@ -4,6 +4,15 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.27
+
+- The arcade: leaving full screen during a game (F11) and choosing Keep
+  playing now keeps the game in a window; F11 puts it back. And a game in
+  the arcade may ask for the microphone, so Speak in "Report a bug" works
+  there too (it was refused without asking). A game card's Trailer button
+  sits in the middle of its name bar, and stays there on the card you're
+  pointing at.
+
 ## v2026.12.26.4
 
 - Lighter pictures: painted art goes into games as small WebP files, with the
