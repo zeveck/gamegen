@@ -84,7 +84,8 @@ shortcut script, `reportShortcut`, `showReport`, the `?feedback` block, the
 error listeners, `const fb`, `pauseShot` and the `fb.*` hooks, the
 `gh-feedback:open` listener and the CSS; replace `fb?.isOpen`, `fb.open()`
 and `fb?.close()` with the `window.gameReport?.` calls below; have pausing
-and resuming call `snapshot()` and `resumed()`; and pass its old key prefix
+and resuming call `snapshot()` and `resumed()`; take out any code of its own that
+watches for a held Create or Select; and pass its old key prefix
 as `key`, so testers keep their `?feedback`.
 
 ### Connecting it to the game
@@ -115,8 +116,7 @@ window.gameReport?.setup({ game: 'Pomegranate Panic 3', key: 'pp3', visibility: 
 - `releaseAll`: the input layer's "let go of everything", called as the form
   opens, so nothing is stuck down when the game resumes.
 - `letter`: only when the shortcut isn't F (below).
-- `padButton`: `8` when the game has controller support and doesn't use
-  Select/Back (below), else left out.
+
 
 Then, in the game:
 
@@ -149,14 +149,19 @@ Then, in the game:
   game made before this, whose input layer calls
   `window.gameReport?.close()` on button 1 itself, can keep doing so: it's
   harmless.)
-- **Holding Select to report** (with a controller): if the game doesn't use
-  the Select/Back button (standard button 8: Share on a PS5 controller,
-  View on Xbox) for anything, pass `padButton: 8` to `setup()`, and holding
-  it for 2 seconds opens the report from anywhere, like the shortcut, even
-  mid-level. Never a button the game uses, and never instead of the "Report
-  a bug" button in the menus, which a controller reaches as it reaches the
-  rest. If the game uses Select, leave `padButton` out: the menus are the
-  way in. The design says which, next to the controls.
+- **Holding Create to report** (with a controller): holding Create
+  (standard button 8: View on Xbox, − on Nintendo) for a second opens the
+  report from anywhere, like the shortcut. `report.js` watches for it itself
+  when the element has `gamepad`, so it works even when the game is stuck or
+  never started; the game does nothing to turn it on. A game that uses
+  Create for something of its own (often sound) does that as the button is
+  **let go**, not as it goes down, and only while the form isn't open:
+  a hold has opened the form by then, so it never does both. So when `report.js` or the
+  `gamepad` attribute is brought up to date on `--change`, move Create's own
+  action in the same change. If Create does something while it's held (a map
+  that shows only while it's down, say), don't change it: ask the person.
+  Nothing else about the game's controls changes, and the "Report a bug" button stays in the
+  menus.
 
 ### The button
 
@@ -180,7 +185,8 @@ and its menus can't be reached. It works whenever the game has a repo, with
 too (Cmd+Shift+F switches some Mac browsers to full screen).
 
 **Adding the report never changes the game's existing controls.** Not a
-key, not a modifier, not how a menu is driven: the shortcut fits around the
+key, not a modifier, not how a menu is driven (the one exception: Create's own
+action waits for its release, above): the shortcut fits around the
 game, never the other way round. If one of the game's own keys is Shift or
 Ctrl and it also fires as the player presses the shortcut, leave it; the
 game pauses a moment later anyway.
@@ -191,9 +197,9 @@ Ctrl and Shift together as controls, use another letter the game doesn't
 use, from L, X or Z (browsers keep most others), pass it as `letter`, and
 write it in the design next to the controls.
 
-With `on`, the controls screen lists it ("Ctrl+Shift+F: report a bug", with
-the game's own letter if it isn't F, and "Hold Select: report a bug", in the
-game's names for the button, with `padButton`). With `hidden`, it stays off-screen;
+With `on`, the controls screen and How to Play list it ("Ctrl+Shift+F: report a
+bug", with the game's own letter if it isn't F, and, with controller support,
+"Hold Create: report a bug", in the controller's own name for the button). With `hidden`, it stays off-screen;
 gamegen's report to the person mentions it, with the `?feedback` link, for
 testers.
 
@@ -216,15 +222,17 @@ With a report server, the form files the report itself: the player presses
 Send and it's an issue in the game's repo, public or private, with the
 screenshot, with no GitHub account and no new tab. It's decided each time
 the game is published: on for a game with `--feedback on` or `hidden` once
-the person has a reports app (`FEEDBACK_APP_ID` in `.env`), and off
-otherwise (link mode). `--feedback-server` makes the reports app if there
+the person has a reports app (`publish.sh feedback-check` says `app:` with
+anything but `none`), and off otherwise (link mode): with no Cloudflare
+Workers keys, no `endpoint` in the game and nobody asking for
+`--feedback-server`, it's off, and there's no need to mention it. `--feedback-server` makes the reports app if there
 isn't one yet ("The reports app", below) and turns it on. `--feedback-server
 off` keeps a game on GitHub links: write `Feedback server: off` in
 `design/STATUS.md` then, and only then, so later runs keep it
 (`--feedback-server` alone takes that line out again).
 
 - **The reports app:** a GitHub App on the person's own account, made once
-  in one click, with one permission, Issues (read and write): it can open
+  in a couple of clicks, with one permission, Issues (read and write): it can open
   and label issues, and nothing else (no code, no settings). It's
   installed on their repos (all, or the ones they pick), public or private:
   only repos of the account that made it (an organization's repo stays on
@@ -266,23 +274,37 @@ person asking), never without asking:
    GitHub name ("Synaptic Noise Bug Reports"), at most 34 characters, unique
    on GitHub. Its homepage: their gallery's address, else their GitHub
    profile.
-2. **Make it:** run `publish.sh feedback-app-setup "<name>" <homepage>` in
-   the background (it waits up to 20 minutes). It prints `open:
-   http://127.0.0.1:8766/` at once: give them that link, and say: "Open
-   this, and press **Create GitHub App** on the page GitHub shows. Then
-   choose **All repositories** (or the games you want) and **Install**."
-   When it's made, it prints `app:`, `saved:` (the `.env` it wrote) and
-   `install:`; the page has already sent them to install it.
-3. **If the link doesn't open** (their browser can't reach this machine):
-   give them the `or:` link it printed instead, the same page on gamegen's
-   site. Then, after Create, GitHub's next page won't load either: ask them
-   to copy the address from its address bar (it starts
-   `http://127.0.0.1:8766/done?code=`) and paste it, then `publish.sh
-   feedback-app-code "<address>"`. The code works once, for an hour.
+2. **Make it:** `publish.sh feedback-app-setup "<name>" <homepage>` prints
+   `open:` and a link. Give them that link, and say all of it up front:
+   "Open this, and press **Create GitHub App** on the page GitHub shows.
+   You'll then see a page with a code: copy it, and paste it back here."
+3. **Save it:** `publish.sh feedback-app-code "<what they pasted>"` (the code
+   works once, for an hour). It prints `app:`, `saved:` and `install:`; give
+   them the install link: "Choose **All repositories** (or the games you
+   want), then **Install**."
 4. **Installed?** `publish.sh feedback-check` says `installed: yes`, or no,
    with the install link to give them.
 
 If GitHub refuses the name (taken), ask for another and run step 2 again.
+
+**An app they made by hand,** or a new key for the one they have: on the
+app's settings page on GitHub, **Generate a private key** downloads a `.pem`
+file. `publish.sh feedback-app-key <that file> [App ID]` checks it with
+GitHub and saves it (the App ID is at the top of the same page; it's needed
+the first time). An app made by hand needs Issues: Read and write, and no
+webhook. They should delete the `.pem` file afterwards.
+
+**After making a new app or key when the server is already there,** run
+`publish.sh feedback-server <owner>/<repo> --new-key` once, to give it to the
+server.
+
+**Where it's kept:** `~/.config/gamegen/env`, which every game on this
+computer finds, whatever folder it's in. The Cloudflare keys can live there
+too: `publish.sh keys-everywhere` copies them (and the app's) from the
+nearest `.env`. Offer it when a game can't find keys another game has. A
+game's own `.env` wins. The app's key is only needed to make the server,
+which keeps it from then on: another computer needs just the Cloudflare
+keys.
 
 ### Publishing it
 
@@ -294,7 +316,7 @@ If GitHub refuses the name (taken), ask for another and run step 2 again.
    `CLOUDFLARE_ACCOUNT_ID`; online.md, "Publishing it", step 1); if one is
    missing or refused, say which and where it comes from, and offer to
    publish with GitHub links instead. `app: none`: make it ("The reports
-   app"). `installed: no`: give them the install link. `subdomain: none`:
+   app"). `app: in the server`: all is well, and its key isn't needed here. `installed: no`: give them the install link. `subdomain: none`:
    choose the account's workers.dev name first, as online.md's step 2 says.
    `server: taken`: a Worker of theirs is already called `gamegen-feedback`
    and isn't gamegen's; say so and publish with links (never touch it).
@@ -311,23 +333,71 @@ If GitHub refuses the name (taken), ask for another and run step 2 again.
 3. **The server:** `publish.sh feedback-server <owner>/<repo>`. It checks
    the app is installed on the repo (if not, it prints the install link:
    give it to them, and run it again once they have; for a repo of another
-   account, such as an organization, it says the game stays on links), deploys (or updates)
-   the one server, adding this repo to the ones it files in, stores the
-   app's key, checks it answers for this repo (without filing anything),
-   and prints `url:`. If it fails, say why (it prints the reason) and offer
+   account, such as an organization, it says the game stays on links),
+   deploys (or updates) the one server, adding this repo to the ones it files
+   in, checks it answers for this repo (without filing anything), and prints
+   `url:`. The app's key is stored only when the server is made. When the key
+   isn't on this computer, it can't check the app is installed on the repo,
+   and says so: unless they chose All repositories, ask them to add it. If it fails, say why (it prints the reason) and offer
    to publish with links instead.
 4. **Into the game:** `endpoint="<url>"`, `send-screenshot` and
    `labels="player-report"` on the `<gh-feedback>` element (with `repo`, as
    now). The issue form (`bug.yml`) is copied as always.
 
 On every publish of a game with it on, do 3 and 4 again: it's quick, and
-it keeps the one server on gamegen's current worker and the app's key,
-for every game at once.
+it keeps the one server on gamegen's current worker, for every game at
+once.
 
 **When it's off** (`Feedback server: off`, `--feedback off`, or no app any
 more), and the game has an `endpoint`: remove it, `send-screenshot` and
 `labels`, so the game is back on links. Never delete or change the
 server, or the app: other games use them.
+
+### Switching a published game over
+
+`/gamegen --feedback-server` on a game that's already published, with
+nothing else asked for, is a light change: not a publish, and no full
+play-test. It needs `Feedback: on` or `hidden`. With `--feedback-server all`,
+do it for each of the person's games that has the form: the ones whose
+folders are beside this one (or that they name). List them, and any
+gamegen can't do (no folder here, no "Report a bug"), and confirm once for
+all of them. One game at a time, 2D before 3D.
+
+1. **Look first.** `git pull --ff-only`; stop if the folder has unfinished
+   work or its branch isn't the published one. `publish.sh feedback-check`,
+   and "The reports app" above if there's none.
+2. **Confirm:** which games, and that players' reports will be filed for
+   them, with a screenshot, with no GitHub account ("Publishing it", step 2).
+3. **The game's files:** the current `gh-feedback.js` and `report.js` in
+   `game/vendor/`; a game with the plumbing in its own code moved to
+   `report.js` ("The component"). On the element: `endpoint`,
+   `send-screenshot`, `labels="player-report"`, `voice`, and `gamepad` when
+   the game has controller support. With a controller: it follows the one in
+   use (gamepad.md), and holding Create reports, with Create's own action on
+   release ("Connecting it to the game"); its controls list says so. The
+   README's line loses "(you'll need a GitHub account)". No other
+   control changes. Take out a `Feedback server: off` line.
+4. **The server:** `publish.sh feedback-server <owner>/<repo>`, one game at a
+   time (two at once can lose one).
+5. **Check it,** on the local copy, served as in the play-test:
+
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/scripts/feedback-check.cjs" http://127.0.0.1:8123/ design/screenshots/report
+   ```
+
+   It opens the form, sends a report to a stand-in (nothing is filed), and,
+   with controller support, tries a controller listed twice and holding
+   Create. It ends in `PASS`; look at the pictures it saved. A game whose debug
+   hook has no `screen` or `scene` needs `--ready "<js>"`, true once its
+   title is up. When Create has
+   its own action, check by hand too that a tap still does it and a hold
+   doesn't. When the plumbing moved to `report.js`, also check "Report a
+   bug" in the menus, and that the picture shows the game, not the menu.
+6. **Put it online:** the check before committing (publish.md, step 3, item
+   9), commit, push, and wait for that commit's deploy (step 4.4). Then the
+   live page has `endpoint=`.
+7. **Tell them** what's switched over, and how to see the new version of a
+   game that works offline (publish.md, step 6).
 
 ## Play-testing it
 
@@ -356,8 +426,10 @@ server, or the app: other games use them.
    with the pretend speech-to-text (step 7) set up, hold button 3, send it
    words, let go: they're in the description. Button 9 sends it (stub the
    request, as in step 4), and button 1 closes the form, the game still
-   paused and unmoved. With `padButton: 8`, mid-level: hold button 8 for
-   2.5 s: the form opens over the paused game; 1 s isn't enough.
+   paused and unmoved. Mid-level, hold button 8 for 1.3 s: the form
+   opens over the paused game. A tap of 0.3 s doesn't open it, and, if the
+   game uses that button, does the game's own action, which the hold never
+   does.
 4. Submit (link mode): the link in `__opened` starts
    `https://github.com/test/test/issues/new?`, and its `description` holds
    the details (game, address, state, errors). The form says the screenshot

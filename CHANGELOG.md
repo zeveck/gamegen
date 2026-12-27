@@ -4,6 +4,30 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.27.2
+
+- "Report a bug" with a controller: holding Create (View on Xbox, − on
+  Nintendo) for a second opens it from anywhere, in every game with a
+  controller and the report form, even if the game is stuck or never
+  started. A game's own use of that button (often sound) now happens as
+  it's let go.
+- Controllers: games follow the one you're using. Some computers list one
+  controller twice, and a game reading the first never saw a press.
+- Reports: a title left empty is taken from what the player said or typed,
+  and the form loads in older versions of Safari again (gh-feedback
+  2026.12.27).
+- `--feedback-server` on a game that's already online switches it over
+  quickly, without a full publish; `--feedback-server all` does all your
+  games.
+- Setting up the reports app is simpler: GitHub shows you a code, and you
+  paste it back. (It needed your browser to reach a page on your computer,
+  which often didn't work.) An app made by hand works too.
+- The reports app's details are kept in one place on your computer, where
+  every game finds them, and your Cloudflare keys can be too. Publishing
+  another game no longer needs the app's key at all.
+- After an update, gamegen says how to see the new version: open the game,
+  close it (every tab), and open it again, or pick "Update ready: Restart".
+
 ## v2026.12.27
 
 - The arcade: leaving full screen during a game (F11) and choosing Keep

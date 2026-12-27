@@ -52,6 +52,10 @@ would leave another action with nothing, and names keys ("Space", "Z",
 - The "Report a bug" shortcut (feedback.md) isn't an action and can't be
   bound. Nor can M (mute) or the F-keys (the browser's), unless the game's
   own defaults use one.
+- With "Report a bug" in the game, Create (button 8) can only be given to an
+  action that happens on a press, and it happens as the button is let go:
+  holding it opens the report (feedback.md), so it's never offered for
+  something held down, such as run or block.
 
 Touch controls aren't remapped.
 

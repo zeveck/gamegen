@@ -494,7 +494,7 @@ case "$*" in "secret set"*) printf '%s=%s\\n' "$3" "$(cat)" >> "${join(dir, 'gh.
 
 test('online publish: checks its own key read-only, and never prints it', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gamegen-online-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
-  assert.match(online(dir, ['online-check']).stdout, /CLOUDFLARE_WORKERS_TOKEN isn't set in \.env \(README\.md, "Online play"/);
+  assert.match(online(dir, ['online-check']).stdout, /CLOUDFLARE_WORKERS_TOKEN isn't set in \.env, or in ~\/\.config\/gamegen\/env \(README\.md, "Online play"/);
   writeFileSync(join(dir, '.env'), `CLOUDFLARE_WORKERS_TOKEN=WRONG\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
   assert.match(online(dir, ['online-check']).stdout, /the token was refused/);
   writeFileSync(join(dir, '.env'), `CLOUDFLARE_API_TOKEN=PAGESTOKEN\nCLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);

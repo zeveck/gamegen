@@ -72,7 +72,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--controls` | Let players change which keys and buttons do what |
 | `--saves [number\|many]` | Several saved games side by side, with a Load screen (default: 3) |
 | `--feedback [on\|hidden\|off]` | A "Report a bug" button that turns players' reports into GitHub issues |
-| `--feedback-server [off]` | Players' reports filed by the game itself, with no GitHub account needed (on once your reports app is made) |
+| `--feedback-server [all or off]` | Players' reports filed by the game itself, with no GitHub account needed (on once your reports app is made) |
 | `--online` | A live vs mode: play against a friend over the internet, by room code or link |
 | `--rounds <1 to 4>` | Rounds of design review (default: 2) |
 | `--no-confirm` | Don't stop to ask for approvals (publishing, a finish or remake plan) |
@@ -228,8 +228,8 @@ any errors. A screenshot of the moment is copied, ready to paste. Then
 ```
 
 **With a controller** (`--gamepad`), the whole report works without a
-keyboard: pick it from the pause menu (or hold Select for 2 seconds, if the
-game doesn't use Select), hold Y (△) and say what went wrong, then press
+keyboard: pick it from the pause menu (or hold Create, View on Xbox, for
+a second, from anywhere), hold Y (△) and say what went wrong, then press
 Start to send it.
 
 **Ctrl+Shift+F** (Ctrl on a Mac too) opens the report from anywhere, even
@@ -252,16 +252,18 @@ new tab.
 /gamegen --feedback-server
 ```
 
-The first time, gamegen makes your **reports app** with you, in one click:
-you name it, open the link it gives you, press **Create GitHub App** on
-GitHub, then **Install** it on all your repositories (or just your games).
+The first time, gamegen makes your **reports app** with you: you name it, open
+the link it gives you, press **Create GitHub App** on GitHub, paste back the
+code you're shown, then **Install** it on all your repositories (or just your
+games).
 It can only open and label issues. Reports show as filed by
 the app (under its short name, like "synaptic-noise-bug-reports [bot]"). After that it's on for every game with "Report a bug"
 you publish, through one small server in your Cloudflare account (free)
 that all your games share, using the Cloudflare key online play uses.
 
-`--feedback-server off` keeps a game on GitHub links. Run
-`/gamegen --publish` to switch a published game over.
+On a game that's already online, `/gamegen --feedback-server` switches it over
+quickly, without a full publish, and `--feedback-server all` does all your
+games beside it. `--feedback-server off` keeps a game on GitHub links.
 
 ## --style
 

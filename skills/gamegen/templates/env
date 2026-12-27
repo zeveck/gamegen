@@ -59,6 +59,6 @@ MESHY_API_KEY=
 # CLOUDFLARE_WORKERS_TOKEN=
 
 # Optional: "Report a bug" files players' reports itself, so they need no
-# GitHub account (/gamegen --feedback-server). gamegen adds the reports app's
-# three lines here itself when you make it (FEEDBACK_APP_ID, FEEDBACK_APP_SLUG,
-# FEEDBACK_APP_KEY); it uses the Cloudflare Workers token above too.
+# GitHub account (/gamegen --feedback-server). gamegen makes your reports
+# app with you and keeps its details in ~/.config/gamegen/env, for every game;
+# it uses the Cloudflare Workers token above too (which can live there as well).

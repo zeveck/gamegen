@@ -34,32 +34,30 @@
     fb.open?.();
   }, true);
 
-  // Holding the controller's padButton (Select/Back, when the game doesn't use
-  // it) for 2 seconds opens the report too: from anywhere, even mid-level. Read
-  // here, in its own loop, so it works however the game is doing.
-  let padLoop = false, heldSince = 0;
-  function watchPad() {
-    if (padLoop || typeof navigator === 'undefined' || !navigator.getGamepads) return;
-    padLoop = true;
-    const tick = (now) => {
-      requestAnimationFrame(tick);
-      const b = hooks.padButton;
-      if (typeof b !== 'number') return;
-      let held = false;
-      try { held = Array.from(navigator.getGamepads() || []).some((p) => p?.buttons?.[b]?.pressed); } catch {}
-      const fb = form();
-      if (!held) { heldSince = 0; return; }
-      // -1: it's opened (or was held while open): nothing more until it's let go.
-      if (heldSince === -1 || !fb?.getAttribute('repo')) return;
-      if (fb.isOpen) { heldSince = -1; return; }
-      if (!heldSince) { heldSince = now; return; }
-      if (now - heldSince < 2000) return;
-      heldSince = -1;
-      call(hooks.pause);
-      fb.open?.();
-    };
-    requestAnimationFrame(tick);
+  // Holding Create (standard button 8: View on Xbox, - on Nintendo) for a
+  // second opens the report too, in a game with controller support (the form's
+  // `gamepad` attribute): from anywhere, even mid-level. Read here, in its own
+  // loop from the page's start, so it works when the game is stuck or never
+  // started. Only standard controllers: on others, 8 may be any button.
+  const HOLD = 1000;
+  let heldSince = 0;
+  function watchPad(now) {
+    requestAnimationFrame(watchPad);
+    const fb = form();
+    if (!fb?.hasAttribute('gamepad')) return;
+    let held = false;
+    try { held = Array.from(navigator.getGamepads() || []).some((p) => p?.mapping === 'standard' && p.buttons[8]?.pressed); } catch {}
+    if (!held) { heldSince = 0; return; }
+    // -1: it's opened (or was held while open): nothing more until it's let go.
+    if (heldSince === -1 || !fb.getAttribute('repo')) return;
+    if (fb.isOpen) { heldSince = -1; return; }
+    if (!heldSince) { heldSince = now; return; }
+    if (now - heldSince < HOLD) return;
+    heldSince = -1;
+    call(hooks.pause);
+    fb.open?.();
   }
+  if (typeof navigator !== 'undefined' && navigator.getGamepads) requestAnimationFrame(watchPad);
 
   let wired = false;
   function wire() {
@@ -70,12 +68,13 @@
     fb.getContext = () => {
       const s = call(hooks.state) ?? {};
       return {
-        game: flat(hooks.game),
+        game: flat(hooks.game || document.title),
         address: location.origin + location.pathname,
         updated: document.lastModified,
         build: window.desktop ? `desktop app (${window.desktop.platform})` : 'web',
         browser: navigator.userAgent,
-        screen: `${innerWidth}x${innerHeight} @${devicePixelRatio}x`,
+        // No @: "@2x" is somebody's GitHub name.
+        screen: `${innerWidth}x${innerHeight}, ${devicePixelRatio}x`,
         input: flat(s.input),
         state: flat(JSON.stringify(s)),
         errors: errors.join(' | ') || 'none',
@@ -92,16 +91,17 @@
     document.head.append(css);
   }
 
+  // Without waiting for the game: a report from one that never started still
+  // has its details and errors.
+  addEventListener('DOMContentLoaded', () => wire(), { once: true });
+
   window.gameReport = {
     // game: its name; key: its save-key prefix; visibility: 'on' or 'hidden';
-    // letter: the shortcut's letter if not F; padButton: the controller button
-    // (standard numbering, 8 for Select/Back) whose 2-second hold opens it, only
-    // one the game doesn't use; state(): the debug hook's state;
+    // letter: the shortcut's letter if not F; state(): the debug hook's state;
     // pause(): pause the usual way (taking the snapshot); grab(): a Promise of
     // the play canvas as a PNG Blob; releaseAll(): let go of held input.
     setup(o = {}) {
       Object.assign(hooks, o);
-      if (typeof hooks.padButton === 'number') watchPad();
       const key = `${hooks.key || 'game'}-feedback`;
       const q = new URLSearchParams(location.search);
       if (q.has('feedback')) {
@@ -111,9 +111,6 @@
         } catch {}
       }
       hooks.remembered = () => stored(key) === '1';
-      if (wired) return;
-      // The game may start before the <gh-feedback> element is in the page.
-      if (!form()) { addEventListener('DOMContentLoaded', () => wire(), { once: true }); return; }
       wire();
     },
     // Whether the menus show "Report a bug": call it each time they draw.

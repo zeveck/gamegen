@@ -930,7 +930,7 @@ test('--bugcheck reports what clears the bar, and changes nothing until asked', 
 // report.js in a stand-in page: the plumbing feedback.md relies on.
 function reportPage({ search = '', repo = 'test/test', desktop, attrs = {} } = {}) {
   const listeners = {}, store = new Map(), opened = [];
-  const frames = [], pads = [{ buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }];
+  const frames = [], pads = [0, 1].map((index) => ({ index, mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }));
   let clock = 1000;
   // Run the animation frames for ms milliseconds, 16 ms apart.
   const run = (ms) => { for (let t = 0; t < ms; t += 16) { clock += 16; frames.splice(0).forEach((f) => f(clock)); } };
@@ -961,29 +961,75 @@ function reportPage({ search = '', repo = 'test/test', desktop, attrs = {} } = {
   return { win, form, store, opened, key, fire, api: win.gameReport, pads, run };
 }
 
-test('report.js: holding the game\'s free controller button for 2 seconds opens the report', () => {
-  const r = reportPage();
+test('report.js: holding Create for a second opens the report, even if the game never started', () => {
+  const pad = { gamepad: '' };
+  const r = reportPage({ attrs: pad });
   let paused = 0;
-  r.api.setup({ key: 'tg', padButton: 8, pause: () => paused++ });
-  const select = r.pads[0].buttons[8];
-  select.pressed = true; r.run(1500); select.pressed = false; r.run(100);
-  assert.deepEqual(r.opened, [], 'a short hold does nothing');
-  select.pressed = true; r.run(2100);
-  assert.deepEqual(r.opened, ['open']); assert.equal(paused, 1);
+  r.api.setup({ key: 'tg', pause: () => paused++ });
+  const create = r.pads[1].buttons[8];
+  create.pressed = true; r.run(700); create.pressed = false; r.run(100);
+  assert.deepEqual(r.opened, [], 'a tap does nothing');
+  create.pressed = true; r.run(1100);
+  assert.deepEqual(r.opened, ['open'], 'the copy of the controller that never changes is no matter'); assert.equal(paused, 1);
   r.run(3000);
   assert.equal(r.opened.length, 1, 'once per hold');
   r.form.close(); r.run(3000);
   assert.equal(r.opened.length, 1, 'still held after closing: let go first');
-  select.pressed = false; r.run(50); select.pressed = true; r.run(2100);
+  create.pressed = false; r.run(50); create.pressed = true; r.run(1100);
   assert.equal(r.opened.length, 2);
-  // Without padButton, or another button, nothing.
-  const none = reportPage(); none.api.setup({ key: 'tg' });
-  none.pads[0].buttons[8].pressed = true; none.run(3000);
-  assert.deepEqual(none.opened, []);
-  // No repo yet: nothing.
-  const early = reportPage({ repo: '' }); early.api.setup({ key: 'tg', padButton: 8 });
-  early.pads[0].buttons[8].pressed = true; early.run(3000);
-  assert.deepEqual(early.opened, []);
+  // A game that never got as far as setup(): it opens, with the details and errors.
+  const dead = reportPage({ attrs: pad });
+  dead.win.document.title = 'Frog';
+  dead.fire('error', { message: 'x is not defined' });
+  dead.fire('DOMContentLoaded');
+  dead.pads[1].buttons[8].pressed = true; dead.run(1100);
+  assert.deepEqual(dead.opened, ['open']);
+  assert.equal(dead.form.getContext().game, 'Frog');
+  assert.equal(dead.form.getContext().errors, 'x is not defined');
+  // No controller support, no repo yet, or a layout where 8 is some other button: nothing.
+  for (const [opts, mapping] of [[{}, 'standard'], [{ attrs: pad, repo: '' }, 'standard'], [{ attrs: pad }, '']]) {
+    const none = reportPage(opts); none.api.setup({ key: 'tg' });
+    none.pads[1].mapping = mapping; none.pads[1].buttons[8].pressed = true; none.run(3000);
+    assert.deepEqual(none.opened, []);
+  }
+});
+
+test('gamepad.md\'s way to pick the controller follows the one in use, not the first listed', () => {
+  const code = read(`${REFS}/gamepad.md`).match(/```js\n(  \/\/ The controller in use[\s\S]*?)```/)[1];
+  const mk = (index) => ({ index, connected: true, axes: [0, 0], buttons: [{ pressed: false }, { pressed: false }] });
+  const list = [mk(0), mk(1), null, null];
+  const page = { navigator: { getGamepads: () => list } };
+  vm.runInNewContext(`${code}\nglobalThis.pick = activePad;`, page);
+  assert.equal(page.pick().index, 0, 'nothing used yet: the first');
+  list[1].buttons[0].pressed = true;
+  assert.equal(page.pick().index, 1, 'a dead copy in the first place is passed over');
+  list[1].buttons[0].pressed = false;
+  assert.equal(page.pick().index, 1, 'and stays so between presses');
+  list[0].axes[0] = 0.3; page.pick(); list[0].axes[0] = 0.7; page.pick(); list[0].axes[0] = 1;
+  assert.equal(page.pick().index, 0, 'a stick pushed slowly counts');
+  list[0] = null;
+  assert.equal(page.pick().index, 1, 'unplugged: another');
+  list[1] = null;
+  assert.equal(page.pick(), null);
+  // The pretend controller can be listed twice for the play-test.
+  const events = [], p = { navigator: {}, performance, Event: class { constructor(t) { this.type = t; } }, dispatchEvent: (e) => events.push(e.type) };
+  p.window = p;
+  vm.runInNewContext(read('skills/gamegen/scripts/fake-gamepad.js'), p);
+  p.__pad.deadCopy(); p.__pad.connect(); p.__pad.button(0, true);
+  assert.deepEqual(Array.from(p.navigator.getGamepads(), (g) => g && [g.index, g.buttons[0].pressed]), [[0, false], [1, true], null, null]);
+  assert.match(read(`${REFS}/gamepad.md`), /`__pad\.deadCopy\(\)`/);
+});
+
+test('a published game switches to the report server lightly, and is checked first', () => {
+  const ref = read(`${REFS}/feedback.md`);
+  const part = ref.slice(ref.indexOf('### Switching a published game over'), ref.indexOf('## Play-testing it'));
+  assert.match(part, /`--feedback-server all`/);
+  assert.match(part, /no full\s+play-test/);
+  assert.match(part, /scripts\/feedback-check\.cjs/);
+  assert.match(part, /a tap still does it and a hold\s+doesn't/);
+  new vm.Script(read('skills/gamegen/scripts/feedback-check.cjs'), { filename: 'feedback-check.cjs' });
+  assert.match(ref, /\*\*let go\*\*, not as it goes down/, 'Create\'s own action waits for the release');
+  assert.match(read(`${REFS}/publish.md`), /close it \(every tab\),\s+and open it again/);
 });
 
 test('report.js: the Speak button stays on the web and goes in the desktop app', () => {
@@ -1037,7 +1083,7 @@ test('report.js: the shortcut, ?feedback, the snapshot and the details', () => {
   for (let i = 0; i < 7; i++) d.fire('error', { message: `boom\n${i}` });
   const c = d.form.getContext();
   assert.equal(c.input, 'left up');
-  assert.equal(c.screen, '800x600 @2x');
+  assert.equal(c.screen, '800x600, 2x');
   assert.equal(c.errors, 'boom 2 | boom 3 | boom 4 | boom 5 | boom 6');
   assert.ok(Object.values(c).every((v) => !/\n/.test(v)), 'no line breaks');
   d.form.events['gh-feedback:open'](); assert.equal(released, 1);

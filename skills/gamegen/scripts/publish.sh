@@ -100,17 +100,25 @@ set -u
 #                                          app work? Is the app installed? Is
 #                                          the server there? Read-only
 #   publish.sh feedback-app-setup "<name>" [homepage]
-#                                          make the reports app in one click:
-#                                          prints "open: <url>", then saves the
-#                                          app in .env when it's made
-#   publish.sh feedback-app-code <address> the same, from the address GitHub
-#                                          sent them to, if that didn't load
-#   publish.sh feedback-server <owner/name>
+#                                          make the reports app: prints
+#                                          "open: <url>"; GitHub then shows
+#                                          the person a code to copy
+#   publish.sh feedback-app-code <code>    save the app that code is for
+#   publish.sh feedback-app-key <pem file> [app ID]
+#                                          the same, for an app made by hand,
+#                                          or a new key for the one saved
+#   publish.sh feedback-server <owner/name> [--new-key]
 #                                          deploy (or update) the one report
 #                                          server, adding that repo to the
-#                                          ones it files in, store the
-#                                          app's key, and check it answers for
-#                                          that repo; prints its url
+#                                          ones it files in, and check it
+#                                          answers for that repo; prints its
+#                                          url. The app's key is needed only
+#                                          to make the server (it keeps it),
+#                                          or with --new-key to replace it
+#   publish.sh keys-everywhere             copy the Cloudflare and reports
+#                                          app lines of the nearest .env to
+#                                          ~/.config/gamegen/env, where every
+#                                          game on this computer finds them
 
 die() { echo "$1"; exit 1; }
 
@@ -174,20 +182,32 @@ print(target.lower().rstrip("."))
 PY
 }
 
-# A GAMEGEN_ setting from the environment, or else the nearest .env (only
-# that line is read: never the keys).
+# The keys every game on this computer can share: Cloudflare's and the reports
+# app's, for games whose own .env doesn't have them.
+SHARED_ENV="${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}/gamegen/env"
+SHARED_KEYS='CLOUDFLARE_[A-Z_]+|FEEDBACK_APP_(ID|SLUG|KEY)'
+
+env_line() { # name file -> the value on that line (only that line is read)
+  grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" "$2" | tail -1 | tr -d '\r' \
+    | sed -E "s/^[^=]*=[[:space:]]*//; s/^#.*$//; s/[[:space:]]+#.*$//; s/^[\"']//; s/[\"'][[:space:]]*$//"
+}
+
+# A setting from the environment, or else the nearest .env, or else (for the
+# shared keys) the shared file.
 setting() {
   local value="${!1:-}" dir="$PWD"
   if [ -z "$value" ]; then
     while :; do
       if [ -f "$dir/.env" ]; then
-        value="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" "$dir/.env" | tail -1 | tr -d '\r' \
-          | sed -E "s/^[^=]*=[[:space:]]*//; s/[[:space:]]+#.*$//; s/^[\"']//; s/[\"'][[:space:]]*$//")"
+        value="$(env_line "$1" "$dir/.env")"
         break
       fi
       [ "$dir" = "/" ] && break
       dir="$(dirname "$dir")"
     done
+    if [ -z "$value" ] && [ -f "$SHARED_ENV" ] && printf '%s' "$1" | grep -Eqx "$SHARED_KEYS"; then
+      value="$(env_line "$1" "$SHARED_ENV")"
+    fi
   fi
   printf '%s' "$value"
 }
@@ -293,7 +313,7 @@ cf_name() { # a project name Cloudflare takes, or exits
 online_setup() {
   CLOUDFLARE_WORKERS_TOKEN="$(setting CLOUDFLARE_WORKERS_TOKEN)"; CLOUDFLARE_ACCOUNT_ID="$(setting CLOUDFLARE_ACCOUNT_ID)"
   [ -n "$CLOUDFLARE_WORKERS_TOKEN" ] \
-    || die "online: CLOUDFLARE_WORKERS_TOKEN isn't set in .env (README.md, \"Online play\", says how to make it: a Cloudflare API token with Workers Scripts: Edit, for your account)"
+    || die "online: CLOUDFLARE_WORKERS_TOKEN isn't set in .env, or in ~/.config/gamegen/env (README.md, \"Online play\", says how to make it: a Cloudflare API token with Workers Scripts: Edit, for your account)"
   [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
     || die "online: CLOUDFLARE_ACCOUNT_ID isn't set in .env (in the Cloudflare dashboard, press Ctrl+K and choose Copy account ID, or see Workers & Pages > Account Details)"
   case "$CLOUDFLARE_ACCOUNT_ID" in *[!0-9a-fA-F]*)
@@ -331,17 +351,17 @@ online_subdomain() { # prints the account's workers.dev subdomain, or nothing
 }
 
 # The reports app (a GitHub App, made by `feedback-app-setup`): its ID, name and
-# key from .env (FEEDBACK_APP_ID, FEEDBACK_APP_SLUG, FEEDBACK_APP_KEY, the key's
-# PEM in base64), never printed. fb_app sets fb_id, fb_slug and the key file.
+# key from the shared file or .env (FEEDBACK_APP_ID, FEEDBACK_APP_SLUG,
+# FEEDBACK_APP_KEY, the key's PEM in base64), never printed. fb_app sets fb_id, fb_slug and the key file.
 fb_app() {
   fb_id="$(setting FEEDBACK_APP_ID)"; fb_slug="$(setting FEEDBACK_APP_SLUG)"
   local key; key="$(setting FEEDBACK_APP_KEY)"
   [ -n "$fb_id" ] && [ -n "$key" ] || return 1
-  case "$fb_id" in *[!0-9]*) die "feedback: FEEDBACK_APP_ID in .env should be the app's number" ;; esac
+  case "$fb_id" in *[!0-9]*) die "feedback: FEEDBACK_APP_ID should be the app's number" ;; esac
   ( umask 077; printf '%s' "$key" | openssl base64 -d -A > "$cf_tmp/app.pem" 2>/dev/null ) \
-    || die "feedback: FEEDBACK_APP_KEY in .env isn't readable (make the app again: publish.sh feedback-app-setup)"
+    || die "feedback: FEEDBACK_APP_KEY isn't readable (make the app again: publish.sh feedback-app-setup)"
   openssl pkey -in "$cf_tmp/app.pem" -noout 2>/dev/null \
-    || die "feedback: FEEDBACK_APP_KEY in .env isn't a whole key (make the app again: publish.sh feedback-app-setup)"
+    || die "feedback: FEEDBACK_APP_KEY isn't a whole key (make the app again: publish.sh feedback-app-setup)"
   fb_key64="$key"
 }
 
@@ -361,6 +381,30 @@ fb_jwt() {
 fb_gh() {
   ( umask 077; printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\nUser-Agent: gamegen\n' "$(fb_jwt)" > "$cf_tmp/gh-headers" )
   curl -s -o "$cf_tmp/gh.json" -w '%{http_code}' --max-time 30 -H @"$cf_tmp/gh-headers" "${FEEDBACK_GITHUB_API:-https://api.github.com}$1" < /dev/null
+}
+
+FB_REMAKE="make the app again (publish.sh feedback-app-setup) or give it a new key (feedback-app-key), then run publish.sh feedback-server <owner/name> --new-key"
+FB_REFUSED="GitHub refused the reports app's key (deleted, or a new key made?): $FB_REMAKE"
+
+# The one report server, as Cloudflare has it: sets fb_server (none, ours or
+# other), fb_repos (the repos it files in) and fb_haskey (yes when it holds the
+# app's ID and key), or exits.
+fb_server_state() {
+  local code info
+  fb_server=none; fb_repos=""; fb_haskey=no
+  code="$(cf_api GET "/scripts/gamegen-feedback/settings")"
+  case "$code" in 200) ;; 404) return ;; *) online_refused "$code" ;; esac
+  # A reply that can't be read must stop here: taken as "no repos", the next
+  # deploy would drop every game from the server.
+  info="$(python3 - "$cf_tmp/body" 2>/dev/null <<'PY'
+import json, sys
+b = {x["name"]: x for x in json.load(open(sys.argv[1]))["result"]["bindings"]}
+print("ours" if "GAMEGEN_FEEDBACK" in b else "other")
+print("yes" if "GITHUB_APP_ID" in b and "GITHUB_APP_KEY" in b else "no")
+print(b["ALLOWED_REPOS"]["text"] if "ALLOWED_REPOS" in b else "")
+PY
+)" || die "feedback: couldn't read the report server's settings from Cloudflare; nothing was changed (try again)"
+  { read -r fb_server; read -r fb_haskey; read -r fb_repos; } <<< "$info"
 }
 
 cmd="${1:-}"; shift || true
@@ -833,89 +877,129 @@ PY
     code="$(cf_api GET "/scripts")"
     [ "$code" = 200 ] || online_refused "$code"
     echo "online: ok (it can manage Workers in this account)"
-    if ! fb_app; then echo "app: none"; else
+    fb_server_state
+    inserver=no; [ "$fb_server" = ours ] && [ "$fb_haskey" = yes ] && inserver=yes
+    if ! fb_app; then
+      if [ $inserver = yes ]; then echo "app: in the server (its key isn't on this computer, and isn't needed)"; else echo "app: none"; fi
+    else
       code="$(fb_gh /app)"
       case "$code" in
-        200) ;;
-        401) die "feedback: GitHub refused the reports app's key (deleted, or a new key made? make the app again: publish.sh feedback-app-setup)" ;;
+        200)
+          IFS=$'\t' read -r slug name owner perm <<< "$(python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); print("\t".join([a.get("slug",""), a.get("name","").replace("\t"," "), (a.get("owner") or {}).get("login",""), (a.get("permissions") or {}).get("issues","")]))' "$cf_tmp/gh.json")"
+          echo "app: $slug ($name, on $owner's account)"
+          [ "$perm" = write ] || echo "permission: the app can't write issues (in its settings, give it Issues: Read and write)"
+          code="$(fb_gh /app/installations)"
+          n="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$cf_tmp/gh.json" 2>/dev/null || echo 0)"
+          if [ "$code" = 200 ] && [ "${n:-0}" -gt 0 ]; then echo "installed: yes"; else echo "installed: no (https://github.com/apps/$slug/installations/new)"; fi ;;
+        401|404)   # a replaced key, or an app that's been deleted
+          [ $inserver = yes ] || die "feedback: $FB_REFUSED"
+          echo "app: in the server (GitHub refuses the older key on this computer; that's fine if the app got a new one elsewhere. If players' reports fail too: $FB_REMAKE)" ;;
         000) die "feedback: couldn't reach api.github.com" ;;
         *) die "feedback: GitHub answered HTTP $code for the reports app" ;;
       esac
-      IFS=$'\t' read -r slug name owner perm <<< "$(python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); print("\t".join([a.get("slug",""), a.get("name","").replace("\t"," "), (a.get("owner") or {}).get("login",""), (a.get("permissions") or {}).get("issues","")]))' "$cf_tmp/gh.json")"
-      echo "app: $slug ($name, on $owner's account)"
-      [ "$perm" = write ] || echo "permission: the app can't write issues (in its settings, give it Issues: Read and write)"
-      code="$(fb_gh /app/installations)"
-      n="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$cf_tmp/gh.json" 2>/dev/null || echo 0)"
-      if [ "$code" = 200 ] && [ "${n:-0}" -gt 0 ]; then echo "installed: yes"; else echo "installed: no (https://github.com/apps/$slug/installations/new)"; fi
     fi
     sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
     echo "subdomain: ${sub:-none}"
-    # The one report server: there already (gamegen's), not yet, or someone else's.
-    code="$(cf_api GET "/scripts/gamegen-feedback/settings")"
-    case "$code" in
-      200) if grep -q '"GAMEGEN_FEEDBACK"' "$cf_tmp/body"; then echo "server: set up"; else echo "server: taken (a Worker called gamegen-feedback that isn't gamegen's)"; fi ;;
-      404) echo "server: not yet" ;;
-      *) online_refused "$code" ;;
+    case "$fb_server" in
+      ours) echo "server: set up"; echo "repos: $fb_repos" ;;
+      other) echo "server: taken (a Worker called gamegen-feedback that isn't gamegen's)" ;;
+      none) echo "server: not yet" ;;
     esac
     ;;
 
   feedback-app-setup)
-    # The one-click reports app: prints "open: <url>" at once, then waits for it to be made.
     [ -n "${1:-}" ] || die "usage: publish.sh feedback-app-setup \"<name>\" [homepage]"
     exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/feedback-app.py" setup "$@"
     ;;
 
   feedback-app-code)
-    [ -n "${1:-}" ] || die "usage: publish.sh feedback-app-code <the address GitHub sent you to>"
+    [ -n "${1:-}" ] || die "usage: publish.sh feedback-app-code <the code GitHub's page showed>"
     exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/feedback-app.py" code "$1"
     ;;
 
+  feedback-app-key)
+    [ -f "${1:-}" ] || die "usage: publish.sh feedback-app-key <the .pem file GitHub gave you> [app ID]"
+    fb_id="${2:-$(setting FEEDBACK_APP_ID)}"
+    case "$fb_id" in ""|*[!0-9]*) die "feedback: which app is it for? Add its App ID, the number at the top of the app's settings page on GitHub" ;; esac
+    cf_tmp="$(mktemp -d)"; trap 'rm -rf "$cf_tmp"' EXIT
+    ( umask 077; cat "$1" > "$cf_tmp/app.pem" )
+    openssl pkey -in "$cf_tmp/app.pem" -noout 2>/dev/null || die "feedback: $1 isn't a private key (GitHub's downloads end in .private-key.pem)"
+    code="$(fb_gh /app)"
+    case "$code" in
+      200) ;;
+      401|404) die "feedback: GitHub says that key isn't app $fb_id's" ;;
+      000) die "feedback: couldn't reach api.github.com" ;;
+      *) die "feedback: GitHub answered HTTP $code for the reports app" ;;
+    esac
+    slug="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["slug"])' "$cf_tmp/gh.json")" || die "feedback: GitHub's answer was missing the app's name"
+    python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/feedback-app.py" save "$fb_id" "$slug" < "$cf_tmp/app.pem"
+    ;;
+
+  keys-everywhere)
+    dir="$PWD"; while [ ! -f "$dir/.env" ] && [ "$dir" != / ]; do dir="$(dirname "$dir")"; done
+    [ -f "$dir/.env" ] || die "keys: no .env here or above"
+    names=""
+    for k in $(grep -Eo "^[[:space:]]*(export[[:space:]]+)?($SHARED_KEYS)[[:space:]]*=" "$dir/.env" | grep -Eo "$SHARED_KEYS" | sort -u); do
+      [ -z "$(env_line "$k" "$dir/.env")" ] || names="$names$k
+"
+    done
+    names="${names%?}"   # its last line break
+    [ -n "$names" ] || die "keys: $dir/.env has none of Cloudflare's or the reports app's"
+    umask 077; mkdir -p "$(dirname "$SHARED_ENV")" && tmp="$(mktemp "$SHARED_ENV.XXXXXX")" || die "keys: couldn't write in $(dirname "$SHARED_ENV")"
+    if [ -f "$SHARED_ENV" ]; then
+      grep -Ev "^[[:space:]]*(export[[:space:]]+)?($(printf '%s' "$names" | paste -sd'|' -))[[:space:]]*=" "$SHARED_ENV" > "$tmp"
+    else
+      printf '%s\n' "# gamegen's keys for every game on this computer (secret: keep this file private)." "# A game's own .env wins over these." > "$tmp"
+    fi
+    for k in $names; do printf '%s=%s\n' "$k" "$(env_line "$k" "$dir/.env")" >> "$tmp"; done
+    mv "$tmp" "$SHARED_ENV" || die "keys: couldn't write $SHARED_ENV"
+    echo "keys: copied $(echo $names) from $dir/.env to $SHARED_ENV"
+    ;;
+
   feedback-server)
-    full="${1:-}"; case "$full" in */*) ;; *) die "usage: publish.sh feedback-server <owner/name>" ;; esac
+    full="${1:-}"; case "$full" in */*) ;; *) die "usage: publish.sh feedback-server <owner/name> [--new-key]" ;; esac
     online_setup
-    fb_app || die "feedback: no reports app yet (publish.sh feedback-app-setup \"<name>\" makes it)"
+    fb_server_state
+    [ "$fb_server" != other ] \
+      || die "feedback: a Worker called gamegen-feedback is already in this Cloudflare account and isn't gamegen's, so it was left alone (rename or delete it in the dashboard, Workers & Pages)"
+    # The server keeps the app's key through every deploy: it's stored only the
+    # first time, or when it's a new one.
+    store=no; [ "$fb_haskey" = yes ] && [ "${2:-}" != --new-key ] || store=yes
+    if fb_app; then haveapp=yes; else
+      haveapp=no
+      [ $store = no ] || [ "$fb_haskey" = no ] || die "feedback: there's no app or key on this computer to give the server (publish.sh feedback-app-setup or feedback-app-key first)"
+      [ $store = no ] || die "feedback: no reports app yet (publish.sh feedback-app-setup \"<name>\" makes it)"
+    fi
     # The app must be installed where the game's repo is (public or private).
+    # Only its key can ask, so without the key here it's the person's to check.
+    if [ $haveapp = yes ]; then
     code="$(fb_gh "/repos/$full/installation")"
     case "$code" in
       200) ;;
       404)
         # An app made on a personal account installs only on that account's repos.
         code="$(fb_gh /app)"
+        if [ "$code" != 200 ]; then   # an app that's been deleted: as with a refused key
+          [ $store = no ] || die "feedback: $FB_REFUSED"
+          haveapp=no
+        else
         appowner="$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("owner") or {}).get("login",""))' "$cf_tmp/gh.json" 2>/dev/null)"
         if [ -n "$appowner" ] && [ "$(printf '%s' "$appowner" | tr 'A-Z' 'a-z')" != "$(printf '%s' "${full%%/*}" | tr 'A-Z' 'a-z')" ]; then
           die "feedback: the reports app is on $appowner's account, so it can't be installed on ${full%%/*}'s repos: this game stays on GitHub links"
         fi
-        die "feedback: the reports app isn't installed on $full: install it at https://github.com/apps/${fb_slug:-your-app}/installations/new (All repositories, or add this one)" ;;
-      401) die "feedback: GitHub refused the reports app's key (make the app again: publish.sh feedback-app-setup)" ;;
+        die "feedback: the reports app isn't installed on $full: install it at https://github.com/apps/${fb_slug:-your-app}/installations/new (All repositories, or add this one)"
+        fi ;;
+      401) [ $store = no ] || die "feedback: $FB_REFUSED"
+           haveapp=no ;;   # an older key here: the server has its own
       000) die "feedback: couldn't reach api.github.com" ;;
       *) die "feedback: GitHub answered HTTP $code for $full" ;;
     esac
+    fi
     sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
     [ -n "$sub" ] || die "feedback: this account has no workers.dev name yet (publish.sh online-subdomain <name>)"
-    # One server for all the account's games. If it's there, it must be gamegen's
-    # (its GAMEGEN_FEEDBACK setting), and it keeps the repos it already files in.
+    # One server for all the account's games: it keeps the repos it files in.
     name=gamegen-feedback
-    code="$(cf_api GET "/scripts/$name/settings")"
-    repos="$full"
-    case "$code" in
-      200)
-        info="$(python3 - "$cf_tmp/body" <<'PY'
-import json, sys
-try:
-    b = {x.get("name"): x.get("text", "") for x in (json.load(open(sys.argv[1])).get("result") or {}).get("bindings") or []}
-except Exception:
-    b = {}
-# One line: "ours <repos>" or "other" (the repos may be empty).
-print("ours " + (b.get("ALLOWED_REPOS") or "") if "GAMEGEN_FEEDBACK" in b else "other")
-PY
-)"
-        case "$info" in "ours "*|ours) ;; *)
-          die "feedback: a Worker called $name is already in this Cloudflare account and isn't gamegen's, so it was left alone (rename or delete it in the dashboard, Workers & Pages)" ;; esac
-        repos="$(printf '%s,%s' "${info#ours}" "$full" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$' | awk '!seen[tolower($0)]++' | paste -sd, -)"
-        ;;
-      404) ;;
-      *) online_refused "$code" ;;
-    esac
+    repos="$(printf '%s,%s' "$fb_repos" "$full" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$' | awk '!seen[tolower($0)]++' | paste -sd, -)"
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     dir="$cf_tmp/server"; mkdir -p "$dir"
     cp "$here/templates/feedback/worker.js" "$dir/worker.js"
@@ -932,12 +1016,14 @@ PY
       ${FEEDBACK_WRANGLER:-npx --yes wrangler@4.176.0} "$@"); }
     wr deploy > "$cf_tmp/deploy.log" 2>&1 \
       || { tail -5 "$cf_tmp/deploy.log"; die "feedback: the deploy failed (above: Cloudflare's words)"; }
-    printf '%s' "$fb_id" | wr secret put GITHUB_APP_ID > "$cf_tmp/secret.log" 2>&1 \
-      && printf '%s' "$fb_key64" | wr secret put GITHUB_APP_KEY >> "$cf_tmp/secret.log" 2>&1 \
-      || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the app's key in the server"; }
+    if [ $store = yes ]; then
+      printf '%s' "$fb_id" | wr secret put GITHUB_APP_ID > "$cf_tmp/secret.log" 2>&1 \
+        && printf '%s' "$fb_key64" | wr secret put GITHUB_APP_KEY >> "$cf_tmp/secret.log" 2>&1 \
+        || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the app's key in the server"; }
+    fi
     url="${FEEDBACK_URL:-https://$name.$sub.workers.dev/feedback}"
-    # An empty report for this repo: "Title is required" (400) means it's up,
-    # has the app's key and takes this repo, and files nothing.
+    # An empty report for this repo: "Title is required" (400) means it's up and
+    # takes this repo, and files nothing. (It doesn't try the app's key.)
     body="$(python3 -c 'import json,sys; print(json.dumps({"repo": sys.argv[1]}))' "$full")"
     n=0
     while :; do
@@ -950,10 +1036,11 @@ PY
       [ "$code" = 429 ] && sleep "${FEEDBACK_PAUSE:-12}"
       sleep "${FEEDBACK_PAUSE:-5}"
     done
-    echo "app: ${fb_slug:-$fb_id}"
+    if [ $haveapp = yes ]; then echo "app: ${fb_slug:-$fb_id}"
+    else echo "app: in the server (its working key isn't on this computer, so this couldn't check it's installed on $full: it must be, or on all repositories)"; fi
     echo "repos: $repos"
     echo "url: $url"
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <address> | feedback-server <owner/name>" ;;
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <code> | feedback-app-key <pem file> [app ID] | feedback-server <owner/name> [--new-key] | keys-everywhere" ;;
 esac

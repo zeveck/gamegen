@@ -12,10 +12,11 @@
 try {
   const { manifest, state } = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   if (!manifest || !/^[0-9a-f]{32}$/.test(state)) throw new Error();
-  // Only an app gamegen describes: it sends the code back to this computer, and
-  // asks for issues and nothing else, so a link someone else made can't misuse it.
+  // Only an app gamegen describes: GitHub sends the code to the page that shows it
+  // here (or, from older gamegens, to this computer), and it asks for issues and
+  // nothing else, so a link someone else made can't misuse it.
   const perms = JSON.stringify(manifest.default_permissions);
-  if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/done$/.test(manifest.redirect_url || '') ||
+  if (!/^(https:\/\/gamegen\.synapticnoise\.com\/reports-app-code\.html|http:\/\/127\.0\.0\.1:\d{2,5}\/done)$/.test(manifest.redirect_url || '') ||
       perms !== '{"issues":"write","metadata":"read"}' || manifest.public !== false ||
       (manifest.hook_attributes && manifest.hook_attributes.active !== false)) throw new Error();
   document.getElementById('say').textContent = 'Taking you to GitHub to make "' + manifest.name +

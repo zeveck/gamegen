@@ -24,8 +24,10 @@ web games and stop.
 Change nothing until the person confirms in step 2. **A game with online
 play** (`Online: yes` in `design/STATUS.md`) also puts its server online:
 follow "Publishing it" in online.md alongside these steps, on either host.
-**A game with "Report a bug"** and a reports app (`FEEDBACK_APP_ID` set;
-unless `Feedback server: off`), or with `--feedback-server`, or one whose
+**A game with "Report a bug"** and a reports app (`publish.sh
+feedback-check` says `app:` with anything but `none`; unless `Feedback
+server: off`. With no Cloudflare Workers keys it stops at once: then there's
+no report server, so links, and don't bring it up), or with `--feedback-server`, or one whose
 `<gh-feedback>` has an `endpoint`,
 follows "Publishing it" under "Filing reports from the game" in
 feedback.md the same way: its checks before the confirmation, its sentence
@@ -439,7 +441,10 @@ anyone else leads them to a GitHub page they can't open); for a game with
 and anything still pending (DNS to add, HTTPS still switching on and the
 gallery waiting for it, the repo's preview image), with exactly what to do,
 and that updating later is just `/gamegen --change …` and then
-`/gamegen --publish`. End with what they'd need to list it anywhere else by hand:
+`/gamegen --publish`. On an update of a game that works offline (it has a
+`sw.js`), say: "To see the new version, open the game, close it (every tab),
+and open it again: the first time still shows the copy your browser kept. Or
+pick 'Update ready: Restart' if it offers that." End with what they'd need to list it anywhere else by hand:
 
 > **To list it elsewhere:** link https://…, title "…", description "…",
 > picture https://…/social-card.jpg (1200×630).

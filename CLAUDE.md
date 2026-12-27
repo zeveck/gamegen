@@ -57,8 +57,11 @@ audiogen plugins for art and sound, and meshgen for 3D games.
   in `templates/feedback/SOURCE`. To update it: copy the new release, change
   the version in `SOURCE`, and run the tests. Beside it, `report.js` is
   gamegen's own: the plumbing that connects the form to a game (the shortcut,
-  the screenshot, the details), copied into each game unchanged. `--gamepad`
-  is in references/gamepad.md.
+  the screenshot, the details, holding Create), copied into each game unchanged.
+  `scripts/feedback-check.cjs` checks a game's form against a stand-in server.
+  The reports app's setup sends people through `docs/reports-app.html` and
+  `docs/reports-app-code.html`; older gamegens still use the first, so keep
+  what it accepts. `--gamepad` is in references/gamepad.md.
 - `templates/online/`: `netplay.js` and `worker.js` are copied into each
   `--online` game unchanged, and publishing replaces older copies, both
   together. `released.txt` lists every released copy's checksum: add the new

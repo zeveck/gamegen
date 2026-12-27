@@ -135,7 +135,7 @@ value) is the game description. Flags and defaults:
 | `--controls` | players can change which keys (and buttons) do what, on a Controls screen (`references/controls.md`) | off |
 | `--saves` | save slots with a Load screen: a number (2 to 20), or `many` (`infinite`) for no limit (`references/saves.md`) | off: one save (`3` alone) |
 | `--feedback` | `on`, `hidden` or `off`: a "Report a bug" button that files GitHub issues (`references/feedback.md`) | off (`on` alone) |
-| `--feedback-server` | with `--feedback`: the game files players' reports itself, through a small Cloudflare server and your reports app (made in one click the first time), so they need no GitHub account; `off` for GitHub links (`references/feedback.md`) | on once the reports app is made (`FEEDBACK_APP_ID` in `.env`) |
+| `--feedback-server` | with `--feedback`: the game files players' reports itself, through a small Cloudflare server and your reports app (made with you the first time), so they need no GitHub account; alone on a published game, a quick switch-over, or `all` for all their games; `off` for GitHub links (`references/feedback.md`) | on once the reports app is made |
 | `--online` | a live vs mode with a friend, by room code or link, on a Cloudflare server: fast games for two, fighting games first (`references/online.md`) | off |
 | `--style` | a description, or a URL (a game, store page, screenshot, video); repeatable | a look that suits the idea |
 | `--target` | `web`, or an engine or language (`godot`, `unity`, `unreal`, `pygame`, `love2d`…) | `web` |
@@ -259,7 +259,8 @@ with `--saves`. With
 `--feedback` (for web games and web exports only, not engine targets),
 read `references/feedback.md` when you write the design: the design places
 the button, and the shortcut's letter if it isn't F (`--feedback-server`
-is set up when publishing, in the same file). Any of these alone
+is set up when publishing, and alone on a published game is a light switch-over,
+both in the same file). Any of these alone
 on a finished game is a change: add it (or, for `--feedback hidden` or
 `off`, switch it) as change.md says.
 

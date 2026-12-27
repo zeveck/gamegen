@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Your code for gamegen</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width">
+<body style="font:16px system-ui;max-width:36em;margin:3em auto;padding:0 1em">
+<h1 id="head">One more step: paste this into gamegen</h1>
+<p id="say">Your reports app is made. Copy this code, and paste it where you're talking to gamegen. It works once, for an hour, and only finishes setting up this app.</p>
+<p id="box"><input id="code" readonly aria-label="Your code" style="font:14px monospace;width:100%;box-sizing:border-box;padding:.6em">
+<button id="copy" style="margin-top:.6em;font-size:1em;padding:.4em 1em">Copy</button></p>
+<script>
+// GitHub sends people here once their app is made, with a one-time code in the
+// address. It's shown to be copied, and taken out of the address bar.
+const q = new URLSearchParams(location.search), code = q.get('code') || '', state = q.get('state') || '';
+if (/^[A-Za-z0-9_-]{8,100}$/.test(code) && /^[0-9a-f]{32}$/.test(state)) {
+  const box = document.getElementById('code'), copy = document.getElementById('copy');
+  box.value = 'code=' + code + '&state=' + state;
+  box.onfocus = () => box.select();
+  copy.onclick = async () => {
+    box.select();
+    try { await navigator.clipboard.writeText(box.value); copy.textContent = 'Copied'; }
+    catch { copy.textContent = 'Press Ctrl+C (Cmd+C on a Mac)'; }
+  };
+  history.replaceState(null, '', location.pathname);
+} else {
+  document.getElementById('head').textContent = 'No code here';
+  document.getElementById('say').textContent = 'GitHub shows a code on this page when you make a reports app with gamegen. Start again from gamegen.';
+  document.getElementById('box').hidden = true;
+}
+</script>

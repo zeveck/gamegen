@@ -53,10 +53,30 @@ Add the controller to the input layer that already turns keys and touches
 into game actions (see "Input" in web-target.md), so the game code still only
 asks "is jump pressed?".
 
-- **Read it every update.** Call `navigator.getGamepads()` each update and
-  use the first connected controller. Don't keep the `Gamepad` object
-  between updates: some browsers give a fresh copy each time, and a kept one
-  never changes.
+- **Read it every update,** and follow the controller in use, not the first
+  in the list. Some computers list one controller twice (Chrome on Windows,
+  with a wired DualSense), and only one of the two ever changes: a game that
+  reads the first never sees a press. So pick with this, each update, and
+  read everything from the pad it returns:
+
+  ```js
+  // The controller in use: the last one with a button down or a stick moved.
+  let padIndex = null;
+  const lastAxes = {};
+  function activePad() {
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected); } catch { /* not allowed here */ }
+    // A stick counts when it moves, not where it rests (one can rest off-center).
+    const used = pads.find((p) => p.buttons.some((b) => b.pressed)
+      || p.axes.some((a, i) => Math.abs(a - (lastAxes[p.index]?.[i] ?? a)) > 0.5));
+    for (const p of pads) if (!lastAxes[p.index] || p === used) lastAxes[p.index] = [...p.axes];
+    if (used) padIndex = used.index;
+    return pads.find((p) => p.index === padIndex) || pads[0] || null;
+  }
+  ```
+
+  Don't keep the `Gamepad` object between updates: some browsers give a
+  fresh copy each time, and a kept one never changes.
 - **Edges, like keys.** Compare each button with the last update to get
   "just pressed" and "just released", exactly as the keyboard does.
 - **Dead zone.** Ignore the stick within 0.25 of the center (measure the
@@ -98,8 +118,7 @@ asks "is jump pressed?".
   `pad.vibrationActuator?.playEffect('dual-rumble', { duration: 120, strongMagnitude: 0.6, weakMagnitude: 0.3 })`,
   inside `try`. A "Vibration" toggle in settings, remembered with the other
   settings. Never rumble constantly.
-- **Two controllers** are only for games designed for two players; otherwise
-  the first connected one plays.
+- **Two controllers** are only for games designed for two players; otherwise whichever is in use plays.
 - **The debug hook** reports the last input used: add
   `input: 'keyboard' | 'touch' | 'gamepad'` and the controller `id` to
   `__game.state()`.
@@ -111,7 +130,9 @@ There's no controller in the play-test's browser, so give it a pretend one,
 `navigator.getGamepads` with a controller the test can press. Load it before
 the game and reload, then press with `eval` (`__pad.connect(id?)`,
 `__pad.disconnect()`, `__pad.button(i, down)`, `__pad.stick(x, y)`,
-`__pad.rightStick(x, y)`):
+`__pad.rightStick(x, y)`, and
+`__pad.deadCopy()` before connecting, to list it twice, the first a copy
+that never changes):
 
 ```bash
 playwright-cli -s=desktop run-code "async page => { await page.addInitScript({ path: '${CLAUDE_SKILL_DIR}/scripts/fake-gamepad.js' }); await page.reload(); }"
@@ -141,6 +162,8 @@ play-test:
    phone" and no "Made for a computer", and the game plays. A touch brings
    the touch controls back (in a game that has them).
 4. **Unplugged:** `__pad.disconnect()` mid-level pauses the game and says so.
+   **Listed twice:** reload, `__pad.deadCopy()`, connect, and play a little:
+   presses and the stick still work.
 5. **Recorded solutions** keep working by keyboard; also replay the first
    level's solution with the pretend controller, translated from its keys.
 
