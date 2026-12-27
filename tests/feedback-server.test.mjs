@@ -76,7 +76,7 @@ const APP_ENV = (extra = '') => `CLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_AC
 
 // publish.sh's feedback commands, against pretend services. github: what the
 // pretend GitHub answers (installed repos, the app's permission, a refused key).
-function feedback(dir, args, { github = {}, deployFails = false, answer = 400, server = null } = {}) {
+function feedback(dir, args, { github = {}, deployFails = false, answer = 200, says = { ready: true }, server = null } = {}) {
   // server: null (none yet), { ours: true, repos: '…' }, or { ours: false }.
   const bin = join(dir, '.stub-bin');
   mkdirSync(bin, { recursive: true });
@@ -116,7 +116,8 @@ if (url.startsWith('https://api.github.com/')) {
   return send(404, {});
 }
 if (url.includes('.workers.dev/')) {
-  fs.writeFileSync(out, JSON.stringify({ error: 'Title is required' }));
+  fs.appendFileSync(${JSON.stringify(log)}, a[a.indexOf('--data') + 1] + '\\n');
+  fs.writeFileSync(out, JSON.stringify(${JSON.stringify(says)}));
   return process.stdout.write(${JSON.stringify(String(answer))});
 }
 const path = url.replace('https://api.cloudflare.com/client/v4/accounts/${ACCT}/workers', '');
@@ -172,7 +173,7 @@ test('feedback publish: one server, set up once and kept up to date, signed in a
   const cfg = () => JSON.parse(readFileSync(join(dir, 'deployed.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   // The first game sets it up.
   const r = feedback(dir, ['feedback-server', 'me/frog']);
-  assert.equal(r.stdout, 'app: frog-reports\nrepos: me/frog\nurl: https://gamegen-feedback.zeveck.workers.dev/feedback\n', r.stderr);
+  assert.equal(r.stdout, 'app: frog-reports\nrepos: me/frog\nurl: https://gamegen-feedback.zeveck.workers.dev/feedback\nreports: ready (me/frog)\n', r.stderr);
   assert.match(r.calls, /wrangler deploy\ntoken=WKTOKEN account=0123/);
   assert.match(r.calls, /worker: same/);
   assert.match(r.calls, /wrangler secret put GITHUB_APP_ID\ntoken=WKTOKEN account=\w+\nstdin=4242\n/);
@@ -203,7 +204,7 @@ test('feedback publish: one server, set up once and kept up to date, signed in a
 
   assert.match(feedback(dir, ['feedback-server', 'me/frog'], { deployFails: true }).stdout,
     /A request to the Cloudflare API failed\.\nfeedback: the deploy failed/);
-  assert.match(feedback(dir, ['feedback-server', 'me/frog'], { answer: 500 }).stdout,
+  assert.match(feedback(dir, ['feedback-server', 'me/frog'], { answer: 500, says: {} }).stdout,
     /isn't answering as it should yet \(HTTP 500/);
   assert.match(feedback(dir, ['feedback-server', 'frog']).stdout, /^usage: /);
   writeFileSync(join(dir, '.env'), `CLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
@@ -218,7 +219,7 @@ test('feedback publish: the app\'s key is needed only to make the server, which 
   // Another computer, with only the Cloudflare keys.
   const r = run(noKey, ['feedback-server', 'me/newt'], made);
   assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stdout, /app: in the server \(.*me\/newt/);
+  assert.match(r.stdout, /app: in the server\n[\s\S]*reports: ready \(me\/newt\)\n$/);
   assert.match(r.stdout, /repos: me\/frog,me\/newt\n/);
   assert.match(r.calls, /wrangler deploy/);
   assert.ok(!/secret put/.test(r.calls));
@@ -241,6 +242,36 @@ test('feedback publish: the app\'s key is needed only to make the server, which 
   // Settings that can't be read never become an empty list, which would drop every game.
   const odd = run(noKey, ['feedback-server', 'me/newt'], { garbled: true });
   assert.equal(odd.status, 1); assert.match(odd.stdout, /nothing was changed/); assert.ok(!/wrangler/.test(odd.calls));
+});
+
+test('feedback-ready: asks the server whether it can file in a repo, and says what to do when it can\'t', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-feedback-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), `CLOUDFLARE_WORKERS_TOKEN=WKTOKEN\nCLOUDFLARE_ACCOUNT_ID=${ACCT}\n`);
+  const server = { ours: true, key: true, repos: 'me/frog' };
+  const ask = (says, answer = 200, cmd = 'feedback-ready') => feedback(dir, [cmd, 'me/frog'], { server, says, answer });
+  const yes = ask({ ready: true });
+  assert.equal(yes.stdout, 'reports: ready (me/frog)\n'); assert.equal(yes.status, 0);
+  assert.match(yes.calls, /\{"check": true, "repo": "me\/frog"\}/);
+  assert.ok(!/wrangler/.test(yes.calls), 'read-only');
+  const install = 'https://github.com/apps/frog-reports/installations/new';
+  for (const [says, code, want] of [
+    [{ ready: false, reason: 'not_installed', install, owner: 'Me' }, 200, /reports: no \(me\/frog\): .*isn't installed on this repo: open https:\/\/github\.com\/apps\/frog-reports\/installations\/new .*All repositories/],
+    [{ ready: false, reason: 'not_installed', install, owner: 'someone' }, 200, /on someone's account.*stays on GitHub links/],
+    [{ ready: false, reason: 'suspended' }, 200, /suspended.*Unsuspend/],
+    [{ ready: false, reason: 'issues_off' }, 200, /turn on Issues at https:\/\/github\.com\/me\/frog\/settings/],
+    [{ ready: false, reason: 'archived' }, 200, /archived/],
+    [{ ready: false, reason: 'no_permission' }, 200, /Issues to Read and write/],
+    [{ ready: false, reason: 'key_refused' }, 200, /refused the reports app's key: .*--new-key/],
+    [{ error: 'This server doesn\'t file reports for that repository' }, 403, /feedback-server me\/frog adds it/],
+    [{ error: 'Title is required' }, 400, /can't tell .*older one; publish\.sh feedback-server me\/frog updates it/],
+    [{ ready: false, reason: 'github' }, 200, /can't tell .*try again/],
+    [{}, 502, /can't tell .*HTTP 502/],
+  ]) { const r = ask(says, code); assert.match(r.stdout, want); assert.equal(r.status, 1, r.stdout); }
+  // Setting a game up ends with the same answer.
+  const no = ask({ ready: false, reason: 'not_installed', install, owner: 'me' }, 200, 'feedback-server');
+  assert.equal(no.status, 1); assert.match(no.stdout, /url: .*\nreports: no \(me\/frog\): [\s\S]*Then check: publish\.sh feedback-ready me\/frog\n$/);
+  assert.match(feedback(dir, ['feedback-ready', 'me/frog']).stdout, /no report server yet/);
+  assert.match(feedback(dir, ['feedback-ready']).stdout, /^usage: /);
 });
 
 test('the keys every game finds: ~/.config/gamegen/env, when its own .env hasn\'t them', (t) => {

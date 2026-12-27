@@ -115,6 +115,11 @@ set -u
 #                                          url. The app's key is needed only
 #                                          to make the server (it keeps it),
 #                                          or with --new-key to replace it
+#   publish.sh feedback-ready <owner/name> [...]
+#                                          can the report server file in that
+#                                          repo now? Asks it, files nothing:
+#                                          "reports: ready", or "reports: no"
+#                                          with why and what to do
 #   publish.sh keys-everywhere             copy the Cloudflare and reports
 #                                          app lines of the nearest .env to
 #                                          ~/.config/gamegen/env, where every
@@ -405,6 +410,40 @@ print(b["ALLOWED_REPOS"]["text"] if "ALLOWED_REPOS" in b else "")
 PY
 )" || die "feedback: couldn't read the report server's settings from Cloudflare; nothing was changed (try again)"
   { read -r fb_server; read -r fb_haskey; read -r fb_repos; } <<< "$info"
+}
+
+# fb_ask URL REPO: asks the report server whether it could file in REPO, filing
+# nothing. Sets fb_ready: yes, no (with fb_why: what's wrong and what to do),
+# old (a server from before it could answer) or wait (not answering properly yet).
+fb_ask() {
+  local code
+  code="$(curl -s -o "$cf_tmp/answer" -w '%{http_code}' --max-time 20 -X POST -H 'Content-Type: application/json' \
+    --data "$(python3 -c 'import json,sys; print(json.dumps({"check": True, "repo": sys.argv[1]}))' "$2")" "$1" < /dev/null)"
+  fb_code="$code"; fb_why=""
+  { read -r fb_ready; read -r fb_why; } <<< "$(python3 - "$cf_tmp/answer" "$code" "$2" "$FB_REMAKE" 2>/dev/null <<'PY'
+import json, sys
+path, code, repo, remake = sys.argv[1:]
+try: a = json.load(open(path))
+except Exception: a = {}
+if not isinstance(a, dict): a = {}
+why, owner = a.get("reason"), repo.split("/")[0]
+if code == "200" and a.get("ready") is True: print("yes\n")
+elif code == "400" and a.get("error") == "Title is required": print("old\n")
+elif code == "403": print(f"no\nthis repo isn't on the report server's list: publish.sh feedback-server {repo} adds it")
+elif code != "200" or a.get("ready") is not False or why == "github": print("wait\n")
+elif why == "not_installed" and a.get("owner") and a["owner"].lower() != owner.lower():
+    print(f"no\nthe reports app is on {a['owner']}'s account, so it can't be installed on {owner}'s repos: this game stays on GitHub links")
+elif why == "not_installed":
+    print(f"no\nthe reports app isn't installed on this repo: open {a.get('install', 'https://github.com/settings/installations')} , choose {owner}, then All repositories (so new games are covered too) or add this one, and Save")
+elif why == "suspended": print("no\nthe reports app is suspended, so no game's reports arrive: at https://github.com/settings/installations, Configure it, then Unsuspend (at the bottom)")
+elif why == "issues_off": print(f"no\nissues are off in this repo: turn on Issues at https://github.com/{repo}/settings (under Features)")
+elif why == "archived": print(f"no\nthis repo is archived, so it takes no issues: unarchive it at the bottom of https://github.com/{repo}/settings")
+elif why == "no_permission": print(f"no\nthe reports app may not write issues: in its settings (https://github.com/settings/apps), Permissions, set Issues to Read and write, then accept the change at https://github.com/settings/installations")
+elif why == "key_refused": print(f"no\nGitHub refused the reports app's key: {remake}")
+elif why == "not_found": print(f"no\nGitHub can't find this repo: check its name")
+else: print(f"no\n{a.get('error', 'the server says no')}")
+PY
+)"
 }
 
 cmd="${1:-}"; shift || true
@@ -935,6 +974,33 @@ PY
     python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/feedback-app.py" save "$fb_id" "$slug" < "$cf_tmp/app.pem"
     ;;
 
+  feedback-ready)
+    [ $# -gt 0 ] || die "usage: publish.sh feedback-ready <owner/name> [...]"
+    for full in "$@"; do case "$full" in */*) ;; *) die "usage: publish.sh feedback-ready <owner/name> [...]" ;; esac; done
+    online_setup
+    fb_server_state
+    [ "$fb_server" = ours ] || die "reports: no: there's no report server yet (publish.sh feedback-server <owner/name> makes it)"
+    sub="$(online_subdomain)"; case "$sub" in online:*) echo "$sub"; exit 1 ;; esac
+    bad=0
+    for full in "$@"; do
+      n=0
+      while :; do
+        fb_ask "${FEEDBACK_URL:-https://gamegen-feedback.$sub.workers.dev/feedback}" "$full"
+        [ "$fb_ready" = wait ] || break
+        # 429 is the server's own limit (5 a minute): wait it out.
+        n=$((n + 1)); [ "$n" -lt "${FEEDBACK_TRIES:-6}" ] || break
+        sleep "${FEEDBACK_PAUSE:-12}"
+      done
+      case "$fb_ready" in
+        yes) echo "reports: ready ($full)" ;;
+        no) bad=1; echo "reports: no ($full): $fb_why" ;;
+        old) bad=1; echo "reports: can't tell ($full): the report server is an older one; publish.sh feedback-server $full updates it, and checks" ;;
+        *) bad=1; echo "reports: can't tell ($full): the report server or GitHub didn't answer properly (HTTP $fb_code); try again in a few minutes" ;;
+      esac
+    done
+    exit $bad
+    ;;
+
   keys-everywhere)
     dir="$PWD"; while [ ! -f "$dir/.env" ] && [ "$dir" != / ]; do dir="$(dirname "$dir")"; done
     [ -f "$dir/.env" ] || die "keys: no .env here or above"
@@ -1022,25 +1088,27 @@ PY
         || { tail -5 "$cf_tmp/secret.log"; die "feedback: couldn't store the app's key in the server"; }
     fi
     url="${FEEDBACK_URL:-https://$name.$sub.workers.dev/feedback}"
-    # An empty report for this repo: "Title is required" (400) means it's up and
-    # takes this repo, and files nothing. (It doesn't try the app's key.)
-    body="$(python3 -c 'import json,sys; print(json.dumps({"repo": sys.argv[1]}))' "$full")"
+    # Ask it whether it could file in this repo (nothing is filed). Until the new
+    # version, the new repo or the key reaches every Cloudflare location, it may
+    # answer as before: wait, and longer for a 429 (its own limit).
     n=0
     while :; do
-      code="$(curl -s -o "$cf_tmp/answer" -w '%{http_code}' --max-time 15 -X POST \
-        -H 'Content-Type: application/json' --data "$body" "$url" < /dev/null)"
-      [ "$code" = 400 ] && break
-      # 403 (the new repo not reached every Cloudflare location yet) or 429
-      # (these checks hitting its own limit): wait longer.
-      n=$((n + 1)); [ "$n" -ge "${FEEDBACK_TRIES:-12}" ] && die "feedback: the server isn't answering as it should yet (HTTP $code: $(head -c 200 "$cf_tmp/answer"))"
-      [ "$code" = 429 ] && sleep "${FEEDBACK_PAUSE:-12}"
+      fb_ask "$url" "$full"
+      [ "$fb_ready" = yes ] && break
+      case "$fb_ready:$fb_code:$fb_why" in no:200:*"refused the reports app's key"*) ;; no:200:*) break ;; esac
+      n=$((n + 1)); [ "$n" -ge "${FEEDBACK_TRIES:-12}" ] && break
+      [ "$fb_code" = 429 ] && sleep "${FEEDBACK_PAUSE:-12}"
       sleep "${FEEDBACK_PAUSE:-5}"
     done
-    if [ $haveapp = yes ]; then echo "app: ${fb_slug:-$fb_id}"
-    else echo "app: in the server (its working key isn't on this computer, so this couldn't check it's installed on $full: it must be, or on all repositories)"; fi
+    if [ $haveapp = yes ]; then echo "app: ${fb_slug:-$fb_id}"; else echo "app: in the server"; fi
     echo "repos: $repos"
     echo "url: $url"
+    case "$fb_ready" in
+      yes) echo "reports: ready ($full)" ;;
+      no) die "reports: no ($full): $fb_why. Then check: publish.sh feedback-ready $full" ;;
+      *) die "feedback: the server isn't answering as it should yet (HTTP $fb_code: $(head -c 200 "$cf_tmp/answer")). Check again in a few minutes: publish.sh feedback-ready $full" ;;
+    esac
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <code> | feedback-app-key <pem file> [app ID] | feedback-server <owner/name> [--new-key] | keys-everywhere" ;;
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <code> | feedback-app-key <pem file> [app ID] | feedback-ready <owner/name> [...] | feedback-server <owner/name> [--new-key] | keys-everywhere" ;;
 esac

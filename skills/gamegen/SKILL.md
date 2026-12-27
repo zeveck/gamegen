@@ -156,7 +156,7 @@ value) is the game description. Flags and defaults:
 | `--stop-motion` | a stop-motion clay game, with models sculpted by claygen: 3D, or 2D with clay sprites when the request is 2D (`references/stop-motion.md`) | off |
 | `--publish` | put a finished web game online: optionally `cloudflare` (Cloudflare Pages, code still on GitHub) or `github` first, then the address (`example.com`, a full host, `github.io` or `pages.dev`) (`references/publish.md`) | off |
 | `--gallery` | with `--publish`: the GitHub repo of a gallery of their games, or `none` | none |
-| `--arcade` | one page, on the gallery's site, to pick and play their games full screen, even with only a controller: all of them, or the ones named after it, or `controller` or `keyboard` (`references/arcade.md`) | off (every game alone) |
+| `--arcade` | one page, on the gallery's site, to pick and play their games full screen, even with only a controller: all of them, or the ones named after it, or `controller` or `keyboard` (`references/arcade.md`); `none`, with a game: keep it out of the arcade | off (every game alone) |
 | `--making-of` | the README also tells how the game was made; publishing includes `design/` | off |
 | `--package` | `steam`, `windows` or `linux`: desktop apps of a finished web game (`references/package.md`) | off (`steam` alone) |
 | `--bugcheck` | check a finished game for bugs worth fixing; report first, change nothing (`references/bugcheck.md`) | off |
@@ -286,7 +286,9 @@ on a finished game, records it and makes the mp4: follow
 be picked and played: follow `references/arcade.md`, and do nothing else (no
 setup check: nothing is generated). Everything after it is which games to
 have, not a game description. "An arcade game" in a description is only a
-game.
+game. **`--arcade none`** is different: it goes with a game being made,
+changed or published, and keeps that game out of the arcade. Note `Arcade: no`
+in its `design/STATUS.md`, and carry on as usual.
 
 **Checking for bugs.** `--bugcheck` on its own checks a finished game with
 fresh reviewers and reports what's worth fixing: follow

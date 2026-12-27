@@ -226,6 +226,23 @@ the game", above).
 
 ## Filing reports from the game (`--feedback-server`)
 
+**Is it set up?** `publish.sh feedback-ready <owner>/<repo> [...]` asks the
+report server whether it can file in that repo right now, and files nothing
+(it answers 5 a minute: for more repos than that, allow the command 10
+minutes).
+Never leave someone with "it can't tell", and never file a real report to
+find out. Run it whenever they ask, and in the report of every publish of a
+game with a report server say its answer:
+- `reports: ready`: "Bug reports are set up."
+- `reports: no`: it says what's wrong and what to do. Pass that on in plain
+  words, with its link, as something only they can do ("**One thing only you
+  can do:** let your reports app into this game's repo. Open <link>, choose
+  <owner>, pick **All repositories**, so new games are covered too, and
+  Save."), and offer to check again once they have. The game is fine to
+  publish meanwhile: only sending a report fails.
+- `reports: can't tell`: do what it says (update the server, or try again),
+  then ask it again.
+
 With a report server, the form files the report itself: the player presses
 Send and it's an issue in the game's repo, public or private, with the
 screenshot, with no GitHub account and no new tab. It's decided each time
@@ -338,16 +355,19 @@ keys.
 
 **Then, in step 3, item 7:**
 
-3. **The server:** `publish.sh feedback-server <owner>/<repo>`. It checks
+3. **The server:** first, for a new repo, make it now (publish.md, step 4,
+   item 1), since the app can't be found on a repo that isn't there yet. Then
+   `publish.sh feedback-server <owner>/<repo>`. It checks
    the app is installed on the repo (if not, it prints the install link:
    give it to them, and run it again once they have; for a repo of another
    account, such as an organization, it says the game stays on links),
    deploys (or updates) the one server, adding this repo to the ones it files
    in, checks it answers for this repo (without filing anything), and prints
-   `url:`. The app's key is stored only when the server is made. When the key
-   isn't on this computer, it can't check the app is installed on the repo,
-   and says so: unless they chose All repositories, ask them to add it. If it fails, say why (it prints the reason) and offer
-   to publish with links instead.
+   `url:`. The app's key is stored only when the server is made. It ends by
+   asking the server whether it can file in this repo ("Is it set up?",
+   below). `reports: no` after `url:` isn't a failure: use the url and pass on
+   what to do. If it stops with no `url:`, say why (it prints the reason) and
+   offer to publish with links instead.
 4. **Into the game:** `endpoint="<url>"`, `send-screenshot` and
    `labels="player-report"` on the `<gh-feedback>` element (with `repo`, as
    now). The issue form (`bug.yml`) is copied as always.

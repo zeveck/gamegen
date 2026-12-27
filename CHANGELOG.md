@@ -4,6 +4,16 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.27.6
+
+- gamegen can now tell whether a game's bug reports are set up. When you
+  publish, it asks your report server (nothing is filed) and says they're
+  ready, or exactly what to change and where. Ask about any game with a
+  report server, any time.
+- Before publishing a new game, gamegen says when it will join your arcade,
+  so you can say no, and its report says whether it did. `--arcade none`
+  keeps a game out of it.
+
 ## v2026.12.27.5
 
 - "Report a bug" now sends a picture of the whole screen: title screens,

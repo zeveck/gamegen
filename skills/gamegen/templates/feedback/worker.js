@@ -10,6 +10,8 @@
 // One worker for many repos: instead of GITHUB_REPO, set ALLOWED_REPOS to the
 // repos (owner/name, comma-separated) it may file in; each report names its repo
 // (the component sends it), and only those are accepted.
+// To check a repo is set up, POST {"check": true} (with "repo", for ALLOWED_REPOS): it
+// answers {"ready": true}, or false with the reason, and files nothing.
 // Optional: a REPORTS rate-limit binding (see wrangler.toml) caps reports per address.
 // Optional: a SHOTS Durable Object binding (see wrangler.toml) keeps the screenshot a
 // page sends (with send-screenshot) and shows it in the issue, served from /shot/<id>.
@@ -113,7 +115,8 @@ async function appToken(env, repo) {
   if (inst.status === 404) return { error: 'The reporting app isn\'t installed on this repository', status: 404 };
   if (inst.status === 401) return { error: 'The reporting app\'s key was refused', status: 401 };
   if (!inst.ok) return { error: 'GitHub API error', status: 502 };
-  const { id } = await inst.json();
+  const { id, suspended_at } = await inst.json();
+  if (suspended_at) return { error: 'The reporting app is suspended', status: 403, suspended: true };
   const res = await fetch(`https://api.github.com/app/installations/${id}/access_tokens`, { method: 'POST', headers,
     body: JSON.stringify({ repositories: [repo.split('/')[1]], permissions: { issues: 'write', metadata: 'read' } }) });
   if (!res.ok) return { error: res.status === 422 ? 'The reporting app needs the Issues permission' : 'GitHub API error', status: res.status === 422 ? 403 : 502 };
@@ -121,6 +124,38 @@ async function appToken(env, repo) {
   const isPrivate = !!(repositories || [])[0]?.private;
   appTokens.set(repo.toLowerCase(), { token, isPrivate, until: Math.min(Date.parse(expires_at) || 0, Date.now() + 3_600_000) - 300_000 });
   return { token, isPrivate };
+}
+
+/**
+ * Could a report for this repo be filed now? Asks GitHub afresh and files nothing:
+ * { ready: true }, or { ready: false, reason, error } with, when the app needs
+ * installing, install: the page to do it on.
+ */
+async function checkRepo(env, repo) {
+  const no = (reason, error, more = {}) => ({ ready: false, reason, error, ...more });
+  let token = env.GITHUB_TOKEN;
+  if (env.GITHUB_APP_ID && env.GITHUB_APP_KEY) {
+    appTokens.delete(repo.toLowerCase());     // a kept token could outlive the app's access
+    const got = await appToken(env, repo);
+    if (got.status === 404) {
+      const res = await fetch('https://api.github.com/app', { headers: { 'Authorization': `Bearer ${await appJwt(env)}`,
+        'Accept': 'application/vnd.github+json', 'User-Agent': 'gh-feedback-proxy/1.0' } });
+      const app = res.ok ? await res.json() : {};
+      return no('not_installed', got.error, { ...(app.slug && { app: app.slug, install: `https://github.com/apps/${app.slug}/installations/new` }), ...(app.owner?.login && { owner: app.owner.login }) });
+    }
+    if (got.suspended) return no('suspended', got.error);
+    if (got.error) return no({ 401: 'key_refused', 403: 'no_permission' }[got.status] || 'github', got.error);
+    token = got.token;
+  }
+  const res = await fetch(`https://api.github.com/repos/${repo}`, { headers: { 'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github+json', 'User-Agent': 'gh-feedback-proxy/1.0' } });
+  if (res.status === 401) return no('key_refused', 'GitHub refused the token');
+  if (res.status === 404) return no('not_found', 'GitHub can\'t find this repository');
+  if (!res.ok) return no('github', 'GitHub API error');
+  const info = await res.json();
+  if (info.archived) return no('archived', 'This repository is archived, so it takes no issues');
+  if (info.has_issues === false) return no('issues_off', 'Issues are turned off in this repository');
+  return { ready: true };
 }
 
 /** One screenshot, kept in its own Durable Object (SQLite storage). */
@@ -257,6 +292,11 @@ export default {
         return json({ error: 'This server doesn\'t file reports for that repository' }, 403, cors);
     } else {
       repo = normal(env.GITHUB_REPO);
+    }
+
+    // Only asking whether a report could be filed here: answers, and files nothing.
+    if (body.check === true) {
+      try { return json(await checkRepo(env, repo), 200, cors); } catch { return json({ error: 'Failed to reach GitHub API' }, 502, cors); }
     }
 
     if (!body.title || typeof body.title !== 'string' || !body.title.trim().length) return json({ error: 'Title is required' }, 400, cors);

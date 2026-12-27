@@ -13,6 +13,13 @@ setup check, no keys, no cost. The games themselves are never changed.
 | `--arcade controller` | the games that can be played with a controller |
 | `--arcade keyboard` | the games that can be played with a keyboard |
 
+`--arcade none` isn't one of these: it keeps the game being made or published
+out of the arcade (SKILL.md, "The arcade"). Without it, a new game joins an
+arcade of every game (or of its kind) when it's published (publish.md, step
+5). Making the arcade again with `--arcade`, leave out a game whose own
+`design/STATUS.md` says `Arcade: no`, unless they name it, where its files are
+at hand; say so.
+
 One of these at a time. Names and `controller` or `keyboard` together could
 mean several things: ask which.
 

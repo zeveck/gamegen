@@ -90,7 +90,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--trailer` | A trailer for your game: a short video of real play, with its sound and music |
 | `--video <description>` | A short video of real play, as you describe it |
 | `--gallery <repo>` or `none` | With `--publish`: add the game to a gallery of your games |
-| `--arcade [names, controller or keyboard]` | A page where all your published games can be picked and played full screen, even with only a controller |
+| `--arcade [names, controller, keyboard or none]` | A page where all your published games can be picked and played full screen, even with only a controller; `none` keeps a game you're making out of it |
 | `--making-of` | Show in the README how the game was made |
 | `--plans` or `--plans none` | Put this game's plan on your plans page (`GAMEGEN_PLANS`), or leave it off |
 | `--repo public`, `private` or a name | Put a game on GitHub now, before it's finished (no website yet) |
@@ -264,6 +264,11 @@ that all your games share, using the Cloudflare key online play uses.
 On a game that's already online, `/gamegen --feedback-server` switches it over
 quickly, without a full publish, and `--feedback-server all` does all your
 games beside it. `--feedback-server off` keeps a game on GitHub links.
+
+Each time you publish, gamegen asks the server whether it can file reports in
+that game's repo (it sends nothing), and tells you it's ready or exactly what
+to change. Not sure about a game? Ask: "is the bug report set up for this
+game?"
 
 ## --style
 
@@ -591,7 +596,8 @@ It goes at `/arcade` on your gallery's site, with a link to it from the
 gallery (see `/gamegen help gallery` to start one), and gamegen asks before
 it goes online. Games you publish later are added by themselves, unless you
 named the ones you want; run it again to bring it up to date or change which
-games it has.
+games it has. gamegen says so before it publishes a new game, so you can say
+no; or add `--arcade none` when you make or publish it, to keep it out.
 
 It plays your games from the web, so it needs the internet.
 

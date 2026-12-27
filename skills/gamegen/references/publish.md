@@ -164,6 +164,9 @@ then ask. For example:
   adventure"), what goes in it (the game, the README, and the design notes
   with `--making-of`), and where it goes in the gallery ("the top of
   synapticnoise.com", or "just before Pomegranate Panic 2" for a sequel).
+  When a new game will also go in the gallery's arcade (step 5, "Its
+  arcade"), say that too, so they can say no: "the top of synapticnoise.com,
+  and your arcade".
 - **The credit.** Say whose name the game and README credit (from
   `design/STATUS.md`, or `publish.sh credit`), since this is when it goes
   public: "It credits the idea to Rich Conlan." If no name is known, say it
@@ -428,13 +431,17 @@ game goes in there in the same commit, first, with what its entry in the
 gallery says, plus `released` (today) and its trailer if it has one: when
 `include` is `all`, or is `controller` or `keyboard` and the game can be
 played with that. With `named`, leave it out, and say in the report that
-`/gamegen --arcade` can add it. A game already in it gets the same changes
+`/gamegen --arcade` can add it. Leave it out too when they said no to it at
+the confirmation, or `design/STATUS.md` says `Arcade: no` (from `--arcade
+none`; note a no at the confirmation there the same way). A game already in it gets the same changes
 as its entry in the gallery.
 
 ## 6. Report
 
 Short and happy: the game's address, first and on its own line; the repo; the
-gallery, if any; for a game with "Report a bug" in a private repo and no report server, the warning
+gallery, if any, and whether a new game went in its arcade ("It's in your
+arcade too"); for a game with a report server, whether bug reports are set up
+(feedback.md, "Is it set up?"); for a game with "Report a bug" in a private repo and no report server, the warning
 that only people with access to the repo can file a report (a link sent to
 anyone else leads them to a GitHub page they can't open); for a game with
 `Feedback: hidden`, the `?feedback` link and the shortcut to hand to testers;
