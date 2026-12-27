@@ -1018,7 +1018,7 @@ class GhFeedback extends HTMLElement {
         <div class="form-view">
           <div class="header">
             <h2 id="ghf-heading">${esc(heading)}</h2>
-            <button class="close-btn" aria-label="Close">&times;</button>
+            <button class="close-btn" data-closes aria-label="Close">&times;</button>
           </div>
           <div class="type-selector${types.length > 3 ? ' multi-row' : ''}">
             ${types.map(key => {
@@ -1334,6 +1334,7 @@ class GhFeedback extends HTMLElement {
     if (!this.hasAttribute('gamepad') || this._padRaf || typeof navigator === 'undefined' || !navigator.getGamepads) return;
     this._padPrev = null;          // the first look only notes what's held, so the press that opened it does nothing here
     this._padBDown = false;
+    this._padAClose = null;
     this._padStartOnDone = false;
     this._padRepeat = null;
     const loop = (t) => {
@@ -1401,10 +1402,17 @@ class GhFeedback extends HTMLElement {
     }
     if (pressed(PAD.A)) {
       const el = shadow.activeElement;
-      if (el && (el.tagName === 'BUTTON' || el.tagName === 'A')) el.click();
+      // A button that closes the form waits for A to be let go too, as B does.
+      if (el && 'closes' in el.dataset) this._padAClose = el;
+      else if (el && (el.tagName === 'BUTTON' || el.tagName === 'A')) el.click();
       else if (el && (el.id === 'ghf-desc' || el.id === 'ghf-title') && this._canSpeak()) {
         if (this._listening) this.stopVoice(); else this.startVoice();
       }
+    }
+    if (released(PAD.A) && this._padAClose) {
+      const el = this._padAClose;
+      this._padAClose = null;
+      if (el === shadow.activeElement) return el.click();
     }
     // The d-pad or a stick moves between the form's parts, repeating while held.
     const dir = [PAD.UP, PAD.LEFT].some(b => down.has(b)) ? -1 : [PAD.DOWN, PAD.RIGHT].some(b => down.has(b)) ? 1 : 0;
@@ -1841,6 +1849,7 @@ class GhFeedback extends HTMLElement {
     done.type = 'button';
     done.className = 'submit-btn done-btn';
     done.textContent = 'Done';
+    done.dataset.closes = '';
     done.addEventListener('click', () => this._close());
     note.append(done);
 

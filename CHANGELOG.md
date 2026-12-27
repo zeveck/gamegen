@@ -4,6 +4,12 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.27.3
+
+- "Report a bug" with a controller: pressing A (✕) on the form's close
+  button no longer also presses something in the game behind it
+  (gh-feedback 2026.12.27-2).
+
 ## v2026.12.27.2
 
 - "Report a bug" with a controller: holding Create (View on Xbox, − on
