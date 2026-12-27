@@ -403,6 +403,95 @@ test('online: the server tells a player who sends no presses from the one waitin
   assert.deepEqual(room._meta.gone, [0, 0]);
 });
 
+test('online: with both players away the match is saved, and taken up again when either is back (#103)', async (t) => {
+  globalThis.WebSocketRequestResponsePair ??= class {};
+  const { Match } = await loadWorker(t);
+  const flush = async () => { for (let i = 0; i < 50; i++) await null; };
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1e12 });
+  const pass = async (seconds) => { for (let i = 0; i < seconds; i++) { t.mock.timers.tick(1000); await flush(); } };
+  const setup = async () => {
+    const kept = new Map(), said = [[], []];
+    let alarm = 0;
+    const ctx = {
+      setWebSocketAutoResponse() {},
+      getWebSockets: (tag) => (tag ? [{ readyState: 1, send: (m) => said[+tag[1]].push(JSON.parse(m)) }] : []),
+      storage: {
+        get: async (k) => structuredClone(kept.get(k)), put: async (k, v) => { kept.set(k, structuredClone(v)); },
+        delete: async (k) => kept.delete(k), setAlarm: async (at) => { alarm = at; },
+      },
+    };
+    const r = { kept, said, room: new Match(ctx, { SPEED_CHECK: 'off' }), get alarm() { return alarm; } };
+    r.sleep = () => { r.room = new Match(ctx, { SPEED_CHECK: 'off' }); }; // only what was stored is left
+    r.send = (p, msg) => r.room.webSocketMessage({ close(code) { said[p].push({ t: 'closed', code }); }, deserializeAttachment: () => ({ p }) }, JSON.stringify(msg));
+    r.last = (p, type) => said[p].filter((m) => m.t === type).at(-1);
+    r.gone = () => kept.get('meta').gone.map(Boolean);
+    kept.set('meta', { code: 'BBBBB', tokens: ['a', 'b'], picks: [null, null], ready: [true, true], again: [false, false], away: [false, false], status: 'waiting', gone: [0, 0], since: Date.now(), seed: 0, startedAt: 0 });
+    await r.room.meta(); await r.room.start();
+    for (const p of [0, 1]) await r.send(p, { t: 'in', f: 0, i: [[0, 40], [5, 30 + p]] });
+    return r;
+  };
+
+  // Both quiet at once: noticed with nobody saying anything, and saved.
+  let r = await setup();
+  await pass(5);
+  assert.deepEqual(r.gone(), [true, true]);
+  assert.ok(r.kept.has('match'));
+  r.sleep(); await pass(60);
+  await r.send(0, { t: 'here' });
+  assert.deepEqual(r.gone(), [false, true]);
+  assert.equal(r.last(0, 'end'), undefined);
+  assert.deepEqual(r.last(0, 'gone'), { t: 'gone', seconds: 30 }, 'the one still away has the whole time from here');
+  assert.equal(r.alarm, Date.now() + 30000);
+  assert.ok(!r.kept.has('match'), 'played on from here: the saved one is out of date');
+  assert.deepEqual([r.room.m.frame, r.room.m.state.t, r.room.m.log.map((l) => l.length)], [70, 70, [70, 71]]);
+  assert.equal(r.room.m.sums.size, 1);
+  await r.send(1, { t: 'in', f: 71, i: [[5, 4]] });
+  await r.send(0, { t: 'in', f: 70, i: [[0, 5]] });
+  assert.deepEqual([r.gone(), r.room.m.frame, r.last(0, 'back')], [[false, false], 75, { t: 'back' }]);
+
+  // One away, then the other, and only one comes back: they win 30 seconds later.
+  for (let i = 0; i < 5; i++) { await pass(1); await r.send(0, { t: 'here' }); }
+  assert.deepEqual(r.gone(), [false, true]);
+  await pass(10);
+  assert.deepEqual(r.gone(), [true, true]);
+  r.sleep(); await pass(20);
+  await r.send(0, { t: 'here' });
+  for (let i = 0; i < 31 && !r.last(0, 'end'); i++) { await pass(1); await r.send(0, { t: 'here' }); if (Date.now() >= r.alarm) await r.room.alarm(); }
+  assert.deepEqual([r.last(0, 'end').winner, r.last(0, 'end').why], [0, 'forfeit']);
+
+  // The one waiting is gone now and then: the other's time still runs out.
+  r = await setup();
+  const t0 = Date.now();
+  while (!r.last(0, 'end') && Date.now() - t0 < 200000) {
+    for (let i = 0; i < 15 && !r.last(0, 'end'); i++) { await pass(1); if (i < 10) await r.send(0, { t: 'here' }); if (Date.now() >= r.alarm) await r.room.alarm(); }
+  }
+  assert.deepEqual([r.last(0, 'end')?.winner, r.last(0, 'end')?.why], [0, 'forfeit']);
+  assert.ok(Date.now() - t0 < 90000, `after ${(Date.now() - t0) / 1000} s`);
+
+  // One who'd stopped pressing, but is still there when the other goes, is the one waiting.
+  r = await setup();
+  for (let i = 0; i < 8; i++) { await pass(1); await r.send(0, { t: 'here' }); await r.send(1, { t: 'in', f: 71 + i, i: [[0, 1]] }); }
+  assert.deepEqual(r.gone(), [true, false]);
+  for (let i = 0; i < 6; i++) { await pass(1); await r.send(0, { t: 'here' }); }
+  assert.deepEqual(r.gone(), [false, true]);
+
+  // Nobody comes back: two minutes, and no winner.
+  r = await setup();
+  await pass(5); r.sleep();
+  const since = Math.max(...r.kept.get('meta').gone);
+  assert.equal(r.alarm, since + 120000);
+  await pass(125); await r.room.alarm();
+  assert.deepEqual([r.last(0, 'end').winner, r.last(0, 'end').why], [null, 'forfeit']);
+  assert.ok(!r.kept.has('match'));
+
+  // The game was updated meanwhile, with other rules: it can't go on.
+  r = await setup();
+  await pass(5); r.sleep();
+  r.kept.get('match').version = 'other';
+  await r.send(1, { t: 'here' });
+  assert.equal(r.last(1, 'end').why, 'interrupted');
+});
+
 test('online: publishing brings in the current netplay.js and worker.js, together, and only when unedited', (t) => {
   const released = read(`${TPL}/released.txt`);
   for (const f of ['netplay.js', 'worker.js']) {

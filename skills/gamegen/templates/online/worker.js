@@ -11,7 +11,8 @@ import { checksum, fingerprint, inputMask, packInputs, unpackInputs } from '../g
 const FPS = 60;
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels (no words), no look-alikes
 const CODE = new RegExp(`^[${LETTERS}]{5}$`);
-const WAIT_FOR_RETURN = 30 * 1000;  // a dropped player has this long to come back
+const WAIT_FOR_RETURN = 30 * 1000;  // a player who's gone has this long to come back, while the other waits
+const WAIT_FOR_BOTH = 2 * 60 * 1000; // with both gone, nobody's kept waiting: longer
 const LONGEST_MATCH = 30 * 60 * 1000;
 const IDLE_ROOM = 10 * 60 * 1000;   // a room nobody's playing in closes after this
 const MAX_MESSAGE = 4096;           // characters
@@ -99,7 +100,9 @@ function withCode(request, code, isNew) {
 export class Match extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.m = null;          // the match being played: kept in memory only
+    // The match being played: in memory, and saved only while both players are
+    // gone (rest), because the room is then put to sleep, which clears it.
+    this.m = null;
     this.rate = new Map();  // socket -> [window start, count]
     // Answer pings without waking the room (the client times them).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -150,16 +153,12 @@ export class Match extends DurableObject {
     // Back after the match ended while they were away: tell them how.
     if (meta.status === 'over' && token && meta.last) server.send(JSON.stringify({ t: 'end', ...meta.last }));
     if (meta.status === 'playing') {
-      if (!this.m) { await this.end(null, 'interrupted'); }
+      if (!await this.wake()) { await this.end(null, 'interrupted'); }
       else {
-        meta.gone[p] = 0;
         this.m.heard[p] = Date.now();
-        this.m.pace = null;
-        if (this.m.idle === p) this.m.idle = null;
         server.send(JSON.stringify({ t: 'start', seed: meta.seed, picks: meta.picks, log: this.m.log.map(packInputs) }));
-        this.sendTo(1 - p, { t: 'back' });
+        await this.back(p);
         if (!meta.gone[1 - p]) this.sendTo(p, { t: 'back' });
-        else this.sendTo(p, { t: 'gone', seconds: Math.max(0, Math.ceil((meta.gone[1 - p] + WAIT_FOR_RETURN - Date.now()) / 1000)) });
       }
     }
     if (meta.status === 'over' && meta.again[1 - p]) this.sendTo(p, { t: 'again', p: 1 - p }); // asked while they were away
@@ -243,17 +242,12 @@ export class Match extends DurableObject {
     }
 
     if (meta.status !== 'playing') return;
-    if (!this.m) { await this.end(null, 'interrupted'); return; }
+    if (!await this.wake()) { await this.end(null, 'interrupted'); return; }
 
-    // Heard from p: back, if they'd gone quiet. And the other one, if they've
-    // gone quiet with the socket still open (a hidden tab, a phone switched
-    // to another app), counts as gone, so p isn't left frozen.
+    // Heard from p: back, if they'd gone quiet. (One who'd stopped pressing has
+    // to catch up first, but not with the other gone too: they can't then.)
     this.m.heard[p] = now;
-    if (meta.gone[p] && this.m.idle !== p) await this.back(p);
-    const q = 1 - p;
-    if (!meta.gone[q] && now - this.m.heard[q] > QUIET) {
-      await this.goneQuiet(q, now);
-    }
+    if (meta.gone[p] && (this.m.idle !== p || meta.gone[1 - p])) await this.back(p);
     await this.checkPace(now);
 
     if (msg.t === 'in') {
@@ -283,17 +277,67 @@ export class Match extends DurableObject {
     // 'here': nothing to do; it only keeps the room awake while someone waits.
   }
 
-  async goneQuiet(p, now) {
-    (await this.meta()).gone[p] = now;
-    this.sendTo(1 - p, { t: 'gone', seconds: WAIT_FOR_RETURN / 1000 });
-    await this.save(); await this.schedule();
+  // While a match is played, look every second for a player who's gone quiet
+  // with the socket still open (a hidden tab, a phone switched to another
+  // app): they count as gone, so the other isn't left frozen. A timer, as
+  // both may go quiet at once. It also keeps the room awake, so it stops
+  // once both are gone.
+  watch() {
+    clearTimeout(this.watching);
+    this.watching = setTimeout(async () => {
+      const meta = await this.meta(), now = Date.now();
+      for (const p of [0, 1]) if (this.m && !meta.gone[p] && now - this.m.heard[p] > QUIET) await this.goneQuiet(p, now);
+      if (this.m && !(meta.gone[0] && meta.gone[1])) this.watch();
+    }, 1000);
   }
+
+  async goneQuiet(p, now) {
+    const meta = await this.meta();
+    meta.gone[p] = now;
+    this.sendTo(1 - p, { t: 'gone', seconds: WAIT_FOR_RETURN / 1000 });
+    await this.save();
+    if (meta.gone[1 - p]) await this.rest();
+    await this.schedule();
+  }
+  // p is here again. If both had gone, p now waits for the other one, who
+  // gets the whole time to come back from here: once, or a p who's gone now
+  // and then would wait for ever. After that, the time both were gone just
+  // doesn't count.
   async back(p) {
-    (await this.meta()).gone[p] = 0;
+    const meta = await this.meta(), q = 1 - p;
+    const both = meta.gone[p] && meta.gone[q], since = Math.max(...meta.gone), now = Date.now();
+    const renewed = (meta.renewed ??= [false, false]);
+    meta.gone[p] = 0;
+    renewed[p] = false;
+    if (both) {
+      meta.gone[q] = renewed[q] ? meta.gone[q] + now - since : now;
+      renewed[q] = true;
+      await this.ctx.storage.delete('match');
+      this.watch();
+    }
     this.m.pace = null;
     if (this.m.idle === p) this.m.idle = null;
-    this.sendTo(1 - p, { t: 'back' });
+    this.sendTo(q, { t: 'back' });
+    if (meta.gone[q]) this.sendTo(p, { t: 'gone', seconds: Math.max(0, Math.ceil((meta.gone[q] + WAIT_FOR_RETURN - now) / 1000)) });
     await this.save(); await this.schedule();
+  }
+
+  // Both are gone: save the match, and let the room sleep.
+  async rest() {
+    clearTimeout(this.watching);
+    if (!this.m) return; // asleep already
+    const { state, frame, log, sums, idle, startedAt } = this.m;
+    await this.ctx.storage.put('match', { version: (version ??= fingerprint(rules)), state, frame, log: log.map((l) => Uint16Array.from(l)), sums, idle, startedAt });
+  }
+  // The match, taken up again if the room has slept. Null when there's none:
+  // the server stopped mid-fight, or has other rules since an update.
+  async wake() {
+    if (this.m) return this.m;
+    const saved = await this.ctx.storage.get('match');
+    if (!saved || saved.version !== (version ??= fingerprint(rules))) return null;
+    const { state, frame, log, sums, idle, startedAt } = saved, now = Date.now();
+    this.m = { state, frame, log: log.map((l) => Array.from(l)), sums, pending: [new Map(), new Map()], startedAt, heard: [now, now], idle, pace: null };
+    return this.m;
   }
 
   // A player can say they're here and still send no presses, which holds the
@@ -341,6 +385,7 @@ export class Match extends DurableObject {
     meta.again = [false, false];
     meta.away = [false, false];
     meta.gone = [0, 0];
+    meta.renewed = [false, false];
     meta.startedAt = Date.now();
     this.m = {
       state: rules.init(meta.seed, meta.picks), frame: 0, log: [[], []],
@@ -349,6 +394,7 @@ export class Match extends DurableObject {
     };
     await this.save();
     this.sendAll({ t: 'start', seed: meta.seed, picks: meta.picks });
+    this.watch();
     await this.schedule();
   }
 
@@ -362,7 +408,9 @@ export class Match extends DurableObject {
     meta.since = Date.now();
     meta.last = { winner, why, ...(who !== undefined ? { who } : {}), ...(frame !== undefined ? { f: frame } : {}) };
     this.m = null;
+    clearTimeout(this.watching);
     await this.save();
+    await this.ctx.storage.delete('match');
     this.sendAll({ t: 'end', ...meta.last });
     this.tellPeers(meta);
     await this.schedule();
@@ -385,8 +433,15 @@ export class Match extends DurableObject {
     }
     if (meta.status !== 'playing') meta.since = Date.now();
     await this.save();
+    if (meta.status === 'playing' && meta.gone[0] && meta.gone[1]) await this.rest();
     this.tellPeers(meta, ws);
     await this.schedule();
+  }
+
+  // When the match ends for want of a player: Infinity while both are here.
+  deadline({ gone: [a, b] }) {
+    if (a && b) return Math.max(a, b) + WAIT_FOR_BOTH;
+    return a || b ? (a || b) + WAIT_FOR_RETURN : Infinity;
   }
 
   // One alarm: the soonest of a return deadline, the longest match, or an idle room.
@@ -395,8 +450,7 @@ export class Match extends DurableObject {
     if (!meta) return;
     const times = [];
     if (meta.status === 'playing') {
-      for (const g of meta.gone) if (g) times.push(g + WAIT_FOR_RETURN);
-      times.push(meta.startedAt + LONGEST_MATCH);
+      times.push(this.deadline(meta), meta.startedAt + LONGEST_MATCH);
     } else times.push(meta.since + IDLE_ROOM);
     await this.ctx.storage.setAlarm(Math.min(...times));
   }
@@ -406,9 +460,11 @@ export class Match extends DurableObject {
     if (!meta) return;
     const now = Date.now();
     if (meta.status === 'playing') {
-      const gone = [0, 1].filter((q) => meta.gone[q] && now >= meta.gone[q] + WAIT_FOR_RETURN);
-      if (gone.length === 2 || (gone.length && !this.socketsOf(1 - gone[0]).length)) { await this.end(null, 'forfeit'); return; }
-      if (gone.length) { await this.end(1 - gone[0], 'forfeit'); return; }
+      if (now >= this.deadline(meta)) {
+        const [a, b] = meta.gone; // both: nobody won
+        await this.end(a && b ? null : a ? 1 : 0, 'forfeit');
+        return;
+      }
       if (now >= meta.startedAt + LONGEST_MATCH) { await this.end(null, 'timeout'); return; }
     } else if (now >= meta.since + IDLE_ROOM) {
       await this.closeRoom();

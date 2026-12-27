@@ -4,6 +4,15 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.27.4
+
+- Online play: a match is no longer lost when both players are away at the
+  same moment, such as when one takes a call and the other switches tabs to
+  message them. The match waits up to two minutes for one of you to look
+  again, and then 30 seconds for the other. (A page that has lost its
+  connection still stops trying after about 30 seconds.) Games already online
+  get this the next time they're published (#103).
+
 ## v2026.12.27.3
 
 - "Report a bug" with a controller: pressing A (✕) on the form's close

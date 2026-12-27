@@ -95,13 +95,13 @@ From the title screen, "Play online" opens:
   `np.quality` is `good`, amber with "Slow connection" when `slow`. When the
   other player drops: the match pauses for both, with "Waiting for <them>
   to come back… 30", counting down. When it's this player whose connection
-  dropped: "Reconnecting…" (netplay.js tries by itself, for as long as the
-  room holds the place; if it gives up, `error` with `lost`: "Lost the
+  dropped: "Reconnecting…" (netplay.js tries by itself, for about 30
+  seconds; if it gives up, `error` with `lost`: "Lost the
   connection", and back to the title).
 - **The result,** with why: won, or "<them> left" (a forfeit: the one who
   stayed wins), "The match ran too long" (timeout), "Your games stopped
   matching, so the match was ended" (desync), "The match was interrupted"
-  (the server restarted). Then "Rematch" (both must press it; show "<them>
+  (the server restarted, or a forfeit with no winner: neither came back). Then "Rematch" (both must press it; show "<them>
   wants a rematch" when they do; a game with picks lets each pick again
   first) and "Leave". Once `np.peer.left`, say "<them> left" and take
   Rematch away. A player who comes back after the match ended
@@ -134,7 +134,11 @@ players mash, and the attack buttons are often Confirm and Back.
 Every online screen works with the game's keys, touch, and a controller if
 it has one, and has a way back. The tab hidden or the phone switched to
 another app for more than 3 seconds counts as gone: the 30 seconds start
-(say so in the README).
+(say so in the README). With both gone, the server keeps the match for two
+minutes (an open page that lost its connection still gives up after about
+30 seconds); when one comes back, the other gets 30 seconds from then (once:
+after that, what was left). A new `gone` says how many `seconds`: count from
+the latest one.
 
 ## Building it
 
@@ -263,7 +267,7 @@ As well as the usual play-test (playtest-guide.md):
 2. **The bots, headless:** `node ${CLAUDE_SKILL_DIR}/scripts/online-bots.mjs
    game` plays whole matches through the real server with random presses,
    and checks a rematch, a dropped connection that comes back, a reload
-   mid-match, a hidden tab, one whose presses stop, one who leaves (the other wins at once),
+   mid-match, a hidden tab, both players away at once, one whose presses stop, one who leaves (the other wins at once),
    who's in the room and ready, a tab closed and opened again, a duplicated
    one, a changed copy (caught), a full room, a wrong code, an old version
    and bad presses. Every check must pass; a desync names
