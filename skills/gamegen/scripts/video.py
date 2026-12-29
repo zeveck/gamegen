@@ -481,21 +481,21 @@ def main():
     def card(title, sub, image):
         canvas = fit(Image.open(image)) if image else Image.new("RGB", (W, H), bg)
         d = ImageDraw.Draw(canvas)
-        lines = [(t, font(int(H * 0.11), bold=True), fg) if i == 0 else (t, font(int(H * 0.045)), accent)
+        lines = [(t, font(int(H * 0.11), bold=True), fg, True) if i == 0 else (t, font(int(H * 0.045)), accent, False)
                  for i, t in enumerate([title, sub]) if t]
         if image:  # words go along the bottom, on a band, so the picture shows
-            lines = [(t, font(int(H * 0.05), bold=True), fg) for t, _, _ in lines]
-        heights = [d.textbbox((0, 0), t, font=f)[3] for t, f, _ in lines]
+            lines = [(t, font(int(H * 0.05), bold=True), fg, True) for t, *_ in lines]
+        heights = [d.textbbox((0, 0), t, font=f)[3] for t, f, *_ in lines]
         gap = int(H * 0.03)
         total = sum(heights) + gap * (len(lines) - 1)
         y = H - total - int(H * 0.08) if image else (H - total) // 2
         if image and lines:
             band = Image.new("RGBA", (W, total + int(H * 0.08)), bg + "d9")
             canvas.paste(band, (0, y - int(H * 0.04)), band)
-        for (t, f, col), h in zip(lines, heights):
+        for (t, f, col, bold), h in zip(lines, heights):
             w = d.textlength(t, font=f)
             if w > W * 0.9:  # too wide: smaller
-                f = f.font_variant(size=int(f.size * W * 0.9 / w))
+                f = font(int(f.size * W * 0.9 / w), bold)  # (font_variant would lose the bold)
                 w = d.textlength(t, font=f)
             d.text(((W - w) / 2, y), t, font=f, fill=col)
             y += h + gap

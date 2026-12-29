@@ -38,8 +38,10 @@ const STYLES = `
   :host {
     --_primary: var(--gh-feedback-primary, #238636);
     --_primary-hover: var(--gh-feedback-primary-hover, #2ea043);
+    --_primary-text: var(--gh-feedback-primary-text, #ffffff);
     --_popup-accent: var(--gh-feedback-popup-color, var(--_primary));
     --_popup-accent-hover: var(--gh-feedback-popup-color-hover, var(--_primary-hover));
+    --_popup-accent-text: var(--gh-feedback-popup-color-text, var(--_primary-text));
     --_bg: var(--gh-feedback-bg, #ffffff);
     --_text: var(--gh-feedback-text, #1f2328);
     --_border: var(--gh-feedback-border, #d1d9e0);
@@ -47,7 +49,7 @@ const STYLES = `
     --_error: var(--gh-feedback-error, #d1242f);
     --_success: var(--gh-feedback-success, #238636);
     --_fab-bg: var(--gh-feedback-fab-bg, var(--_primary));
-    --_fab-text: var(--gh-feedback-fab-text, #ffffff);
+    --_fab-text: var(--gh-feedback-fab-text, var(--_primary-text));
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
     font-size: 14px;
     line-height: 1.5;
@@ -59,8 +61,10 @@ const STYLES = `
   :host([theme="dark"]) {
     --_primary: var(--gh-feedback-primary, #238636);
     --_primary-hover: var(--gh-feedback-primary-hover, #2ea043);
+    --_primary-text: var(--gh-feedback-primary-text, #ffffff);
     --_popup-accent: var(--gh-feedback-popup-color, var(--_primary));
     --_popup-accent-hover: var(--gh-feedback-popup-color-hover, var(--_primary-hover));
+    --_popup-accent-text: var(--gh-feedback-popup-color-text, var(--_primary-text));
     --_bg: var(--gh-feedback-bg, #1c2128);
     --_text: var(--gh-feedback-text, #e6edf3);
     --_border: var(--gh-feedback-border, #444c56);
@@ -68,7 +72,7 @@ const STYLES = `
     --_error: var(--gh-feedback-error, #d1242f);
     --_success: var(--gh-feedback-success, #238636);
     --_fab-bg: var(--gh-feedback-fab-bg, var(--_primary));
-    --_fab-text: var(--gh-feedback-fab-text, #ffffff);
+    --_fab-text: var(--gh-feedback-fab-text, var(--_primary-text));
   }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -119,7 +123,7 @@ const STYLES = `
     border: none;
     border-radius: 6px;
     background: var(--_primary);
-    color: #ffffff;
+    color: var(--_primary-text);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -284,7 +288,7 @@ const STYLES = `
   .type-pill:focus-visible { outline: 2px solid var(--_popup-accent); outline-offset: 2px; }
   .type-pill.active {
     background: var(--_popup-accent);
-    color: #ffffff;
+    color: var(--_popup-accent-text);
     border-color: var(--_popup-accent);
   }
 
@@ -311,7 +315,7 @@ const STYLES = `
   .severity-pill:focus-visible { outline: 2px solid var(--_popup-accent); outline-offset: 2px; }
   .severity-pill.active {
     background: var(--_popup-accent);
-    color: #ffffff;
+    color: var(--_popup-accent-text);
     border-color: var(--_popup-accent);
   }
 
@@ -397,7 +401,7 @@ const STYLES = `
     border: none;
     border-radius: 6px;
     background: var(--_popup-accent);
-    color: #ffffff;
+    color: var(--_popup-accent-text);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
@@ -416,7 +420,7 @@ const STYLES = `
     width: 16px;
     height: 16px;
     border: 2px solid transparent;
-    border-top-color: white;
+    border-top-color: currentColor;
     border-radius: 50%;
     animation: spin 0.6s linear infinite;
   }
@@ -605,6 +609,20 @@ function cssColor(v) {
   return v && CSS.supports('color', v) && !/["'<>&]/.test(v) ? v : null;
 }
 
+/** The text colour for a button of this colour: white, or dark where white would be hard to read (under 3:1). */
+function textOn(color) {
+  const g = document.createElement('canvas').getContext('2d');
+  if (!g) return '#ffffff';
+  g.fillStyle = color;                    // reads back as #rrggbb, whatever way it was written
+  const m = /^#(..)(..)(..)$/.exec(g.fillStyle);
+  if (!m) return '#ffffff';               // see-through: what's behind it isn't known
+  const [r, gr, b] = m.slice(1).map((h) => {
+    const c = parseInt(h, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * gr + 0.0722 * b + 0.05) < 3 ? '#1f2328' : '#ffffff';
+}
+
 function esc(str) {
   const d = document.createElement('div');
   d.textContent = str;
@@ -758,10 +776,12 @@ class GhFeedback extends HTMLElement {
     if (color) {
       this.style.setProperty('--gh-feedback-primary', color);
       this.style.setProperty('--gh-feedback-primary-hover', this._lighten(color, 15));
+      this.style.setProperty('--gh-feedback-primary-text', textOn(color));
       this.style.setProperty('--gh-feedback-fab-bg', color);
     } else {
       this.style.removeProperty('--gh-feedback-primary');
       this.style.removeProperty('--gh-feedback-primary-hover');
+      this.style.removeProperty('--gh-feedback-primary-text');
       this.style.removeProperty('--gh-feedback-fab-bg');
     }
   }
@@ -771,9 +791,11 @@ class GhFeedback extends HTMLElement {
     if (color) {
       this.style.setProperty('--gh-feedback-popup-color', color);
       this.style.setProperty('--gh-feedback-popup-color-hover', this._lighten(color, 15));
+      this.style.setProperty('--gh-feedback-popup-color-text', textOn(color));
     } else {
       this.style.removeProperty('--gh-feedback-popup-color');
       this.style.removeProperty('--gh-feedback-popup-color-hover');
+      this.style.removeProperty('--gh-feedback-popup-color-text');
     }
   }
 

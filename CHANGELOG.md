@@ -4,6 +4,14 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.29
+
+- "Report a bug": on a light accent color, such as yellow or gold, the form's
+  buttons now have dark words instead of white, so they can be read (#20 in
+  gh-feedback).
+- Trailers: a long title card keeps its bold lettering when it's made smaller
+  to fit (#104).
+
 ## v2026.12.27.6
 
 - gamegen can now tell whether a game's bug reports are set up. When you
