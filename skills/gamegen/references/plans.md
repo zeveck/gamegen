@@ -6,6 +6,11 @@ keeps one page of every game's plans at that address: a card per game,
 linking to its plan as files anyone can read or download, so a plan can be
 shared, discussed, or picked up on another machine.
 
+**A game with an unlisted page** (`Unlisted: <name>` in its
+`design/STATUS.md`) goes on that page instead, with or without
+`GAMEGEN_PLANS`: everything here works the same with `<name>` as the plans
+folder, except as unlisted.md says ("A page of its own").
+
 The page lives in the gallery repo (`GAMEGEN_GALLERY`), in the folder the
 address adds to the gallery's own address (`gh api repos/<gallery>/pages
 --jq .html_url`, ignoring `https://` and a trailing `/`): `plans/` for
@@ -53,7 +58,7 @@ added plans). If it doesn't exist yet, offer to start it in the same
 question (publish.md step 5, "Starting a new gallery"), or skip the plans
 page and say why. If they can't push to it, say so and carry on. If it's
 private, say so in the question: the cards' links open only for people
-with access.
+with access (not on an unlisted page, whose links open for everyone).
 
 ## What goes up
 

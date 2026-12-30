@@ -149,6 +149,7 @@ def page():
       "url": "https://example.com/plans/bloom-hop/trailer/", (optional: where this page will be, so a
                                                 shared link shows the picture and video,
                                                 and the page has a Share button)
+      "unlisted": true,                        (optional: ask search engines not to list it)
       "font": "game/fonts/Fredoka.ttf",        (optional: headings and buttons)
       "body_font": "game/fonts/Nunito.ttf",    (optional: the line about it)
       "colors": {"bg": "#16241c", "text": "#f3ead8", "accent": "#e0a030"}
@@ -247,9 +248,9 @@ a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}""" + share_css
         v = url + quote(vname)
         tags = share.tags(name, m.get("about"), url, url + "poster.jpg" + share.stamp(still), size, m.get("alt") or title, "video.other",
                           [("og:video", v), ("og:video:secure_url", v), ("og:video:type", "video/mp4"),
-                           ("og:video:width", w), ("og:video:height", h)])
+                           ("og:video:width", w), ("og:video:height", h)], bool(m.get("unlisted")))
     else:
-        tags = share.tags(name, m.get("about"), kind="video.other")
+        tags = share.tags(name, m.get("about"), kind="video.other", unlisted=bool(m.get("unlisted")))
     doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
            f'<title>{e(title)}: Trailer</title>{tags}<style>{css}</style></head><body><main>'

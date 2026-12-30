@@ -638,23 +638,60 @@ test('--mockups: casual, detailed or complete, each with a cap that is never a g
 
 test('--unlisted: published, out of the gallery, arcade and trailers page, and remembered (#112)', () => {
   const pub = read(`${REFS}/publish.md`);
-  const s = pub.slice(pub.indexOf('## Unlisted games'), pub.indexOf('## Cloudflare Pages'));
-  assert.ok(s.length > 500);
+  const s = read(`${REFS}/unlisted.md`);
+  assert.match(pub, /## Unlisted games\s+`--publish --unlisted`, or a game whose `design\/STATUS\.md` has an `Unlisted:`\s+line: read unlisted\.md first/);
   for (const fact of ['`Unlisted: yes`', 'arcade/games.json', 'trailers/trailers.json', 'sitemap.xml', '`--no-confirm`']) assert.ok(s.includes(fact), fact);
-  assert.match(s, /Every later `--publish` reads that and keeps it so/);
-  assert.match(s, /It isn't private: anyone with the link can play, and search engines may still\s+show it/);
+  assert.match(s, /Every later `--publish` reads the line and keeps the\s+game where it is, with or without the flag/);
+  assert.match(s, /\*\*It isn't private:\*\* anyone with the address can play/);
   assert.match(s, /Take Bloom Hop out of your gallery, arcade and trailers page\?/, 'taking a listed game out is asked first');
-  assert.match(s, /`Unlisted: yes` with nothing after it\s+means nobody has looked yet/, 'however it came to be unlisted, what still shows it comes down');
+  assert.match(s, /line with nothing after its `yes` or name means nobody has\s+looked yet/, 'however it came to be unlisted, what still shows it comes down');
   assert.match(s, /its full hash/, 'a short one cannot be fetched into a shallow copy');
   assert.match(s, /add a trailer made since/);
-  assert.match(s, /the same description, the same release date, and\s+the same place/, 'listing it again puts it back as it was');
+  assert.match(s, /the same description,\s+the same release date, and the same place/, 'listing it again puts it back as it was');
   assert.match(s, /to the trailers page too/, 'listed for the first time, its trailer is too');
   assert.match(pub, /## 5\. Add it to the gallery\s+Not for an unlisted game/);
   assert.match(pub, /None of this for an unlisted game: it stays out/, 'an update never lists it');
-  assert.match(read(`${REFS}/arcade.md`), /`Arcade: no` or `Unlisted: yes`, unless they name it/);
+  assert.match(read(`${REFS}/arcade.md`), /`Arcade: no` or has an `Unlisted:` line, unless they name it/);
   assert.match(read(`${REFS}/video.md`), /the game isn't unlisted/);
   assert.match(read(`${REFS}/help.md`), /Unlisted isn't private/);
-  assert.match(skill, /`--unlisted off` means `--publish --unlisted off`/);
+  assert.match(skill, /`--unlisted` \(with a name or `off`\) means\s+`--publish --unlisted`/);
+});
+
+test('--unlisted <name>: a page for a few games that nothing leads to (#113)', () => {
+  const s = read(`${REFS}/unlisted.md`);
+  assert.match(s, /## A page of its own \(`--unlisted <name>`\)/);
+  assert.match(s, /It works as plans\.md says, with `<name>` as the plans folder/);
+  assert.match(read(`${REFS}/plans.md`), /\*\*A game with an unlisted page\*\*[^]*?with `<name>` as the plans\s+folder/, 'and the plans guide sends it there');
+  for (const ref of ['art-sheet.md', 'walkthrough.md', 'share-design.md']) assert.match(read(`${REFS}/${ref}`), /unlisted page of its\s+own/, `${ref}: its pages go there too`);
+  assert.match(s, /never a link to it, or its name, on the gallery,\s+the arcade, the trailers page, the plans page, `sitemap\.xml` or\s+`robots\.txt`/);
+  assert.match(s, /\*\*Anything else\*\* \(a game, `plans`, `arcade`, `trailers`,[^)]*locked with a password\): never add to it/);
+  assert.match(s, /\*\*The repo is private\*\* \(step 1\.5\)/);
+  assert.match(s, /A repo that's already public stays public/);
+  assert.match(read(`${REFS}/publish.md`), /or the game has an\s+unlisted page \(unlisted\.md\): say which/);
+  assert.match(read(`${REFS}/repo.md`), /private for a game with an unlisted page/);
+  assert.match(s, /Plan never links to GitHub unless that repo is\s+public/, 'its plan opens for people who cannot see the repo');
+  assert.match(s, /`<meta name="robots" content="noindex,\s+nofollow, noarchive">` in `game\/index\.html`, no `sitemap\.xml`/);
+  assert.match(s, /It isn't private, though: anyone with the address can open it\. Go ahead\?/);
+  assert.match(s, /\*\*A public repo never names the page\.\*\* Its README has no link to the page/);
+  assert.match(s, /Changing `yes` or the name keeps whatever is in\s+brackets/, 'the way back to its old place in the gallery is kept');
+  assert.match(s, /wait until\s+HTTPS works there/);
+  assert.match(read(`${REFS}/change.md`), /\*\*An unlisted game stays unlisted:\*\*/, 'a plan continued on another computer is still unlisted');
+  assert.match(skill, /has an `Unlisted:` line, read it before publishing\s+the game or making any page for it/);
+  assert.match(read(`${REFS}/video.md`), /an unlisted page of its own \(unlisted\.md: then `unlisted` too\)/);
+  // The page: the plans page's look and cards, asking search engines to stay away, recognisable as one of these.
+  const page = read('skills/gamegen/templates/unlisted.html'), plans = read('skills/gamegen/templates/plans.html');
+  assert.match(page, /<meta name="gamegen" content="unlisted">\n<meta name="robots" content="noindex, nofollow, noarchive">/);
+  assert.ok(s.includes('`<meta name="gamegen" content="unlisted">`'));
+  const part = (h, a, b) => h.slice(h.lastIndexOf(a), h.lastIndexOf(b));
+  assert.equal(part(page, '<style>', '</style>'), part(plans, '<style>', '</style>'), 'one look for both');
+  assert.equal(part(page, '<article class="game">', '</article>'), part(plans, '<article class="game">', '</article>').replace('        <a href="DESIGN_URL">Design</a>\n', ''), 'the same card, with one button for the plan');
+  assert.doesNotMatch(page, /GALLERY_URL|PLANS_TITLE|https?:/, 'and it leads nowhere else');
+});
+
+test('issues labelled "on hold" are left out of "all" (--fix all, and in this repo)', () => {
+  assert.match(read(`${REFS}/change.md`), /`all`: every open issue\s+except those labelled `on hold` \(say which were left out/);
+  assert.match(read(`${REFS}/help.md`), /every\s+open one except any you've labelled `on hold`/);
+  assert.match(read('CLAUDE.md'), /leaves out ones labelled `on hold`, unless they're named/);
 });
 
 test('every page on the plans page shares with a picture, a title and a line (#111)', () => {
@@ -714,6 +751,13 @@ test('share.py makes a page its picture and tags, and checks them once live', { 
     assert.doesNotMatch(b.stderr, /Traceback/);
   }
   add();
+  // An unlisted page asks search engines not to list it, once, and keeps asking.
+  const hide = '<meta name="robots" content="noindex, nofollow, noarchive">';
+  assert.ok(!readFileSync(page, 'utf8').includes('name="robots"'));
+  assert.equal(add('--unlisted').status, 0);
+  add('--unlisted'); add();
+  assert.equal(readFileSync(page, 'utf8').split('name="robots"').length, 2);
+  assert.ok(readFileSync(page, 'utf8').includes(hide));
   // "check" loads the live page, and the picture from the address in it.
   const { createServer } = await import('node:http');
   const { execFile } = await import('node:child_process');
@@ -726,10 +770,13 @@ test('share.py makes a page its picture and tags, and checks them once live', { 
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   t.after(() => server.close());
   base = `http://127.0.0.1:${server.address().port}/design/`;
-  const check = (url) => new Promise((ok) => execFile('python3', [script, 'check', url], { timeout: 20000 }, (e, out, err) => ok({ code: e ? e.code : 0, out, err })));
+  const check = (url, ...more) => new Promise((ok) => execFile('python3', [script, 'check', url, ...more], { timeout: 20000 }, (e, out, err) => ok({ code: e ? e.code : 0, out, err })));
   const good = await check(base);
   assert.equal(good.code, 0, good.err);
   assert.match(good.out, /share: ok: Bloom & Hop: the design \| .*social\.jpg\?v=[0-9a-f]{8} loads, 1200x630/);
+  assert.equal((await check(base, '--unlisted')).code, 0);
+  writeFileSync(page, readFileSync(page, 'utf8').replace(hide, ''));
+  assert.match((await check(base, '--unlisted')).err, /doesn't ask search engines not to list it/);
   lose = true;
   const lost = await check(base);
   assert.equal(lost.code, 1);
@@ -1502,11 +1549,13 @@ test('walkthrough.py builds the page from a manifest, and lists missing files', 
   assert.doesNotMatch(page, /og:image|og:url/);
   mkdirSync(join(dir, 'game'), { recursive: true });
   spawnSync('python3', ['-c', "from PIL import Image\nImage.new('RGB',(1200,630),'navy').save('game/social-card.jpg')"], { cwd: dir });
-  const m2 = { title: 'Test: Walkthrough', intro: 'One run.', chapters: [{ title: 'A', blocks: [{ text: 'Hi.' }] }], share: { url: 'https://example.com/plans/test/walkthrough/', about: 'The whole "run".' } };
+  const m2 = { title: 'Test: Walkthrough', intro: 'One run.', chapters: [{ title: 'A', blocks: [{ text: 'Hi.' }] }], share: { url: 'https://example.com/plans/test/walkthrough/', about: 'The whole "run".', unlisted: true } };
   writeFileSync(manifest, JSON.stringify(m2));
   const shared = spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' });
   assert.equal(shared.status, 0, shared.stderr);
   assert.match(readFileSync(join(dir, '.gamegen/walkthrough/index.html'), 'utf8'), /content="The whole &quot;run&quot;\.">.*og:image" content="https:\/\/example\.com\/plans\/test\/walkthrough\/social\.jpg\?v=[0-9a-f]{8}"/);
+  assert.ok(readFileSync(join(dir, '.gamegen/walkthrough/index.html'), 'utf8').includes('<meta name="robots" content="noindex, nofollow, noarchive">'), 'and on an unlisted page, search engines are asked to stay away');
+  assert.doesNotMatch(page, /name="robots"/, 'only there');
   assert.deepEqual(JSON.parse(readFileSync(join(dir, '.gamegen/walkthrough/batches.json'), 'utf8'))[0].slice(0, 2), ['index.html', 'social.jpg'], 'its picture goes up with it');
   writeFileSync(manifest, JSON.stringify({ ...m2, share: { url: 'example.com' } }));
   assert.match(spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' }).stderr, /walkthrough: "url" must be this page's full https address/);

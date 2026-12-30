@@ -8,6 +8,7 @@ does that later, in the same repo. Find the game as SKILL.md says (a
 planned or half-built game is fine).
 
 1. **Public or private:** `--repo public` or `--repo private`; otherwise
+   private for a game with an unlisted page (`Unlisted: <name>`); otherwise
    `GAMEGEN_REPO` from `publish.sh settings`; otherwise ask ("Make Bloom
    Hop's repo public, so its plan and art can be shown, or private?").
    `--repo <name>` or `--repo <owner>/<name>` names the repo too. The word
@@ -49,7 +50,7 @@ planned or half-built game is fine).
    `main`.
 6. **Report** the repo's address, whether it's public, that running
    `--repo` again sends later work up, and that `/gamegen --publish` puts
-   the game online from it later. With `GAMEGEN_PLANS`, add or update its
+   the game online from it later. With `GAMEGEN_PLANS`, or an unlisted page, add or update its
    card (plans.md).
 
 A private repo stays private: publishing asks before making it public, as

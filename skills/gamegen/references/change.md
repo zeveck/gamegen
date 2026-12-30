@@ -14,7 +14,11 @@ repos/<repo>/contents/<path>`, then each file's `download_url`, and the same
 for its subfolders): never its README.md or a `STATUS.md`. Start `STATUS.md` with the design and its review
 done: the budget from the flags (or the default), the credit and what's
 available from this machine, and the requests list from the brief's "What
-they asked for". Say the budget and credit in the first update, then
+they asked for". **An unlisted game stays unlisted:** if the plan's folder is
+on an unlisted page (the `index.html` in the folder above it has `<meta
+name="gamegen" content="unlisted">`), write `Unlisted: <that folder's name>`
+too, and if the plan sits in a repo with its own `STATUS.md`, copy that
+one's `Unlisted:` line (nothing else of it). Say the budget and credit in the first update, then
 build. A description given with `--continue` is a
 note on what to change; add it to the requests list in `design/STATUS.md`
 and apply it to the design before resuming. If the design was shared, read
@@ -93,7 +97,9 @@ and ask. The same goes for `--fix`. Then:
 ## Fixing GitHub issues (`--fix`)
 
 `--fix` names issues: `#12`, several (`#12 #15`), an issue's address
-(`https://github.com/owner/repo/issues/12`), or `all` (every open issue).
+(`https://github.com/owner/repo/issues/12`), or `all`: every open issue
+except those labelled `on hold` (say which were left out; naming one still
+fixes it).
 `--change` can name them too, with a description, and works the same way. `#12` means the game's own
 repo: its `origin` (or `github`, a remote an earlier publish added) on
 GitHub. If the game has no GitHub repo yet, say fixing issues needs one,

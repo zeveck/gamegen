@@ -21,12 +21,16 @@ tags for it into the page, replacing any it had. Run from the project folder.
                the picture allows, since some apps show only a square there
     --place    top, middle or bottom: where the name goes (otherwise bottom)
     --alt      what the picture shows
+    --unlisted for an unlisted page: also ask search engines not to list it
+               (a page that already asks keeps asking, with or without this)
 
 "check" is for after publishing: it reads the live page's tags and loads the
-picture from the address they give.
+picture from the address they give. With --unlisted, the page must also ask
+search engines not to list it.
 
 art-sheet.py and walkthrough.py do the same as "add" from their manifest's
-"share": {"url", "about", "picture", "name", "focus", "place", "alt"}, and
+"share": {"url", "about", "picture", "name", "focus", "place", "alt",
+"unlisted"}, and
 video.py uses the same tags for a trailer's page.
 """
 import argparse
@@ -43,6 +47,7 @@ W, H = 1200, 630
 SAFE = 570  # a name fits this wide, inside the middle 630x630
 CARD = "game/social-card.jpg"
 OURS = r'(?:description|(?:og|twitter):[\w:]+)'
+HIDE = '<meta name="robots" content="noindex, nofollow, noarchive">'
 
 
 def address(url):
@@ -68,8 +73,8 @@ def short(text, most=200):
     return cut[:end + 1] if end > 40 else cut[:cut.rfind(" ")].rstrip(",;:") + "…"
 
 
-def tags(title, about="", url=None, image=None, size=(W, H), alt="", kind="website", extra=()):
-    """The page's tags, for its <head>. image: the picture's full address."""
+def tags(title, about="", url=None, image=None, size=(W, H), alt="", kind="website", extra=(), unlisted=False):
+    """The page's tags, for its <head>. image: the picture's full address. unlisted: ask search engines not to list it."""
     out = []
     if about:
         out.append(("description", about))
@@ -86,7 +91,7 @@ def tags(title, about="", url=None, image=None, size=(W, H), alt="", kind="websi
         if image:
             out.append(("twitter:card", "summary_large_image"))
     text = "".join(f'<meta {"property" if k.startswith("og:") else "name"}="{k}" content="{html.escape(str(v))}">' for k, v in out)
-    return text + (f'<link rel="canonical" href="{html.escape(url)}">' if url else "")
+    return (HIDE if unlisted else "") + text + (f'<link rel="canonical" href="{html.escape(url)}">' if url else "")
 
 
 def picture(source, dest, name="", font=None, focus=(0.5, 0.5), place="bottom"):
@@ -169,10 +174,11 @@ def make(folder, share, title, font=None, about=""):
     share = share or {}
     about = short(share.get("about") or about)
     dest = os.path.join(folder, "social.jpg")
+    unlisted = bool(share.get("unlisted"))
     if not share.get("url"):
         if os.path.isfile(dest):
             os.remove(dest)
-        return tags(title, about)
+        return tags(title, about, unlisted=unlisted)
     url = address(share["url"])
     source, name = share.get("picture") or CARD, share.get("name") or ""
     if not os.path.isfile(source):
@@ -189,7 +195,7 @@ def make(folder, share, title, font=None, about=""):
         picture(source, dest, name, font, focus, share.get("place", "bottom"))
     except OSError as e:
         raise ValueError(f"can't make the picture from {source}{' and ' + font if font and name else ''}: {e}")
-    return tags(title, about, url, url + "social.jpg" + stamp(dest), alt=share.get("alt") or name or title)
+    return tags(title, about, url, url + "social.jpg" + stamp(dest), alt=share.get("alt") or name or title, unlisted=unlisted)
 
 
 def put(page, new):
@@ -199,7 +205,8 @@ def put(page, new):
         raise ValueError("the page has no </head>")
     head, rest = page[:m.start()], page[m.start():]
     quoted = r"""(?:"[^"]*"|'[^']*'|[^'">])*"""
-    head = re.sub(rf"""\s*<meta\b(?={quoted}\s(?:name|property)\s*=\s*["']?{OURS}["'\s/>]){quoted}>""", "", head, flags=re.I)
+    ours = f"(?:robots|{OURS})" if HIDE in new else OURS
+    head = re.sub(rf"""\s*<meta\b(?={quoted}\s(?:name|property)\s*=\s*["']?{ours}["'\s/>]){quoted}>""", "", head, flags=re.I)
     head = re.sub(rf"""\s*<link\b(?={quoted}\srel\s*=\s*["']?canonical\b){quoted}>""", "", head, flags=re.I)
     t = re.search(r"</title\s*>", head, re.I)
     at = t.end() if t else len(head)
@@ -226,7 +233,7 @@ def add(a):
     if len(focus) != 2:
         raise ValueError("--focus is two numbers from 0 to 1, such as 0.3,0.5")
     new = make(a.folder, {"url": address(a.url), "about": a.about, "picture": a.picture, "name": a.name, "focus": focus,
-                          "place": a.place, "alt": a.alt}, title, a.font)
+                          "place": a.place, "alt": a.alt, "unlisted": a.unlisted}, title, a.font)
     page = put(page, new)
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(page)
@@ -245,7 +252,7 @@ def get(url):
         raise ValueError(f"can't load {url}: {getattr(e, 'reason', e)}")
 
 
-def check(url):
+def check(url, unlisted=False):
     page = get(url).decode("utf-8", "replace")
     found = {}
     for tag in re.findall(r"""<meta\b(?:"[^"]*"|'[^']*'|[^'">])*>""", page, re.I):
@@ -257,6 +264,8 @@ def check(url):
         raise ValueError(f"{url} has no {', '.join(lost)}")
     if found["og:url"].rstrip("/") != url.split("#")[0].split("?")[0].rstrip("/"):
         raise ValueError(f"{url} says its address is {found['og:url']}")
+    if unlisted and "noindex" not in (found.get("robots") or "").lower():
+        raise ValueError(f"{url} doesn't ask search engines not to list it (share.py add ... --unlisted)")
     from PIL import Image
     try:
         with Image.open(io.BytesIO(get(found["og:image"]))) as im:
@@ -282,9 +291,11 @@ def main():
     a.add_argument("--place", default="bottom", choices=("top", "middle", "bottom"))
     c = sub.add_parser("check")
     c.add_argument("url")
+    for q in (a, c):
+        q.add_argument("--unlisted", action="store_true")
     o = p.parse_args()
     try:
-        add(o) if o.do == "add" else check(o.url)
+        add(o) if o.do == "add" else check(o.url, o.unlisted)
     except ValueError as e:
         sys.exit(f"share: {e}")
 

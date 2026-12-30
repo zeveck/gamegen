@@ -114,8 +114,8 @@ First, two things that stop publishing before anything else:
 4. **The gallery.** Only from `--gallery`, otherwise `GAMEGEN_GALLERY`; never
    work it out or search for one. Nothing set, or `none`, means no gallery:
    don't mention galleries at all. (`none` is for this run only; `--unlisted`
-   is remembered.) An unlisted game ("Unlisted games", below) isn't added to
-   it. Otherwise it names a GitHub repo
+   is remembered.) An unlisted game (unlisted.md) isn't added to it; one with
+   a page of its own still needs it, for that page. Otherwise it names a GitHub repo
    (`zeveck/synapticnoise`):
    - It exists and they can push to it
      (`gh api repos/<repo> --jq .permissions.push`): clone it into
@@ -139,8 +139,8 @@ First, two things that stop publishing before anything else:
    what's already there. If it says it couldn't check, try again; never
    guess. Never reuse an existing repo unless the person says so, and then
    ask once more, because pushing replaces what's there. A new repo is
-   public, or private when `GAMEGEN_REPO` says `private`: say which in the
-   confirmation.
+   public, or private when `GAMEGEN_REPO` says `private` or the game has an
+   unlisted page (unlisted.md): say which in the confirmation.
 6. **Inside a bigger repository?** If the game folder is part of a bigger git
    repository (not its root), it's published as its own repo: the game folder
    becomes its own repository, and the bigger one's `.gitignore` gets the
@@ -168,7 +168,8 @@ then ask. For example:
   synapticnoise.com", or "just before Pomegranate Panic 2" for a sequel).
   When a new game will also go in the gallery's arcade (step 5, "Its
   arcade"), say that too, so they can say no: "the top of synapticnoise.com,
-  and your arcade". For an unlisted game, say that instead, and what it means:
+  and your arcade". For a game with an unlisted page, use unlisted.md's
+  question. For any other unlisted game, say that instead, and what it means:
   "It stays out of your gallery, arcade and trailers page. That isn't private: anyone with
   the link can play it, and search engines may still find it."
 - **The credit.** Say whose name the game and README credit (from
@@ -279,11 +280,14 @@ it an unlisted game, noted as such.
 5. **The address in the game.** In `game/index.html`: `<link rel="canonical">`
    and `og:url` set to the address, `og:image` and `twitter:image` as
    absolute URLs of `social-card.jpg`, plus `robots.txt` and a one-page
-   `sitemap.xml` in `game/` (see "Sharing and search" in web-target.md).
+   `sitemap.xml` in `game/` (see "Sharing and search" in web-target.md). A
+   game with an unlisted page asks search engines to stay away instead
+   (unlisted.md, "The game itself").
    In the README, the "Play" link points at the address.
 6. **Links on the title screen.** With a gallery, a small link in the
    lower-left corner to the gallery, showing its address without `https://`
-   (`synapticnoise.com`). With `--making-of`, a small link in the
+   (`synapticnoise.com`). With `--making-of` (and a repo others can see: not
+   for a private one with an unlisted page), a small link in the
    lower-right to the game's repo, labelled `GitHub` (title and label: "<Game>
    on GitHub: how it was made"; opens in a new tab). Make them real links
    over the game, on the title screen only, inside the safe areas, in the
@@ -394,7 +398,7 @@ it an unlisted game, noted as such.
 
 ## 5. Add it to the gallery
 
-Not for an unlisted game: see "Unlisted games", below.
+Not for an unlisted game: see unlisted.md.
 
 **On a custom address, only once HTTPS works** (it was already required,
 or `publish.sh https` printed `https: on`). Before then the gallery's links
@@ -524,69 +528,15 @@ Then:
    in the gallery and its arcade, or add it if it isn't there (step 5). If it was never in
    one and a gallery is now set, add it, or start it (step 5), having said
    so in the confirmation. None of this for an unlisted game: it stays out, and
-   anything still showing it comes down ("Unlisted games").
+   anything still showing it comes down (unlisted.md).
 8. Report as in step 6.
 
 ## Unlisted games
 
-`--publish --unlisted` puts a game online in full (its address, its repo,
-"Report a bug") without featuring it: it stays out of the gallery, its
-arcade, its trailers page and its `sitemap.xml`. Note `Unlisted: yes` in
-`design/STATUS.md`. Every later `--publish` reads that and keeps it so, with
-or without the flag; only `--unlisted off` ends it.
-
-It isn't private: anyone with the link can play, and search engines may still
-show it. The confirmation says so. The game's own link to the gallery on its
-title screen stays, as for any game.
-
-**Its card on the plans page** (plans.md) matters more than usual, since
-nothing else may link to the game: check it has one, with Play, and add it if
-not (asking first, as plans.md says). If it can't have one, say why in the
-report: no `GAMEGEN_PLANS`, `--plans none`, or no plan for the game.
-
-**Taking down what's already up.** `Unlisted: yes` with nothing after it
-means nobody has looked yet for places that show the game, however it came
-to be unlisted: this publish, an earlier `--change` with `--unlisted`, or a
-trailer put on the trailers page before the game was published. So the next
-publish looks, once, in the gallery's repo: its page, `arcade/games.json`,
-`trailers/trailers.json` and `sitemap.xml`. With no gallery set, look in the
-one an earlier `--gallery` named (the requests in
-`design/STATUS.md` say). If the game is in none of them, write "(wasn't listed anywhere)" after
-the `yes`. If it's in any, take it out. Ask first, whatever else is being
-published (not with `--no-confirm`), naming the places it's in:
-
-> Take Bloom Hop out of your gallery, arcade and trailers page? It stays
-> playable at https://bloomhop.example.com, and players keep their saves. It
-> won't be private: anyone with the link can play. Go ahead?
-
-Remove its entries (rebuilding the trailers page, video.md), all in one
-commit of its own, "Unlist Bloom Hop", with nothing else in it. Leave the
-plans page and the game's trailer page there, and the game's own site and
-repo, as they are. Push, check the live pages no longer show it, and note
-the commit (its full hash, since a short one can't be fetched) and its
-neighbours in the list, so it can go back as it was:
-
-    Unlisted: yes (was in you/my-games until commit <full hash>, 2026-12-30, after Hoard Hopper and before Snake Style)
-
-If they say no, it stays listed: take the `Unlisted` line out again.
-
-**`--publish --unlisted off`** lists it again. Take the `Unlisted` line out of
-`design/STATUS.md`, and:
-
-- If it was in the gallery before, put it back as it was. `git show <that
-  commit>` in the gallery's repo has every line that came out (with a shallow
-  copy, `git fetch --depth 2 origin <commit>` first; with no commit noted,
-  `git fetch --unshallow`, then `git log --grep "^Unlist <Game>"`). Add those lines back by hand, since the
-  files may have changed: the same description, the same release date, and
-  the same place, between the neighbours it had. If one of those is gone,
-  put it beside the other; if both are, by its release date among the
-  others. Then bring its address and picture up to date if they've changed,
-  and add a trailer made since, to the trailers page and the arcade.
-- If it never was, add it as a new game (step 5), and, if its trailer has a
-  page on the plans page, to the trailers page too (video.md).
-
-The confirmation says which: "I'll put Bloom Hop back in your gallery and
-arcade, where it was, after Hoard Hopper. Go ahead?"
+`--publish --unlisted`, or a game whose `design/STATUS.md` has an `Unlisted:`
+line: read unlisted.md first. It says what's taken down, where the game's
+card goes, how it's listed again, and, for a name (`--unlisted cousins`), the
+page of its own, the private repo and what else changes in the steps above.
 
 ## Cloudflare Pages
 

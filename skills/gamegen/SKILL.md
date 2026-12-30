@@ -156,7 +156,7 @@ value) is the game description. Flags and defaults:
 | `--stop-motion` | a stop-motion clay game, with models sculpted by claygen: 3D, or 2D with clay sprites when the request is 2D (`references/stop-motion.md`) | off |
 | `--publish` | put a finished web game online: optionally `cloudflare` (Cloudflare Pages, code still on GitHub) or `github` first, then the address (`example.com`, a full host, `github.io` or `pages.dev`) (`references/publish.md`) | off |
 | `--gallery` | with `--publish`: the GitHub repo of a gallery of their games, or `none` | none |
-| `--unlisted` | with `--publish`: put the game online, but keep it out of the gallery, arcade and trailers page, and remember it; `off`: list it (`references/publish.md`, "Unlisted games") | off |
+| `--unlisted` | with `--publish`: put the game online, but keep it out of the gallery, arcade and trailers page, and remember it; a name (`--unlisted cousins`): also give it a page of its own at that name, shared with the other games given it, that nothing links to; `off`: list it (`references/unlisted.md`) | off |
 | `--arcade` | one page, on the gallery's site, to pick and play their games full screen, even with only a controller: all of them, or the ones named after it, or `controller` or `keyboard` (`references/arcade.md`); `none`, with a game: keep it out of the arcade | off (every game alone) |
 | `--making-of` | the README also tells how the game was made; publishing includes `design/` | off |
 | `--package` | `steam`, `windows` or `linux`: desktop apps of a finished web game (`references/package.md`) | off (`steam` alone) |
@@ -292,10 +292,13 @@ changed or published, and keeps that game out of the arcade. Note `Arcade: no`
 in its `design/STATUS.md`, and carry on as usual.
 
 **Unlisted.** `--unlisted` with a game being made or changed is for when it's
-published: note `Unlisted: yes` in its `design/STATUS.md`, and carry on as
-usual. On its own, in a published game's folder, it means `--publish
---unlisted`, and `--unlisted off` means `--publish --unlisted off`
-(publish.md, "Unlisted games").
+published: note `Unlisted: yes`, or `Unlisted: <name>` when it names a page, in
+its `design/STATUS.md`, and carry on as usual. A named page also gets the
+game's card while it's being made, in place of the plans page. On its own, in
+a published game's folder, `--unlisted` (with a name or `off`) means
+`--publish --unlisted`. `references/unlisted.md` has all of it: whenever a
+game's `design/STATUS.md` has an `Unlisted:` line, read it before publishing
+the game or making any page for it (design, art, walkthrough, trailer).
 
 **Checking for bugs.** `--bugcheck` on its own checks a finished game with
 fresh reviewers and reports what's worth fixing: follow
@@ -468,7 +471,8 @@ the design says what serves its purpose instead.
 (`--mockups`: `casual` unless set): follow `references/share-design.md`. If the design was shared before (its link is
 in `design/STATUS.md`), keep that copy up to date instead.
 
-**The plans page.** When `publish.sh settings` shows an address for `GAMEGEN_PLANS`, add or
+**The plans page.** When `publish.sh settings` shows an address for
+`GAMEGEN_PLANS`, or the game has an unlisted page, add or
 update the game's card as `references/plans.md` says: here (with
 `--plan-only` or `--share-design`), at the end of Phase 9, and after
 `--continue`, `--change` or `--publish`.

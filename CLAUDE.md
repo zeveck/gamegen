@@ -95,6 +95,12 @@ audiogen plugins for art and sound, and meshgen for 3D games.
 - User-facing text (README, the skill's report to the person) is friendly and
   plain, not technical.
 - Keep `skills/LICENSE` identical to `LICENSE`.
+- "All open issues" leaves out ones labelled `on hold`, unless they're named
+  (`gh issue list --search '-label:"on hold"'` lists the rest). Say which were
+  left out. Take the label off when one is started; putting it on is the
+  owner's call, with a comment saying what it waits for.
+- This repo is public, and the owner's unlisted pages aren't: never put the
+  name or address of a real one in it (an issue, a guide, a test).
 - Never use the AskUserQuestion tool, when working on this repo. Ask
   questions in plain text in the reply instead.
 

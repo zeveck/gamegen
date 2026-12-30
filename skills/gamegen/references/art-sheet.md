@@ -47,7 +47,8 @@ made by hand in it is lost.
 
 ## Publishing it
 
-With the plans page on for the game (`GAMEGEN_PLANS`), it goes there
+With the plans page on for the game (`GAMEGEN_PLANS`, or an
+unlisted page of its own), it goes there
 instead, linking to the game's own files: "Design and art pages" in
 plans.md. Give the manifest `share` first (the page's address, a line about
 it, and its picture), so a link to it shows a picture; plans.md, "How a link

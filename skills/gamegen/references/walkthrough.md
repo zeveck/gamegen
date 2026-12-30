@@ -198,7 +198,8 @@ replaces the page.
 
 ## Publishing it
 
-With the plans page on for the game (`GAMEGEN_PLANS`), it goes there, and
+With the plans page on for the game (`GAMEGEN_PLANS`, or an
+unlisted page of its own), it goes there, and
 the game's card links it: "Design and art pages" in plans.md. Give the
 manifest `share` first (the page's address and a line about it, giving
 nothing away), so a link to it shows a picture; plans.md, "How a link to a

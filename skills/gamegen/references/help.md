@@ -90,7 +90,7 @@ idea ("for phones", "keep it tiny", "in Godot").
 | `--trailer` | A trailer for your game: a short video of real play, with its sound and music |
 | `--video <description>` | A short video of real play, as you describe it |
 | `--gallery <repo>` or `none` | With `--publish`: add the game to a gallery of your games |
-| `--unlisted` or `--unlisted off` | With `--publish`: put the game online but keep it out of your gallery, arcade and trailers page, until you list it |
+| `--unlisted [name or off]` | With `--publish`: put the game online but keep it out of your gallery, arcade and trailers page; a name also gives it a page of its own, shared with the games you give the same name |
 | `--arcade [names, controller, keyboard or none]` | A page where all your published games can be picked and played full screen, even with only a controller; `none` keeps a game you're making out of it |
 | `--making-of` | Show in the README how the game was made |
 | `--plans` or `--plans none` | Put this game's plan on your plans page (`GAMEGEN_PLANS`), or leave it off |
@@ -498,7 +498,7 @@ your own notes after it.
 
 **Fix a finished game's GitHub issues,** such as the ones players send with
 "Report a bug": `/gamegen --fix #12 #15`, or `/gamegen --fix all` for every
-open one. gamegen reads each issue (and looks at its screenshots), checks
+open one except any you've labelled `on hold`. gamegen reads each issue (and looks at its screenshots), checks
 it's really something to change (it asks about a question, a duplicate, or
 something that works as intended), and shows you a short plan: a small bug
 gets a plain fix that a second helper checks, while a new look or a design
@@ -598,6 +598,7 @@ but it stays out of your gallery, your arcade and your trailers page.
 
 ```
 /gamegen --publish --unlisted
+/gamegen --publish --unlisted cousins
 /gamegen --publish --unlisted off
 ```
 
@@ -607,8 +608,18 @@ the game's address and players' saves don't change, and `--unlisted off` puts
 it back just where it was. For a game that was never listed, `off` adds it
 as new, trailer and all.
 
-Unlisted isn't private: anyone with the link can play it, and search engines
-may still show it.
+**A page of its own:** give a name, and the game goes on a page just for the
+games with that name, such as `example.com/cousins`, on your gallery's site.
+It's like a plans page for only those games: each has a card with its plan,
+its art, its walkthrough, its trailer and Play. The first game starts the
+page, and gamegen suggests a title and a line for it, which you can change in
+your reply. Nothing on your site links to it, search engines are asked not to
+list it or its games, and the games' repos are private unless you say
+otherwise. You send the page's address to whoever it's for. Use it while
+planning a game too: `/gamegen a frog game --plan-only --unlisted cousins`.
+
+Unlisted isn't private: anyone with the link can open it, and without a page
+of its own, search engines may still show the game.
 
 ## --arcade
 

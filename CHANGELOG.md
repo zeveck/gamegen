@@ -4,6 +4,17 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.30.4
+
+- **`--unlisted` with a name** gives a few games a page of their own.
+  `--publish --unlisted cousins` puts the game on `example.com/cousins`, on
+  your gallery's site, with the other games you give that name: like a plans
+  page for just those games. Nothing links to it, search engines are asked
+  not to list it or its games, and the games' repos are private unless you
+  say otherwise. You send the address to whoever it's for. It isn't private:
+  anyone with the address can open it (#113).
+- **`--fix all`** leaves out issues labelled `on hold`, and says which.
+
 ## v2026.12.30.3
 
 - **`--unlisted`:** publish a game without featuring it. It gets its address

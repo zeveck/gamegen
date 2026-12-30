@@ -181,7 +181,8 @@ is the game's share picture (`game/social-card.jpg`), the picture made to
 stand for the game: copy it to `media/trailer.jpg` for the README. Write
 `.gamegen/trailer/page.json` (video.py's `page()` shows the format: the
 game's font and colours, as on the walkthrough; with the plans page on for
-the game, `url`, the address the page will have there, so a shared link shows
+the game, or an unlisted page of its own (unlisted.md: then `unlisted` too),
+`url`, the address the page will have there, so a shared link shows
 its picture and, in apps that play them, the video, and the page gets a
 Share button: the video's own link, the page's, and a download) and build it:
 
@@ -197,7 +198,7 @@ the mp4, `poster.jpg` and `fonts/`), and the game's card links it
 gets no page: it's a file to use.
 
 **The trailers page.** When the trailer's page goes on the plans page (and
-the game isn't unlisted: publish.md, "Unlisted games"), the
+the game isn't unlisted: unlisted.md), the
 game is also added to (or updated on) `trailers/` at the root of the same
 site's repo: a page of every trailer, each a still that plays it in place,
 with Play now. `trailers/trailers.json` lists them, newest first (video.py's
