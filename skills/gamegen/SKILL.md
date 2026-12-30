@@ -7,7 +7,7 @@ description: >-
   web game for desktop and phones unless asked otherwise), play-tests every
   part of it, and reports when it's ready to play.
 argument-hint: "<your game idea> [--scope small|medium|large] [--3d] | --change <what> | --continue | --fix | --publish | help"
-allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/arcade.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(playwright-cli *)"
+allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/arcade.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/share.py *), Bash(playwright-cli *)"
 ---
 
 # /gamegen — make a game from a description
@@ -144,7 +144,7 @@ value) is the game description. Flags and defaults:
 | `--rounds` | design review rounds, 1 to 4 | `2` |
 | `--plan-only` | stop after the reviewed design, before spending (except `--share-design`'s mock pictures) | off |
 | `--share-design` | `page`, `doc` or `both`: share the reviewed design for comments (`references/share-design.md`) | off (`page` alone) |
-| `--mockups` | with `--share-design`: dollars for mock pictures, out of `--budget`; `0` for none | `5` |
+| `--mockups` | with `--share-design`: how much of the game to picture first, `casual`, `detailed` or `complete`, then optionally the most it may cost in dollars (`detailed 20`); a number alone is `casual` with that cap; `0` for none | `casual`, at most $5 |
 | `--art-sheet` | a page showing all the game's art and audio, once it's ready (`references/art-sheet.md`) | off |
 | `--walkthrough` | a page that follows one real full run of the finished game, with screenshots, explanations and its story (`references/walkthrough.md`) | off |
 | `--trailer` | the game's trailer: an mp4 of real play with its sound and music, no spoilers; optional notes steer it (`references/video.md`) | off |
@@ -156,6 +156,7 @@ value) is the game description. Flags and defaults:
 | `--stop-motion` | a stop-motion clay game, with models sculpted by claygen: 3D, or 2D with clay sprites when the request is 2D (`references/stop-motion.md`) | off |
 | `--publish` | put a finished web game online: optionally `cloudflare` (Cloudflare Pages, code still on GitHub) or `github` first, then the address (`example.com`, a full host, `github.io` or `pages.dev`) (`references/publish.md`) | off |
 | `--gallery` | with `--publish`: the GitHub repo of a gallery of their games, or `none` | none |
+| `--unlisted` | with `--publish`: put the game online, but keep it out of the gallery, arcade and trailers page, and remember it; `off`: list it (`references/publish.md`, "Unlisted games") | off |
 | `--arcade` | one page, on the gallery's site, to pick and play their games full screen, even with only a controller: all of them, or the ones named after it, or `controller` or `keyboard` (`references/arcade.md`); `none`, with a game: keep it out of the arcade | off (every game alone) |
 | `--making-of` | the README also tells how the game was made; publishing includes `design/` | off |
 | `--package` | `steam`, `windows` or `linux`: desktop apps of a finished web game (`references/package.md`) | off (`steam` alone) |
@@ -289,6 +290,12 @@ have, not a game description. "An arcade game" in a description is only a
 game. **`--arcade none`** is different: it goes with a game being made,
 changed or published, and keeps that game out of the arcade. Note `Arcade: no`
 in its `design/STATUS.md`, and carry on as usual.
+
+**Unlisted.** `--unlisted` with a game being made or changed is for when it's
+published: note `Unlisted: yes` in its `design/STATUS.md`, and carry on as
+usual. On its own, in a published game's folder, it means `--publish
+--unlisted`, and `--unlisted off` means `--publish --unlisted off`
+(publish.md, "Unlisted games").
 
 **Checking for bugs.** `--bugcheck` on its own checks a finished game with
 fresh reviewers and reports what's worth fixing: follow
@@ -457,8 +464,8 @@ does it still feel like what they described? Go through the brief's "what
 they asked for" checklist: each item is in the design, or (for a loose idea)
 the design says what serves its purpose instead.
 
-**With `--share-design`**, share the design now, with a few mock pictures
-(`--mockups`, $5 unless set): follow `references/share-design.md`. If the design was shared before (its link is
+**With `--share-design`**, share the design now, with mock pictures
+(`--mockups`: `casual` unless set): follow `references/share-design.md`. If the design was shared before (its link is
 in `design/STATUS.md`), keep that copy up to date instead.
 
 **The plans page.** When `publish.sh settings` shows an address for `GAMEGEN_PLANS`, add or

@@ -135,7 +135,8 @@ stages may add what the game turns out to need.
 - **Effort:** how big the game is (areas or levels, characters, battles or
   encounters, screens, pieces of art, animations, songs and sounds), and the
   biggest and riskiest pieces of work.
-- **Cost:** roughly how much of the budget each kind of asset will use.
+- **Cost:** roughly how much of the budget each kind of asset will use. Mock
+  pictures (`--mockups`) count at their expected cost, not their cap.
 
 ## Definition of done
 

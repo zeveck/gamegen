@@ -33,15 +33,39 @@ it can make neither, say so plainly, point to `design/GAME_DESIGN.md` and
 
 ## Mock pictures (`--mockups`)
 
-Before sharing, make a few concept pictures so reviewers can react to the
-look, not just the words: the main character (or two), the most important
-other characters, and one or two key places. Spend up to `--mockups`
-dollars on them (default $5; `--mockups 0` for none), out of the game's
-`--budget`, with the image tools and rules in asset-guide.md (the style line
-from the design, one subject per picture, no text in images). Even with
-`--plan-only`, these are the only thing spent before the person approves
-the rest; say so in the update ("I'm making about $5 of mock pictures for
-the shared design").
+Before sharing, make concept pictures so reviewers can react to the look,
+not just the words. `--mockups` says how much of the game to picture, and
+optionally the most it may cost, in dollars:
+
+| Level | The question it answers | What gets a picture | Cap unless they give one |
+|---|---|---|---|
+| `casual` (the default) | Is this the right mood? | 3 or 4 pictures: the main character, and a key place or two | $5 |
+| `detailed` | Is this the right game? | every area, the whole cast, the key objects and the main screens | $10 |
+| `complete` | Is everything right? | everything in the design, every item and each place's changed states too: close to a first draft of all the art | $30 |
+
+`--mockups detailed 20` is `detailed` with a $20 cap. A number alone is
+`casual` with that cap. `--mockups 0` makes none.
+
+- **The level says what to make; the cap only says when to stop.** Work out
+  the level's list of pictures from the design first, then what it should
+  cost. Never add pictures to use up a cap, and never thin out a level that
+  fits under it.
+- **Out of the game's `--budget`,** so never past what's left of it either.
+  `complete` can need more than the default $20 budget: say so before
+  starting, and that `--budget 40`, say, would cover it.
+- **If the list won't fit,** say what will be left out, and make the most
+  important first: the main character, one picture of each area, the rest of
+  the cast, the main screens, key objects, then items and changed states.
+- **Say it before making them:** the level, about how many pictures and the
+  expected cost ("Detailed mock pictures: about 25, roughly $5, and never
+  more than $10"). Even with `--plan-only`, they're the only thing spent
+  before the person approves the rest.
+- **In forecasts,** the design's cost estimate and any total given to the
+  person count what the mock pictures are expected to cost, not the cap.
+
+Make them with the image tools and rules in asset-guide.md (the style line
+from the design, one subject per picture, no text in images; a mock of a
+screen may show its panels and buttons, with the words left blank).
 
 Keep them in `design/mockups/`, record each in `design/ASSETS.md` as a
 mockup with its cost, and put them in the shared design beside the parts
@@ -60,6 +84,14 @@ areas, characters and pieces of art and music, and the biggest and riskiest
 work). Leave out file paths and internal notes. Keep the person's words
 where the design quotes their request. Nothing secret goes in: no keys, no
 `.env` values, no private paths.
+
+## The picture its link shows
+
+On the plans page, give the page its share picture, title and line before it
+goes up, and check them once it's live: "How a link to a page looks" in
+plans.md. The link is going to other people, and a game with no site yet has
+nothing else to show them. (On claude.ai, the page has no public address, so
+only the title and a `description` are needed.)
 
 ## After sharing
 

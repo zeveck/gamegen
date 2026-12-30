@@ -196,7 +196,8 @@ the mp4, `poster.jpg` and `fonts/`), and the game's card links it
 (walkthrough.md, "Publishing it"), titled "<Game>: Trailer". A `--video`
 gets no page: it's a file to use.
 
-**The trailers page.** When the trailer's page goes on the plans page, the
+**The trailers page.** When the trailer's page goes on the plans page (and
+the game isn't unlisted: publish.md, "Unlisted games"), the
 game is also added to (or updated on) `trailers/` at the root of the same
 site's repo: a page of every trailer, each a still that plays it in place,
 with Play now. `trailers/trailers.json` lists them, newest first (video.py's

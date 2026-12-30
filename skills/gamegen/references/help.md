@@ -84,12 +84,13 @@ idea ("for phones", "keep it tiny", "in Godot").
 | Option | What it does |
 |---|---|
 | `--share-design [page\|doc\|both]` | Share the design, with mock pictures, so others can weigh in |
-| `--mockups <dollars>` | With `--share-design`: how much to spend on mock pictures (default: 5) |
+| `--mockups [casual\|detailed\|complete] [dollars]` | With `--share-design`: how much of the game to picture, and the most it may cost (default: casual, up to $5) |
 | `--art-sheet` | A page showing all the game's art, animation and music, to see and share |
 | `--walkthrough` | A page that walks through a full run of the game, with screenshots and its story |
 | `--trailer` | A trailer for your game: a short video of real play, with its sound and music |
 | `--video <description>` | A short video of real play, as you describe it |
 | `--gallery <repo>` or `none` | With `--publish`: add the game to a gallery of your games |
+| `--unlisted` or `--unlisted off` | With `--publish`: put the game online but keep it out of your gallery, arcade and trailers page, until you list it |
 | `--arcade [names, controller, keyboard or none]` | A page where all your published games can be picked and played full screen, even with only a controller; `none` keeps a game you're making out of it |
 | `--making-of` | Show in the README how the game was made |
 | `--plans` or `--plans none` | Put this game's plan on your plans page (`GAMEGEN_PLANS`), or leave it off |
@@ -439,14 +440,26 @@ shared design up to date. Your own words always win over a reviewer's.
 
 ## --mockups
 
-**How much to spend on mock pictures** for `--share-design`, in dollars:
-pictures of the main characters and a key place or two, so reviewers can
-react to the look. The default is $5, out of your `--budget`; the best one
-often becomes the start of the game's art, so it's rarely wasted. `0` shares
-the design without pictures.
+**How much of the game to show in mock pictures** for `--share-design`, so
+reviewers can react to the look:
+
+- `casual` (the default): 3 or 4 pictures, the main character and a place or
+  two. Is this the right mood? Up to $5.
+- `detailed`: every area, the whole cast, key objects and the main screens.
+  Is this the right game? Up to $10.
+- `complete`: everything in the design, down to each item. Is everything
+  right? Up to $30.
+
+Add a number to change the most it may cost: `--mockups detailed 20`. That's
+a ceiling, not a goal: gamegen tells you how many pictures it plans and what
+they should cost, and spends no more than they need. A number alone means
+`casual` with that ceiling, and `0` shares the design without pictures. It
+all comes out of your `--budget`, so for `complete` you may want a bigger one.
+The best pictures often become the start of the game's art.
 
 ```
-/gamegen a rabbit adventure across storybook worlds --plan-only --share-design --mockups 10
+/gamegen a rabbit adventure across storybook worlds --plan-only --share-design --mockups detailed
+/gamegen a rabbit adventure across storybook worlds --plan-only --share-design --mockups complete 25 --budget 60
 ```
 
 ## --continue
@@ -571,10 +584,31 @@ games the way the page already shows the others. A games page you already
 have works too, if it's a GitHub repository you can push to.
 
 To use it every time, put `GAMEGEN_GALLERY=you/my-games` in your `.env`;
-`--gallery none` skips it for one game. Without either, there's no gallery.
+`--gallery none` skips it this time (to keep a game out for good, see
+`/gamegen help unlisted`). Without either, there's no gallery.
 Each game's title screen also gets a small link to the gallery in its
 lower-left corner. Either way, every publish ends with the game's link, title, description and
 picture, for adding it to any other site yourself.
+
+## --unlisted
+
+**Put a game online without featuring it.** It gets its own address and
+repo, "Report a bug" works, and your plans page links to it if you have one,
+but it stays out of your gallery, your arcade and your trailers page.
+
+```
+/gamegen --publish --unlisted
+/gamegen --publish --unlisted off
+```
+
+gamegen remembers, so later updates keep it unlisted until you turn it off.
+On a game that's already in your gallery, it takes it out (it asks first);
+the game's address and players' saves don't change, and `--unlisted off` puts
+it back just where it was. For a game that was never listed, `off` adds it
+as new, trailer and all.
+
+Unlisted isn't private: anyone with the link can play it, and search engines
+may still show it.
 
 ## --arcade
 

@@ -200,6 +200,22 @@ afterwards, and remembers that it was dismissed. The game:
 - Browsers only allow sound after the first tap or key press. Create or resume
   the `AudioContext` on that first input ("Tap to start" on the title screen
   covers it).
+- **Sound that fails comes back.** The computer's sound can fail for a moment.
+  The browser suspends the `AudioContext`, and Chrome can then get stuck: if one restart fails too,
+  every later `resume()` does nothing, and the game is silent until it's
+  reloaded. `suspend()` clears that. So wherever the context is made:
+
+  ```js
+  audioCtx.addEventListener('error', () => {
+    audioCtx.suspend().catch(() => {});
+    for (const e of ['pointerdown', 'keydown'])
+      addEventListener(e, () => audioCtx.resume().catch(() => {}), { once: true, capture: true });
+  });
+  ```
+
+  A controller's presses aren't among those events: in its layer, resume a
+  `suspended` context on any press. Never start sound only on the first
+  press of the game (`once: true` with nothing after it).
 - Use Web Audio (`AudioBuffer`s with `loop = true` for music) for everything:
   effects overlap and start instantly, and music loops cleanly. Avoid
   `<audio>` elements for music: on iPhones they can fail to play files served
@@ -360,9 +376,11 @@ understand it:
      art or a striking screenshot as the background, the main character, and
      the game's name in its own font and colors (load them from `game/` with
      relative paths), and the tagline if it has one. No credit or byline
-     unless the person asked for one there. Keep the name large, and keep it and anything
-     important inside the middle 1040x560 or so, with only background
-     outside: link previews (Teams, Slack, phones) crop to their own shapes.
+     unless the person asked for one there. Keep the name large, and keep it and
+     the main character whole inside the middle 630x630 (a long name on two
+     lines), with only scenery and extras outside: some apps show just that
+     square, and others (Teams, Slack, phones) crop to their own shapes, so
+     nothing that matters goes within 35 px of the top or bottom either.
   2. Screenshot it with `playwright-cli` at exactly 1200x630: serve the
      project root with `python3 "${CLAUDE_SKILL_DIR}/scripts/serve.py" <port> .`
      (127.0.0.1 only, caching off, and never hidden files like `.env`), open

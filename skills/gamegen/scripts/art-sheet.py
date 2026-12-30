@@ -31,8 +31,15 @@ Manifest:
   "links": {                                                 (optional)
     "base": "https://bloomhop.example.com/", "strip": "game/",
     "pictures": "link", "audio": "players"
+  },
+  "share": {                       (on the plans page: how a link to it looks when shared)
+    "url": "https://example.com/plans/bloom-hop/art/", "about": "All the art and music of Bloom Hop.",
+    "picture": "design/mockups/title.png", "name": "Bloom Hop", "focus": [0.5, 0.4]
   }
 }
+
+"share" needs only "url" and "about" once the game has its social card
+(game/social-card.jpg); share.py's opening comment explains the rest.
 
 With "links", files are linked where the game already serves them instead
 of copied: a file's address is base + its path without "strip" (files
@@ -48,6 +55,9 @@ import os
 import re
 import shutil
 import sys
+
+sys.dont_write_bytecode = True  # no __pycache__ in the plugin's folder
+import share  # noqa: E402  (beside this script)
 
 SIZES = {"cards": 512, "gallery": 720, "wide": 1400, "hero": 1400}
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
@@ -305,9 +315,14 @@ figcaption{{padding:8px 10px}}figcaption b,figcaption span{{display:block}}figca
 .tracks{{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
 .track{{background:#ffffff0d;border-radius:10px;padding:12px}}.track b,.track span{{display:block}}.track span{{opacity:.85;font-size:14px}}.track audio{{width:100%;margin-top:8px}}
 a:focus-visible,audio:focus-visible{{outline:3px solid {accent};outline-offset:3px}}"""
+    title = m.get("title", "The Art")
+    try:
+        tags = share.make(out, m.get("share"), title, m.get("font"), m.get("intro", ""))
+    except ValueError as err:
+        fail(err)
     page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<title>{e(m.get("title", "The Art"))}</title><style>{css}</style></head><body>'
+            f'<title>{e(title)}</title>{tags}<style>{css}</style></head><body>'
             + "".join(body) + f'<nav aria-label="Sections">{"".join(nav)}</nav><main>'
             + "".join(sections) + "</main></body></html>")
     with open(os.path.join(out, "index.html"), "w") as f:

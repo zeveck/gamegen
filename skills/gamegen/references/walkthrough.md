@@ -199,7 +199,10 @@ replaces the page.
 ## Publishing it
 
 With the plans page on for the game (`GAMEGEN_PLANS`), it goes there, and
-the game's card links it: "Design and art pages" in plans.md. Otherwise, on
+the game's card links it: "Design and art pages" in plans.md. Give the
+manifest `share` first (the page's address and a line about it, giving
+nothing away), so a link to it shows a picture; plans.md, "How a link to a
+page looks", says how to check it once it's live. Otherwise, on
 claude.ai, as the art sheet is published (art-sheet.md, "Publishing it"):
 the folder's `index.html`, `img/` and `fonts/` as an artifact titled
 "<Game>: Walkthrough", in the batches the script lists, republished to the

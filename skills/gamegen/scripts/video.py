@@ -48,6 +48,9 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlparse
 
+sys.dont_write_bytecode = True  # no __pycache__ in the plugin's folder
+import share  # noqa: E402  (beside this script)
+
 FPS = 30
 RATE = 48000
 MUSIC_SECONDS = 20  # a sound this long (looping or not) counts as the clip's music
@@ -237,19 +240,16 @@ video{{display:block;width:100%;height:auto;border-radius:12px;background:#000}}
 .more{{color:{accent};font-family:{head}}}
 a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}""" + share_css
     about = f"<p>{e(m['about'])}</p>" if m.get("about") else ""
-    share = [("og:type", "video.other"), ("og:title", f"{title}: Trailer")]
-    if m.get("about"):
-        share += [("description", m["about"]), ("og:description", m["about"])]
+    name, still = f"{title}: Trailer", os.path.join(out, "poster.jpg")
     if url:  # shared pictures and videos need full addresses
-        with Image.open(os.path.join(out, "poster.jpg")) as im:
-            pw, ph = im.size
+        with Image.open(still) as im:
+            size = im.size
         v = url + quote(vname)
-        share += [("og:url", url), ("og:image", url + "poster.jpg"), ("og:image:width", pw), ("og:image:height", ph),
-                  ("og:video", v), ("og:video:secure_url", v), ("og:video:type", "video/mp4"),
-                  ("og:video:width", w), ("og:video:height", h), ("twitter:card", "summary_large_image")]
-    tags = "".join(f'<meta {"property" if k.startswith("og:") else "name"}="{k}" content="{e(str(v))}">' for k, v in share)
-    if url:
-        tags += f'<link rel="canonical" href="{e(url)}">'
+        tags = share.tags(name, m.get("about"), url, url + "poster.jpg" + share.stamp(still), size, m.get("alt") or title, "video.other",
+                          [("og:video", v), ("og:video:secure_url", v), ("og:video:type", "video/mp4"),
+                           ("og:video:width", w), ("og:video:height", h)])
+    else:
+        tags = share.tags(name, m.get("about"), kind="video.other")
     doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
            f'<title>{e(title)}: Trailer</title>{tags}<style>{css}</style></head><body><main>'

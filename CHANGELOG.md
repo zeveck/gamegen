@@ -4,6 +4,36 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.30.3
+
+- **`--unlisted`:** publish a game without featuring it. It gets its address
+  and repo as usual, but stays out of your gallery, arcade and trailers page,
+  and gamegen remembers, so updates keep it that way until `--unlisted off`.
+  On a game that's already listed, it takes it out (after asking), and `off`
+  puts it back where it was. Unlisted isn't private: anyone with the link can
+  play (#112).
+- **`--mockups` in three sizes:** `casual` (3 or 4 pictures, for the mood, as
+  before), `detailed` (every area, the whole cast and the main screens) and
+  `complete` (everything in the design). Add a number for the most it may
+  cost, such as `--mockups detailed 20`. That's a ceiling, not a goal: gamegen
+  says how many pictures it plans and what they should cost before it makes
+  them. A number alone still works as it did (#105).
+- **Links to a game's pages show a picture.** A design page, art sheet,
+  walkthrough or trailer on your plans page now shares with a picture, its
+  title and a line about it. Before a game is built, that's its title picture
+  with its name on it; afterwards, its own share picture. Older pages get
+  theirs the next time the game's card is updated. New games' share pictures
+  also keep the name inside the middle square, the only part some apps show
+  (#111).
+- **Sound that fails comes back.** If the computer's sound failed for a
+  moment, a game could stay silent until it was
+  reloaded. New games start it again at the next press, and games you've
+  published get the same the next time you update them (#101).
+- **Clay games in 2D:** walks and runs use the step length claygen now works
+  out, instead of one measured by hand, and ground pieces join by what they
+  really show. Needs claygen v2026.12.27.2, and gamegen says so if yours is
+  older (#102).
+
 ## v2026.12.30.2
 
 - Several poses drawn in one picture are now cut into sprites by a tested

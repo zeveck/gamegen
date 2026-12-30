@@ -26,7 +26,9 @@ Manifest:
        "caption": "..."},
       {"say": "Hop quickly, the pads are sinking!", "who": "Old Toad"}
     ]}
-  ]
+  ],
+  "share": {"url": "https://example.com/plans/bloom-hop/walkthrough/", "about": "..."}
+                                (on the plans page: how a link to it looks when shared; see share.py)
 }
 """
 import html
@@ -35,6 +37,9 @@ import os
 import re
 import shutil
 import sys
+
+sys.dont_write_bytecode = True  # no __pycache__ in the plugin's folder
+import share  # noqa: E402  (beside this script)
 
 WIDTH = 1280  # screenshots are shown up to this wide
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
@@ -193,16 +198,20 @@ a:focus-visible{{outline:3px solid {accent};outline-offset:3px}}
 h1,h2,nav,cite,.play a{{font-family:{head_font}}}
 .play a{{display:inline-block;padding:12px 28px;border-radius:999px;background:{accent};color:{bg};font-weight:bold;font-size:20px;text-decoration:none}}
 main>.play{{margin-top:48px;text-align:center;max-width:none}}"""
+    try:
+        tags = share.make(out, m.get("share"), title, m.get("font"), m.get("intro", ""))
+    except ValueError as err:
+        fail(err)
     page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<title>{e(title)}</title><style>{css}</style></head><body>'
+            f'<title>{e(title)}</title>{tags}<style>{css}</style></head><body>'
             + "".join(body) + f'<nav aria-label="Chapters">{"".join(nav)}</nav><main>'
             + "".join(chapters) + button + "</main></body></html>")
     with open(os.path.join(out, "index.html"), "w") as f:
         f.write(page)
 
     files = sorted(os.path.relpath(os.path.join(d, n), out) for d, _, ns in os.walk(out) for n in ns
-                   if os.path.relpath(d, out).split(os.sep)[0] in ("img", "fonts"))
+                   if os.path.relpath(d, out).split(os.sep)[0] in ("img", "fonts") or os.path.join(d, n) == os.path.join(out, "social.jpg"))
     files.insert(0, "index.html")
     total = sum(os.path.getsize(os.path.join(out, f)) for f in files)
     shots = sum(1 for f in files if f.startswith("img"))

@@ -448,7 +448,16 @@ test('stop-motion in 2D: clay sprites from claygen, instead of anim8gen for clay
   assert.match(sm, /`heightPx`,\s+at a scale of\s+`height \* pixelsPerMeter \/ heightPx`/, 'a cast drawn to scale');
   assert.match(sm, /step it by the\s+distance moved/, 'walks step by distance, so feet do not slide');
   assert.match(sm, /at most\s+about 24/, 'and never faster than stop-motion on ones');
-  assert.match(sm, /Tile ground pieces\s+by their visible width/, 'clay stills tile by their visible width');
+  // claygen reports the stride and what shows, so nobody measures them by hand (#102).
+  assert.match(sm, /`walkCycle\(\{ planted: true, \.\.\. \}\)` and a run with `run: true`/);
+  assert.match(sm, /each one's `stride`, in the same units as `height`/);
+  assert.match(sm, /`opaque: \[x0, y0, x1, y1\]`/);
+  assert.match(sm, /Tile ground pieces by its width \(`x1 - x0`\), each\s+overlapping the next by about 1%/, 'clay stills tile by their visible width');
+  assert.match(sm, /near foot is\s+drawn 1 to 3 pixels below the anchor/);
+  assert.match(sm, /`--height-px 160`/);
+  assert.doesNotMatch(sm, /claygen doesn't\s+report it|adjust the stride until/);
+  const stride = JSON.parse(read('skills/gamegen/companions.json')).companions.claygen;
+  assert.ok(stride.minimum.split('.').map((n) => n.padStart(4, '0')).join('.') >= '2026.0012.0027.0002', 'the claygen that has them');
   assert.match(sm, /Load only what the title shows first/, 'heavy clay strips load in stages');
   assert.match(sm, /fewer frames\s+play faster: lower that clip's fps/, 'cutting frames keeps the cycle length');
   assert.match(sm, /idles and other\s+breathing loops are slow/, 'idles checked for pace');
@@ -600,6 +609,131 @@ test('finishing or remaking never changes the person\'s original', () => {
   assert.match(pub, /git merge --ff-only <branch>/);
   assert.match(pub, /\*\*The game must be in `game\/`\.\*\*/);
   assert.match(skill, /references\/finish-or-remake\.md/);
+});
+
+test('sound that fails comes back, in new games and when an older one is updated (#101)', () => {
+  const web = read(`${REFS}/web-target.md`);
+  assert.match(web, /\*\*Sound that fails comes back\.\*\*/);
+  assert.match(web, /addEventListener\('error', \(\) => \{\s+audioCtx\.suspend\(\)/, 'suspend() clears the stuck state in Chrome');
+  assert.match(web, /\['pointerdown', 'keydown'\]/);
+  assert.match(web, /controller's presses aren't among those events/);
+  assert.match(read(`${REFS}/publish.md`), /doesn't listen for its\s+`error`, add that \("Sound that fails comes back" in web-target\.md\)/);
+});
+
+test('--mockups: casual, detailed or complete, each with a cap that is never a goal (#105)', () => {
+  const share = read(`${REFS}/share-design.md`);
+  for (const [level, cap] of [['casual', 5], ['detailed', 10], ['complete', 30]]) {
+    assert.match(share, new RegExp('^\\| `' + level + '`.*\\| \\$' + cap + ' \\|$', 'm'));
+    assert.match(read(`${REFS}/help.md`), new RegExp('- `' + level + '`[^-]*\\$' + cap + '\\.'));
+    assert.ok(read('README.md').includes('`' + level + '`'));
+  }
+  assert.match(share, /A number alone is\s+`casual` with that cap\. `--mockups 0` makes none/);
+  assert.match(share, /Never add pictures to use up a cap/);
+  assert.match(share, /never past what's left of it/, "it comes out of the game's budget");
+  assert.match(share, /can need more than the default \$20 budget: say so before\s+starting/);
+  assert.match(share, /count what the mock pictures are expected to cost, not the cap/);
+  assert.match(share, /say what will be left out/);
+  assert.match(read(`${REFS}/design-template.md`), /count at their expected cost, not their cap/);
+});
+
+test('--unlisted: published, out of the gallery, arcade and trailers page, and remembered (#112)', () => {
+  const pub = read(`${REFS}/publish.md`);
+  const s = pub.slice(pub.indexOf('## Unlisted games'), pub.indexOf('## Cloudflare Pages'));
+  assert.ok(s.length > 500);
+  for (const fact of ['`Unlisted: yes`', 'arcade/games.json', 'trailers/trailers.json', 'sitemap.xml', '`--no-confirm`']) assert.ok(s.includes(fact), fact);
+  assert.match(s, /Every later `--publish` reads that and keeps it so/);
+  assert.match(s, /It isn't private: anyone with the link can play, and search engines may still\s+show it/);
+  assert.match(s, /Take Bloom Hop out of your gallery, arcade and trailers page\?/, 'taking a listed game out is asked first');
+  assert.match(s, /`Unlisted: yes` with nothing after it\s+means nobody has looked yet/, 'however it came to be unlisted, what still shows it comes down');
+  assert.match(s, /its full hash/, 'a short one cannot be fetched into a shallow copy');
+  assert.match(s, /add a trailer made since/);
+  assert.match(s, /the same description, the same release date, and\s+the same place/, 'listing it again puts it back as it was');
+  assert.match(s, /to the trailers page too/, 'listed for the first time, its trailer is too');
+  assert.match(pub, /## 5\. Add it to the gallery\s+Not for an unlisted game/);
+  assert.match(pub, /None of this for an unlisted game: it stays out/, 'an update never lists it');
+  assert.match(read(`${REFS}/arcade.md`), /`Arcade: no` or `Unlisted: yes`, unless they name it/);
+  assert.match(read(`${REFS}/video.md`), /the game isn't unlisted/);
+  assert.match(read(`${REFS}/help.md`), /Unlisted isn't private/);
+  assert.match(skill, /`--unlisted off` means `--publish --unlisted off`/);
+});
+
+test('every page on the plans page shares with a picture, a title and a line (#111)', () => {
+  const plans = read(`${REFS}/plans.md`);
+  assert.match(plans, /## How a link to a page looks/);
+  assert.match(plans, /scripts\/share\.py" add /);
+  assert.match(plans, /scripts\/share\.py" check https:/, 'the live picture is loaded after publishing');
+  assert.match(plans, /never a mock of a screen, with its menus and labels/);
+  assert.match(plans, /\*\*Older pages:\*\* whenever a game's card is updated/);
+  for (const ref of ['share-design.md', 'art-sheet.md', 'walkthrough.md']) assert.match(read(`${REFS}/${ref}`), /How a link\s+to a\s+page looks/, ref);
+  assert.match(read(`${REFS}/web-target.md`), /whole inside the middle 630x630/, "games' own social cards too");
+  assert.ok(skill.includes('scripts/share.py *)'), 'share.py runs without asking');
+});
+
+const noPillow = spawnSync('python3', ['-c', 'import PIL']).status !== 0 && 'no Pillow';
+test('share.py makes a page its picture and tags, and checks them once live', { skip: noPillow }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gg-share-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = join(ROOT, 'skills/gamegen/scripts/share.py');
+  const py = (code) => spawnSync('python3', ['-c', code], { cwd: dir, encoding: 'utf8' });
+  py("from PIL import Image\nim=Image.new('RGB',(2400,700),(40,90,60)); im.paste((200,30,30),(1600,250,1760,450)); im.save('title.png')");
+  mkdirSync(join(dir, 'design'));
+  const page = join(dir, 'design/index.html');
+  const body = '<body><p>A meta tag in the text: &lt;meta name="description"&gt;</p>\n<svg><title>A pond</title></svg></body></html>';
+  writeFileSync(page, `<!doctype html>\n<html><head><meta charset="utf-8"><title>Bloom &amp; Hop: the design</title>
+<meta content="an > old one" name="description"><meta property="og:image" content="old.png"><meta name=twitter:card content=summary>
+<meta name="viewport" content="width=device-width"><link rel="canonical" href="https://old.example.com/"><link rel="icon" href="i.png"></head>${body}`);
+  const add = (...more) => spawnSync('python3', [script, 'add', 'design', '--url', 'https://example.com/plans/bloom-hop/design', '--about', 'Hop on "every" pad.', ...more], { cwd: dir, encoding: 'utf8' });
+  const none = add();
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /game\/social-card\.jpg doesn't exist .*title mock picture/, 'a game not built yet needs its title picture');
+  const r = add('--picture', 'title.png', '--name', 'Bloom & Hop', '--focus', '0.7,0.5');
+  assert.equal(r.status, 0, r.stderr);
+  const one = readFileSync(page, 'utf8');
+  for (const tag of ['name="description" content="Hop on &quot;every&quot; pad."', 'property="og:title" content="Bloom &amp; Hop: the design"', 'property="og:description" content="Hop on &quot;every&quot; pad."',
+    'property="og:url" content="https://example.com/plans/bloom-hop/design/"', 'property="og:image:width" content="1200"', 'property="og:image:height" content="630"',
+    'property="og:image:alt" content="Bloom &amp; Hop"', 'name="twitter:card" content="summary_large_image"']) assert.equal(one.split(`<meta ${tag}>`).length, 2, tag);
+  const image = (h) => h.match(/og:image" content="(https:\/\/example\.com\/plans\/bloom-hop\/design\/social\.jpg\?v=[0-9a-f]{8})"/)[1];
+  assert.ok(image(one));
+  assert.ok(!one.includes('old one') && !one.includes('old.png') && !one.includes('old.example.com') && !one.includes('content=summary>'), 'the old tags are gone');
+  assert.ok(one.includes('name="viewport"') && one.includes('rel="icon"') && one.endsWith(body), 'and nothing else is touched');
+  // 1200x630, with what matters (the red block, right of the middle) brought to the middle.
+  const px = py("from PIL import Image\nim=Image.open('design/social.jpg'); red=[x for x in range(1200) if im.getpixel((x,240))[0]>150]; print(im.size, abs((red[0]+red[-1])/2-600)<4, 130<len(red)<160)").stdout.trim();
+  assert.equal(px, '(1200, 630) True True');
+  add('--picture', 'title.png', '--name', 'Bloom & Hop', '--focus', '0.7,0.5');
+  assert.equal(readFileSync(page, 'utf8'), one, 'the same picture keeps its address, and running it again changes nothing');
+  // Published: its own social card, as it is, at a new address.
+  py("from PIL import Image\nimport os\nos.mkdir('game'); Image.new('RGB',(1200,630),(10,20,200)).save('game/social-card.jpg')");
+  assert.equal(add().status, 0);
+  const two = readFileSync(page, 'utf8');
+  assert.notEqual(image(two), image(one), 'a replaced picture changes its address');
+  assert.equal(two.split('og:image"').length, 2);
+  for (const [bad, why] of [[['--picture', 'nope.png'], /nope\.png doesn't exist/], [['--picture', 'design/index.html'], /can't make the picture/], [['--focus', '2,0'], /"focus" is two numbers/], [['--name', 'Supercalifragilisticexpialidocious'.repeat(3)], /too long to draw/]]) {
+    const b = add(...bad);
+    assert.equal(b.status, 1);
+    assert.match(b.stderr, why);
+    assert.doesNotMatch(b.stderr, /Traceback/);
+  }
+  add();
+  // "check" loads the live page, and the picture from the address in it.
+  const { createServer } = await import('node:http');
+  const { execFile } = await import('node:child_process');
+  let base, lose = false;
+  const server = createServer((q, s) => {
+    const name = q.url.split('?')[0];
+    if (name.endsWith('.jpg') && lose) return s.writeHead(404).end();
+    s.end(name.endsWith('.jpg') ? readFileSync(join(dir, 'design/social.jpg')) : readFileSync(page, 'utf8').replaceAll('https://example.com/plans/bloom-hop/design/', base));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  t.after(() => server.close());
+  base = `http://127.0.0.1:${server.address().port}/design/`;
+  const check = (url) => new Promise((ok) => execFile('python3', [script, 'check', url], { timeout: 20000 }, (e, out, err) => ok({ code: e ? e.code : 0, out, err })));
+  const good = await check(base);
+  assert.equal(good.code, 0, good.err);
+  assert.match(good.out, /share: ok: Bloom & Hop: the design \| .*social\.jpg\?v=[0-9a-f]{8} loads, 1200x630/);
+  lose = true;
+  const lost = await check(base);
+  assert.equal(lost.code, 1);
+  assert.match(lost.err, /social\.jpg\?v=[0-9a-f]{8} answers 404/);
 });
 
 test('estimates are forecasts; only --budget limits spending', () => {
@@ -1288,6 +1422,13 @@ test('art-sheet.py builds the page from a manifest, and lists missing files', { 
   assert.match(pub, /<audio [^>]*src="https:\/\/g\.example\/audio\/keep\.mp3">/);
   assert.equal(readdirSync(join(dir, '.gamegen/art-sheet/audio')).length, 0, 'no sound copied');
   assert.match(linked('links'), /<a href="https:\/\/g\.example\/audio\/keep\.mp3"[^>]*>Listen ↗<\/a>/, 'a private repo gets links, not players');
+  // On the plans page, a link to it shows a picture (#111).
+  writeFileSync(join(dir, '.gamegen/art-sheet/manifest.json'), JSON.stringify({ title: 'Test: The Art', sections: [], share: { url: 'https://example.com/plans/test/art/', about: 'All of it.', picture: 'bg.jpg', name: 'Test' } }));
+  const shared = spawnSync('python3', [script, '.gamegen/art-sheet/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(readFileSync(join(dir, '.gamegen/art-sheet/index.html'), 'utf8'), /<meta name="description" content="All of it\.">.*og:image" content="https:\/\/example\.com\/plans\/test\/art\/social\.jpg\?v=/);
+  assert.ok(JSON.parse(readFileSync(join(dir, '.gamegen/art-sheet/batches.json'), 'utf8'))[0].includes('social.jpg'));
+  assert.ok(!existsSync(join(ROOT, 'skills/gamegen/scripts/__pycache__')), 'nothing is left in the plugin folder');
 });
 
 test('--walkthrough follows one real run of the finished game, linked from the plans card (#57)', () => {
@@ -1302,7 +1443,7 @@ test('--walkthrough follows one real run of the finished game, linked from the p
   assert.match(read(`${REFS}/plans.md`), /\*\*Design\*\*, \*\*Art\*\*, \*\*Walkthrough\*\* and \*\*Trailer\*\*/);
   assert.match(read('skills/gamegen/templates/plans.html'), /<a href="WALKTHROUGH_URL">Walkthrough<\/a>/);
   assert.match(read('skills/gamegen/templates/plans.html'), /<a href="TRAILER_URL">Trailer<\/a>/, 'a trailer page is linked from the card (#59)');
-  assert.match(read(`${REFS}/plans.md`), /`index\.html`, `img\/` and `fonts\/` only \(never `shots\/` or the `\.json`\s+files\)/, 'never the full-size originals');
+  assert.match(read(`${REFS}/plans.md`), /`index\.html`, `social\.jpg`, `img\/` and `fonts\/` only \(never `shots\/` or the `\.json`\s+files\)/, 'never the full-size originals');
   assert.match(read(`${REFS}/change.md`), /"Walkthrough:" in `design\/STATUS\.md`/, 'a change keeps it up to date');
   assert.match(ref, /^## Updating it$/m, 'an update redoes only what the change alters');
   assert.match(ref, /\*\*Size it to the game:\*\*/);
@@ -1356,6 +1497,19 @@ test('walkthrough.py builds the page from a manifest, and lists missing files', 
   writeFileSync(join(dir, 'game/manifest.json'), JSON.stringify({ chapters: [] }));
   const wrong = spawnSync('python3', [script, 'game/manifest.json'], { cwd: dir, encoding: 'utf8' });
   assert.match(wrong.stderr, /must be in a \.gamegen folder/);
+  // On the plans page, a link to it shows a picture (#111); anywhere else, only its title and first words.
+  assert.match(page, /<meta name="description" content="One run\."><meta property="og:type" content="website"><meta property="og:title" content="Test &lt;Game&gt;: Walkthrough">/);
+  assert.doesNotMatch(page, /og:image|og:url/);
+  mkdirSync(join(dir, 'game'), { recursive: true });
+  spawnSync('python3', ['-c', "from PIL import Image\nImage.new('RGB',(1200,630),'navy').save('game/social-card.jpg')"], { cwd: dir });
+  const m2 = { title: 'Test: Walkthrough', intro: 'One run.', chapters: [{ title: 'A', blocks: [{ text: 'Hi.' }] }], share: { url: 'https://example.com/plans/test/walkthrough/', about: 'The whole "run".' } };
+  writeFileSync(manifest, JSON.stringify(m2));
+  const shared = spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(readFileSync(join(dir, '.gamegen/walkthrough/index.html'), 'utf8'), /content="The whole &quot;run&quot;\.">.*og:image" content="https:\/\/example\.com\/plans\/test\/walkthrough\/social\.jpg\?v=[0-9a-f]{8}"/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.gamegen/walkthrough/batches.json'), 'utf8'))[0].slice(0, 2), ['index.html', 'social.jpg'], 'its picture goes up with it');
+  writeFileSync(manifest, JSON.stringify({ ...m2, share: { url: 'example.com' } }));
+  assert.match(spawnSync('python3', [script, '.gamegen/walkthrough/manifest.json'], { cwd: dir, encoding: 'utf8' }).stderr, /walkthrough: "url" must be this page's full https address/);
 });
 
 test('the Pages workflow stamps the service worker template', { skip: process.platform === 'darwin' && 'the workflow uses GNU sed' }, (t) => {
@@ -2153,8 +2307,9 @@ test('video.py makes an mp4 from clips, cards and the sounds the game played', {
   assert.match(html, /data-copy="https:\/\/example\.com\/plans\/test\/trailer\/trailer\.mp4">Copy video link<.*data-copy="https:\/\/example\.com\/plans\/test\/trailer\/">Copy page link<.*data-title="Test &lt;Game&gt;: Trailer" hidden>Share….*<a href="trailer\.mp4" download="test-game-trailer\.mp4">Download video</);
   // A shared link shows the picture and the video, by their full addresses.
   for (const tag of ['og:title" content="Test &lt;Game&gt;: Trailer"', 'og:description" content="Hop &amp; bloom."',
-    'og:url" content="https://example.com/plans/test/trailer/"', 'og:image" content="https://example.com/plans/test/trailer/poster.jpg"',
+    'og:url" content="https://example.com/plans/test/trailer/"', 'og:image:alt" content="Test &lt;Game&gt;"',
     'og:video" content="https://example.com/plans/test/trailer/trailer.mp4"', 'og:video:width" content="1920"']) assert.ok(html.includes(`<meta property="${tag}>`), tag);
+  assert.match(html, /<meta property="og:image" content="https:\/\/example\.com\/plans\/test\/trailer\/poster\.jpg\?v=[0-9a-f]{8}">/, 'a new poster gets a new address');
   assert.ok(existsSync(join(dir, '.gamegen/trailer/trailer.mp4')) && existsSync(join(dir, '.gamegen/trailer/poster.jpg')), 'the video and a poster still sit beside it');
   // The page of every trailer: a still that plays it in place, and Play now.
   mkdirSync(join(dir, 'trailers'));

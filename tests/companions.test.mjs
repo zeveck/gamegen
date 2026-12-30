@@ -141,6 +141,11 @@ test('claygen: the commands, flags and files stop-motion games use', { skip }, (
   has(readFileSync(join(skillDir, 'viewer/sprites.html'), 'utf8'), ['res.heightPx'], 'claygen sprites say the model\'s height in pixels (2026.12.13.14)');
   assert.doesNotMatch(readFileSync(join(skillDir, 'viewer/sprites.html'), 'utf8'), /set\.key\.position\.set/, 'claygen sprites are lit like the sheet (2026.12.13.15)');
   assert.match(readFileSync(join(skillDir, 'viewer/sprites.html'), 'utf8'), /getVertexPosition/, 'claygen sprite frames are measured from the posed model (2026.12.13.16)');
+  // What stop-motion.md has 2D games use instead of measuring by hand (gamegen#102): 2026.12.27.2.
+  has(run(cli, ['--help']), ['--height-px'], 'claygen sprites at a set height');
+  has(readFileSync(join(skillDir, 'references/runtime.md'), 'utf8'), ['`opaque: [x0, y0, x1, y1]`', '`stride`', 'in the same units as `height`'], 'claygen\'s sprite JSON');
+  has(readFileSync(cli, 'utf8'), ['stride: c.stride', 'opaque:'], 'claygen writes each clip\'s stride and what shows');
+  has(readFileSync(join(skillDir, 'references/puppets.md'), 'utf8'), ['planted: true', 'run: true'], 'claygen\'s walkCycle');
   has(readFileSync(join(skillDir, 'kit/lens.js'), 'utf8'), ['track'], 'claygen\'s lens.track');
   assert.ok(existsSync(join(skillDir, 'kit/scene-plan.js')) && existsSync(join(skillDir, 'references/scenes.md')), 'claygen ships scene-plan.js and scenes.md');
   // Its three.js is the same revision as meshgen's, so a game that uses both
