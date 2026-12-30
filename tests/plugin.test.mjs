@@ -537,6 +537,14 @@ test('guides for kinds of game: gated by the design, each says what it is for', 
   for (const s of ['hammering\nattack', 'both\nfalling at once', '## If the computer plays a fighter', 'button-masher', '## If there are more than two characters', '## What you see is what hits', '## If two buttons together are a move', 'Plain words']) {
     assert.ok(fight.includes(s), `fighting.md says ${s}`);
   }
+  // Researched from published tactics games, and tried on two of our own.
+  assert.match(skill, /references\/genres\/tactics\.md`, for turn-based tactics/);
+  assert.match(skill, /references\/genres\/tactics-scenes\.md` with it/);
+  assert.match(skill, /Camera line says\s+isometric, read `references\/isometric\.md`/);
+  assert.match(read(`${REFS}/design-template.md`), /^- Camera: .*\n.*isometric\.md/m);
+  assert.match(read(`${dir}/tactics.md`), /read isometric\.md too/);
+  assert.match(read(`${dir}/tactics.md`), /tactics-scenes\.md too/);
+  assert.ok(read(`${REFS}/isometric.md`).includes('templates/web/iso.js'));
   assert.doesNotMatch(fight, /Eldritch|github\.com|must have/i, 'cases without names, and no list of features');
   const pt = read(`${REFS}/playtest-guide.md`);
   // Phones (#67): turning doesn't zoom out, no tap-through onto a new card, creatures heard by distance.

@@ -32,7 +32,7 @@ same way you do: load the skill (`imagegen2`, `nanogen`, `anim8gen`,
 | The style anchor: main character, key art | nanogen or imagegen2 | Try the one that suits the style; keep the one that looks best |
 | Characters and objects with clean transparent edges (sprites, items, UI, icons) | imagegen2 with `--background transparent` | Native transparency, soft edges like fire, glow and fur. Use it whenever an image needs both transparency and the style anchor as a reference |
 | Backgrounds, scenery, parallax layers, title art | nanogen | Fast, cheap, good at painterly scenes; 72 style presets |
-| Tiles and textures | nanogen | Cheap iteration; check seams |
+| Tiles and textures | nanogen | Cheap iteration; check seams. Isometric tiles are flat textures laid by code: see isometric.md |
 | Quick variations and edits of an existing image | nanogen (multi-turn editing) or imagegen2 (`--image` edits) | Keeps the look while changing details |
 | Characters that move: walk, run, jump, idle, attack, hurt | anim8gen | Turns one reference character into short, consistent loops. Needs imagegen2, so it needs `OPENAI_API_KEY` |
 | Background music | audiogen `music` | One track per area or mood |
@@ -106,6 +106,9 @@ own:
   style anchor as the reference image), the camera view, the action, the frame
   count (2 to 8; 4 for most actions), the frame labels, the canvas size and the
   frame rate. It asks for clarification when any of these are unclear.
+- **Check a walk's legs,** frame by frame, at a readable size: the two steps
+  must lead with different legs. In one game both led with the same one. If
+  so, make it again, saying which leg is forward in each frame.
 - **Collect the frames.** anim8gen writes accepted frames to
   `assets/anim8gen/<animation-id>/frames/` in the project root (plus a preview
   GIF). Copy the frames into `game/assets/sprites/<name>/`, or pack them into

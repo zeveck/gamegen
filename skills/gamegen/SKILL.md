@@ -420,8 +420,16 @@ work on the game later (`--continue`, `--change`, `--fix`, `--bugcheck`),
 and give it to the agents that review, build and play-test it, as its top
 says. Most kinds have no guide; then nothing changes. So far:
 `references/genres/adventure.md`, for adventure games and RPGs,
-`references/genres/fighting.md`, for fighting games, and
-`references/genres/platformer.md`, for platformers.
+`references/genres/fighting.md`, for fighting games,
+`references/genres/platformer.md`, for platformers,
+`references/genres/tactics.md`, for turn-based tactics games and tactics
+RPGs, and `references/genres/tactics-scenes.md` with it, when fights cut to a
+separate picture of the two sides (as Shining Force's do).
+
+**Isometric games,** of any kind: when the design's Camera line says
+isometric, read `references/isometric.md` too, now and whenever you work on
+the game later, and give it to the same agents. Never read it for another
+view, or for a 3D game.
 
 ## Phase 3 — Design review
 
@@ -581,10 +589,11 @@ Dispatch one **Polish reviewer** (its role is in `references/review-roles.md`):
 a fresh agent that didn't build the game. Serve the game as the play-test
 does, and give it the address, the targeted sizes, the play-test guide and
 the skill folder (and `references/stop-motion.md` for any stop-motion game,
-and `references/3d.md` for a 3D one),
-but not your screenshots or anyone's opinions of them. It goes through every
-screen at every size against the polish checklist in its role. (For other
-targets, it checks what can be run here, and the screenshots.)
+`references/3d.md` for a 3D one, and `references/isometric.md` for an
+isometric one), but not your screenshots or anyone's opinions of them. It
+goes through every screen at every size against the polish checklist in its
+role. (For other targets, it checks what can be run here, and the
+screenshots.)
 
 Fix everything it finds, then scan and screenshot those screens again at
 every size, and replay every level's solution if anything in play changed.

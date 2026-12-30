@@ -19,7 +19,7 @@ Two or three sentences: what you do, why it's fun, what makes it different.
 - Platform: desktop | mobile | both
 - Target: web (plain HTML and JavaScript, no build step) | <engine>
 - Scope: small | medium | large (and why, if judged from the request)
-- Kinds: <what kinds of game this is, such as platformer, puzzle, adventure, RPG; a mix lists each>
+- Kinds: <what kinds of game this is, such as platformer, puzzle, adventure, RPG, tactics; a mix lists each>
 - Budget: $<n> for generated art and audio
 - Tools available: <which generators, which keys, play-test tools>
 - Credit: <the name from `publish.sh credit`, or none; never a stand-in>
@@ -29,6 +29,10 @@ Two or three sentences: what you do, why it's fun, what makes it different.
 
 What the player gets to be and feel. ("A tiny dragon greedily filling a cave
 with gold.")
+
+Anyone with a name gets one that belongs to this world and this person, not
+the first that comes to mind: too many games have a Pip, and two separate ones
+both named their hero Tamsin. Names the request gives stay as they are.
 
 ## Core loop
 
@@ -89,8 +93,13 @@ action. Mark which are must-haves.
 
 - The style in one line, and what it's like (for the image prompts).
 - The style anchor: which asset is made first and sets the look.
-- Palette (a few named colors), camera (side view, top down, ...), and the
-  game's logical resolution and pixel scale.
+- Palette (a few named colors), and the game's logical resolution and pixel
+  scale.
+- Camera: side view, top down, square tiles seen from the front, isometric
+  (then follow isometric.md), ... "3/4" can mean either of the last two. A
+  named game settles it: Final Fantasy Tactics, Disgaea and Diablo are
+  isometric; Shining Force, Fire Emblem and Zelda are square tiles seen from
+  the front. Otherwise, isometric when height or facing changes the rules.
 - How characters and backgrounds stay consistent across tools.
 
 ## Audio direction

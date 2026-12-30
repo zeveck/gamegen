@@ -15,10 +15,15 @@ audiogen plugins for art and sound, and meshgen for 3D games.
 - Guides for kinds of game live in `skills/gamegen/references/genres/`, one
   file per lesson-sharing group (`adventure.md` is for adventure games and
   RPGs), each saying at its top which kinds it's for. SKILL.md has only the
-  gate (the design's `Kinds:`). They grow only from real feedback (an issue,
-  a fix, a bugcheck, a report about a real game), never from research or
-  general knowledge, and there's no aim to cover every genre: add a lesson
-  to the guide for its kind, or start one, when a real game teaches it.
+  gate (the design's `Kinds:`). They're built from real games: ones made with
+  gamegen (an issue, a fix, a bugcheck, a report), and published ones we've
+  researched (`tactics.md`). Only particular lessons with a real game or
+  test behind them, never general advice and never cloning a game. There's
+  no aim to cover every genre: add a lesson to the guide for its kind, or
+  start one, when it would clearly make those games better.
+- Isometric drawing has its own guide, `references/isometric.md`, for any
+  kind of game with that view, and `templates/web/iso.js` (tested in
+  `tests/iso.test.mjs`), which is copied into those games unchanged.
 - 3D is opt-in (`--3d`, or "3D" in the request). All 3D guidance lives in
   `references/3d.md`, which only 3D games read; SKILL.md has just the gate.
 - The plugin is named `gamegen`, so its skill shows as `/gamegen:gamegen` (and

@@ -129,7 +129,8 @@ pressed?".
 - **No taps through onto a new card.** A card that appears where a touch
   control sits (a "Next level" button under the jump button) gets pressed by
   the tap that was meant for the game. Ignore clicks and taps on a newly
-  shown card for about a second (a delay on keys alone isn't enough), and
+  shown card (not one that only redraws itself, like a shop after buying) for
+  about a second (a delay on keys alone isn't enough), and
   `preventDefault` the touch controls' `touchstart` (in a listener added with
   `{ passive: false }`), so lifting a finger held on them can't make a click; or hide the touch controls while a card shows.
 - **Buttons that keep working:** never rebuild a clickable element every

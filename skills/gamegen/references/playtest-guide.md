@@ -435,6 +435,11 @@ the design folder:
 playwright-cli -s=desktop screenshot --filename=design/screenshots/desktop-level-2.png
 ```
 
+Banners and pop-ups that come and go ("Round 2: your turn") need one too, while
+they show, at each size: stop time first (web-target.md, "Stopping time"). In
+one game a banner broke into four stacked lines, and every ordinary
+screenshot missed it.
+
 **Scan the text at every screenshot.** `scripts/scan-text.js` reads the words
 on screen the way a player sees them. Load it once before the game, so it
 also notices text a canvas draws only once, and then scan:

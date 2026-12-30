@@ -4,6 +4,26 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.30
+
+- **Tactics games.** gamegen now has a guide for turn-based tactics games and
+  tactics RPGs, in the spirit of Final Fantasy Tactics, Shining Force, Fire
+  Emblem and Disgaea. It covers battles that differ from each other, computer
+  opponents that play sensibly, forecasts that are always right, turn order,
+  fair losses, and no way to save yourself into a corner. It was built from
+  research into the classics and from two trial games (#107).
+- **Fights in close-up.** For tactics games that cut to a big picture of the
+  two fighters, a guide to scenes that look great, take about two seconds, and
+  can always be skipped (#108).
+- **Isometric games,** of any kind: hills and cliffs at different heights, maps
+  that turn, buildings, and taps that land on the tile you see. gamegen has
+  tested code for the tricky geometry, and lays flat painted textures over it,
+  so tiles always line up (#106).
+- Play-tests now photograph banners that come and go, and a shop that redraws
+  itself no longer swallows the next tap (#109).
+- Characters get names that suit their world, rather than the first that comes
+  to mind, and a walk is checked for both steps using the same leg.
+
 ## v2026.12.29
 
 - "Report a bug": on a light accent color, such as yellow or gold, the form's
