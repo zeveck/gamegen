@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -60,6 +60,24 @@ test('nanogen: reference pictures and style presets', { skip }, () => {
 
 test('audiogen: music, sound effects, voices and loops', { skip }, () => {
   has(run(join(DIR, 'audiogen/skills/audiogen/generate.cjs'), ['--help']), ['music', 'sfx', 'voice', '--loop'], 'audiogen');
+});
+
+test('anim8gen: leg guides for walks, and files in the folder named', { skip }, () => {
+  const scripts = join(DIR, 'anim8gen/.codex/skills/anim8gen/scripts');
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-companion-'));
+  try {
+    const py = (file, ...args) => spawnSync('python3', [join(scripts, file), ...args], { cwd: dir, encoding: 'utf8', timeout: 60000 });
+    assert.match(py('skill_paths.py', 'walk-guides').stdout, /walk_guides\.py/);
+    has(readFileSync(join(scripts, 'walk_guides.py'), 'utf8'), ['--heading', '--tilt', '--out'], 'anim8gen');
+    has(readFileSync(join(scripts, '../references/prompting.md'), 'utf8'), ['## Walks and runs'], 'anim8gen');
+    // A game's folder inside another repository is used as given.
+    mkdirSync(join(dir, '.git'));
+    mkdirSync(join(dir, 'game'));
+    const root = py('layout_paths.py', 'hop', '--project-root', 'game', '--field', 'project_root');
+    assert.equal(root.stdout.trim(), join(realpathSync(dir), 'game'), root.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('meshgen: the commands, flags and output 3D games use', { skip }, () => {

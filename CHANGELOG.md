@@ -4,6 +4,19 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.30.2
+
+- Several poses drawn in one picture are now cut into sprites by a tested
+  tool, for any 2D game: it finds each pose by its shape, keeps them all at one
+  scale, and marks where the feet stand so nobody slides when the pose
+  changes (#110).
+- Walks no longer limp: anim8gen now draws which leg goes where for each frame,
+  so both steps don't lead with the same leg. Games kept inside another
+  project's folder also keep their animation files to themselves. Both need
+  anim8gen v2026.12.30, and gamegen says so if yours is older.
+- Packing a game's art takes far less time: the file setting gamegen used was
+  up to 45 times slower for files about 3% smaller.
+
 ## v2026.12.30
 
 - **Tactics games.** gamegen now has a guide for turn-based tactics games and

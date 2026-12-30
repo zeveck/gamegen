@@ -106,13 +106,39 @@ own:
   style anchor as the reference image), the camera view, the action, the frame
   count (2 to 8; 4 for most actions), the frame labels, the canvas size and the
   frame rate. It asks for clarification when any of these are unclear.
-- **Check a walk's legs,** frame by frame, at a readable size: the two steps
-  must lead with different legs. In one game both led with the same one. If
-  so, make it again, saying which leg is forward in each frame.
+- **Name the game folder** with `--project-root <game folder>` (its full
+  path), or a game inside another repository gets its files at that
+  repository's root.
+- **Walks and runs** use anim8gen's leg guides ("Walks and runs" in its
+  prompting.md): asked in words, both steps tend to lead with the same leg.
+  Check the two wide steps side by side, at a readable size, and make a wrong
+  one again.
 - **Collect the frames.** anim8gen writes accepted frames to
-  `assets/anim8gen/<animation-id>/frames/` in the project root (plus a preview
+  `assets/anim8gen/<animation-id>/frames/` in that folder (plus a preview
   GIF). Copy the frames into `game/assets/sprites/<name>/`, or pack them into
   one sprite sheet with Pillow, and load them from there.
+
+## Several poses in one picture
+
+When a character needs a few separate poses (ready, wind-up, strike, hurt; or
+front and back), ask imagegen2 for all of them in one picture, with the anchor
+as the reference: it costs about the same as one pose, and the face, clothes
+and size match better than in pictures made apart. Ask for "wide empty gaps,
+all exactly the same size", a transparent background, and nothing touching the
+edges. Four in a 2 by 2 grid works well. Then cut it:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/cut-sheet.py" .gamegen/candidates/bo-sheet.png \
+  game/assets/sprites/bo --names ready,windup,strike,hurt --height 640 \
+  --check .gamegen/bo-check.png
+```
+
+It finds each pose by its shape, keeps them all at one scale, and writes
+`sprites.json` with the foot of each: the point to stand on the ground, so
+nobody slides when the pose changes. Look at the check picture. If it finds the
+wrong number of poses it says so and writes nothing: usually two touch, so make
+the sheet again with wider gaps. For something that floats, or has fallen, set
+the foot by eye.
 
 ## Candidates and final files
 

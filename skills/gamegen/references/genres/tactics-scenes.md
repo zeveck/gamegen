@@ -48,8 +48,8 @@ blow is the timing: hold the wind-up, hurry the swing, hold the hit.
   face, clothes and size held in all nine, first try. A pose made separately
   didn't match. Weapons are drawn in. No sets for each weapon, no separate
   critical.
-- **Cut the sheet by its shapes,** not into quarters: poses nearly touch. Find
-  the shapes on a small copy, or it takes minutes. Feet go on one line.
+- **Cut the sheet with `scripts/cut-sheet.py`** (see asset-guide.md), not into
+  quarters: poses nearly touch. Feet go on one line.
 - **For a machine, count its parts** in the prompt ("one gun, two legs"): one
   grew a second barrel between poses.
 - **One drawing leads to the others:** this figure first, the map figure from
