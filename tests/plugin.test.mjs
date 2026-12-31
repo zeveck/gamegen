@@ -657,6 +657,17 @@ test('--unlisted: published, out of the gallery, arcade and trailers page, and r
   assert.match(skill, /`--unlisted` \(with a name or `off`\) means\s+`--publish --unlisted`/);
 });
 
+test('The title screen links to the repo with --making-of, private and unlisted too (#114)', () => {
+  const pub = read(`${REFS}/publish.md`), s = read(`${REFS}/unlisted.md`), help = read(`${REFS}/help.md`);
+  assert.match(pub, /With `--making-of`, whether the repo is public or\s+private and the game listed or not, a small link in the\s+lower-right to the game's repo/);
+  assert.doesNotMatch(s, /no `GitHub` link/);
+  assert.match(s, /the\s+`GitHub` one too, with `--making-of`, though the repo is private/);
+  assert.match(pub, /and a private repo, that the link\s+opens only for people with access to the repo[^;]*adding someone as a collaborator/, 'the report says who can open it');
+  const about = (flag) => help.split(`\n## ${flag}\n`)[1].split('\n## ')[0];
+  assert.match(about('--unlisted'), /GitHub repo with `--making-of`/, 'the help says what each link follows');
+  for (const flag of ['--unlisted', '--making-of']) assert.match(about(flag), /opens only for people you've added to it/, flag);
+});
+
 test('--unlisted <name>: a page for a few games that nothing leads to (#113)', () => {
   const s = read(`${REFS}/unlisted.md`);
   assert.match(s, /## A page of its own \(`--unlisted <name>`\)/);

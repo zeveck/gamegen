@@ -169,7 +169,9 @@ When it's published (publish.md), with these changes:
   `Sitemap:` line in `robots.txt`. It must not block anything there: a search
   engine has to read the page to see that it shouldn't list it. The canonical
   link and the preview tags stay, so its link still shows a picture.
-- **The title screen** (step 3.6): no `GitHub` link while the repo is private.
+- **The title screen** (step 3.6) keeps its links, as for any game: the
+  `GitHub` one too, with `--making-of`, though the repo is private. The report
+  says who can open it (step 6).
 - **The gallery** (step 5): the page's card, instead of the gallery and
   arcade. Its Play link, and any picture from the game's address, wait until
   HTTPS works there, as step 5 says of a gallery's.

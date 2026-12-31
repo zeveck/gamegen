@@ -286,8 +286,8 @@ it an unlisted game, noted as such.
    In the README, the "Play" link points at the address.
 6. **Links on the title screen.** With a gallery, a small link in the
    lower-left corner to the gallery, showing its address without `https://`
-   (`synapticnoise.com`). With `--making-of` (and a repo others can see: not
-   for a private one with an unlisted page), a small link in the
+   (`synapticnoise.com`). With `--making-of`, whether the repo is public or
+   private and the game listed or not, a small link in the
    lower-right to the game's repo, labelled `GitHub` (title and label: "<Game>
    on GitHub: how it was made"; opens in a new tab). Make them real links
    over the game, on the title screen only, inside the safe areas, in the
@@ -455,7 +455,11 @@ arcade too"), or, for an unlisted game, that it's still unlisted, and that
 `/gamegen --publish --unlisted off` lists it; for a game with a report server, whether bug reports are set up
 (feedback.md, "Is it set up?"); for a game with "Report a bug" in a private repo and no report server, the warning
 that only people with access to the repo can file a report (a link sent to
-anyone else leads them to a GitHub page they can't open); for a game with
+anyone else leads them to a GitHub page they can't open); for a game with the
+`GitHub` link on its title screen (step 3.6) and a private repo, that the link
+opens only for people with access to the repo (anyone else gets GitHub's "not
+found" page), and that adding someone as a collaborator, in the repo's
+settings, gives them access; for a game with
 `Feedback: hidden`, the `?feedback` link and the shortcut to hand to testers;
 and anything still pending (DNS to add, HTTPS still switching on and the
 gallery waiting for it, the repo's preview image), with exactly what to do,

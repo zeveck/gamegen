@@ -4,6 +4,15 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2026.12.31
+
+- **Unlisted games keep the GitHub link on their title screen.** With
+  `--making-of`, a game on an unlisted page now gets the small link to its
+  repo like any other game, even when the repo is private. A private repo's
+  link opens only for people you've added to it, and the publish report says
+  so. Games already published get theirs the next time you publish them
+  (#114).
+
 ## v2026.12.30.4
 
 - **`--unlisted` with a name** gives a few games a page of their own.

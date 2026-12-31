@@ -618,6 +618,10 @@ list it or its games, and the games' repos are private unless you say
 otherwise. You send the page's address to whoever it's for. Use it while
 planning a game too: `/gamegen a frog game --plan-only --unlisted cousins`.
 
+The small links on the game's title screen stay: the one to your gallery when
+you have a gallery, and the one to the game's GitHub repo with `--making-of`.
+If the repo is private, that one opens only for people you've added to it.
+
 Unlisted isn't private: anyone with the link can open it, and without a page
 of its own, search engines may still show the game.
 
@@ -691,7 +695,8 @@ with pictures. Publishing then includes the design notes too.
 ```
 
 When the game is published, its title screen also gets a small GitHub link
-in the lower-right corner, to the repo where all this is.
+in the lower-right corner, to the repo where all this is. If the repo is
+private, the link opens only for people you've added to it on GitHub.
 
 Without it, the README is all about the game. To always have it, put
 `GAMEGEN_MAKING_OF=on` in your `.env`.
