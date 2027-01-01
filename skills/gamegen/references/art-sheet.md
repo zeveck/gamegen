@@ -51,7 +51,8 @@ With the plans page on for the game (`GAMEGEN_PLANS`, or an
 unlisted page of its own), it goes there
 instead, linking to the game's own files: "Design and art pages" in
 plans.md. Give the manifest `share` first (the page's address, a line about
-it, and its picture), so a link to it shows a picture; plans.md, "How a link
+it, its picture, and `"unlisted": true`, which asks search engines not to
+list it), so a link to it shows a picture; plans.md, "How a link
 to a page looks", says which picture, and how to check it once it's live. Otherwise, on claude.ai, with the session's artifact tools: read the tool's own guide
 first, and publish the folder's files (index.html, `img/`, `audio/`,
 `fonts/`) as a new artifact titled "<Game>: The Art". If the script lists

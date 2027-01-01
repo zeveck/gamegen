@@ -657,7 +657,10 @@ gallery's site, kept apart from the gallery itself. Put
 `GAMEGEN_PLANS=example.com/plans` in your `.env` (with `GAMEGEN_GALLERY`
 set), and each game you plan gets a card there: its name, a picture, where it stands
 (planned, built, published) and its plan as files anyone can read or
-download. Someone else (or you, on another computer) can build one with
+download. Once the game has its own GitHub repo, the card links to that too;
+if the repo is private, the link opens only for people you've added to it.
+Anyone with the page's address can open it, but search engines are asked not
+to list it. Someone else (or you, on another computer) can build one with
 `/gamegen --continue <the plan's address>`. gamegen asks before putting a
 game's plan up. `--plans none` leaves one game off. For a game you'd
 already made before setting it, publish it again (`/gamegen --publish`), or

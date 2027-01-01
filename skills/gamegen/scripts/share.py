@@ -21,7 +21,8 @@ tags for it into the page, replacing any it had. Run from the project folder.
                the picture allows, since some apps show only a square there
     --place    top, middle or bottom: where the name goes (otherwise bottom)
     --alt      what the picture shows
-    --unlisted for an unlisted page: also ask search engines not to list it
+    --unlisted for an unlisted page, and a design or art page on the plans
+               page: also ask search engines not to list it
                (a page that already asks keeps asking, with or without this)
 
 "check" is for after publishing: it reads the live page's tags and loads the

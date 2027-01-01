@@ -108,6 +108,8 @@ Art, Walkthrough and Trailer pages beside it, the same "Asking first".
   one yet (with the pictures there are: never making new ones for it). One
   button, **Plan**, not Plan and Design. The plan's own files go in
   `<name>/<game-slug>/` only while no repo of the game's holds them.
+  **GitHub** is on the card too, as plans.md says, though most people with
+  the page can't open it.
 - **Its pages' pictures and sound open for everyone too.** Until the game is
   published, they're copied beside each page (no `links` in the art sheet's
   manifest), unless its repo is public. Once it's published, they come from
@@ -117,10 +119,11 @@ Art, Walkthrough and Trailer pages beside it, the same "Asking first".
   `robots.txt` (a line there asking search engines to stay out would tell
   everyone where it is), nor in the game. With a Jekyll gallery, leave its
   `_config.yml` alone.
-- **Search engines are asked not to list any of it.** The page's template
-  says so already. Its games' pages say so with `"unlisted": true`: in the
-  manifest's `share` (art sheet, walkthrough), in the trailer's `page.json`,
-  and `share.py add ... --unlisted` for a design page.
+- **Search engines are asked not to list any of it,** the walkthrough and
+  the trailer included. The page's template says so already. Its games' pages
+  say so with `"unlisted": true`: in the manifest's `share` (art sheet,
+  walkthrough), in the trailer's `page.json`, and `share.py add ...
+  --unlisted` for a design page.
 
 **Is the name free?** With the gallery cloned (plans.md, "The gallery repo"),
 look at `<name>/`:
@@ -191,7 +194,8 @@ their own domain, that it will show in the public lists of secure addresses,
 which the free address (`--publish github.io`) avoids.
 
 **After publishing,** check that Play, Plan and the card's other links open
-without signing in (`curl -s -o /dev/null -w '%{http_code}'`), that the live
+without signing in (`curl -s -o /dev/null -w '%{http_code}'`; not GitHub, when
+the repo is private), that the live
 game and page both have the `noindex` line, and each page's shared picture
 with `share.py check <address> --unlisted`. The report gives the page's
 address first, since that's the link to send, and says that nothing else
@@ -206,8 +210,7 @@ leads to it.
   and do what "The game itself" says.
 - **Leaving a page** (`--unlisted off`): the card and folder move to the plans
   page, when `GAMEGEN_PLANS` is set and it isn't `--plans none`; otherwise
-  they're removed. Rebuild its pages without `unlisted`, and run
-  `share.py add` without it on the design page after taking out its robots
-  line. Take the robots line out of `game/index.html` too, and give it back
+  they're removed. Rebuild its walkthrough and trailer pages without
+  `unlisted`; its design and art pages keep it there (plans.md). Take the robots line out of `game/index.html` too, and give it back
   its `sitemap.xml`. The repo stays private: say so. If the page has no games
   left, say so, and ask whether to take it down.

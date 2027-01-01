@@ -4,6 +4,24 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2027.1.1
+
+- **Characters fit their places.** Before a background is accepted, gamegen
+  now puts the character on it at the size they have in the game, and looks at
+  all the backgrounds together, so a door up to someone's chest or a tiny bed
+  is caught. The polish pass and `--bugcheck` look for it too, and for any
+  other art that's wrong at a glance (#115).
+- **Obviously wrong art is fixed early.** It counts as a bug, not polish, and
+  making a picture again counts as a small fix, with its cost given. It's no
+  longer put last because it needs new art (#115).
+- **The plans page links to each game's GitHub repo,** once the game has one.
+  If the repo is private, the link opens only for people you've added to it.
+  Cards on a page made with `--unlisted <name>` have it too (#116).
+- **Search engines are asked not to list the plans page,** or the Design and
+  Art pages on it. Trailers and walkthroughs can still be found. A page you
+  already have gets both changes the next time one of its games is updated
+  (#116).
+
 ## v2026.12.31
 
 - **Unlisted games keep the GitHub link on their title screen.** With

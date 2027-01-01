@@ -10,7 +10,7 @@ Every reviewer returns a list of findings in this form:
 ```
 ### <short title>
 Severity: must-fix | should-fix | nice
-Who meets it: most | some | few. How bad: breaks | looks broken | a little off. Fix: small | medium | large
+Who meets it: most | some | few. How bad: breaks | looks broken | a little off. Fix: small | medium | large (new art: how many pictures, and about what they cost)
 What's wrong: <specific; quote the design where you can>
 Why it matters: <the effect on the player or the build>
 Suggestion: <a concrete change>
@@ -39,9 +39,19 @@ Judge each finding on three things:
   an unusual setup, a slow connection, or deliberate misuse.
 - **How bad it is.** *Breaks*: can't go on, lost progress, no sound, a crash,
   a publish that fails. *Looks broken or misleads*: overlapping text, a
-  hidden pad, the wrong control named. *Looks a little off*: a lone word on a
-  line, an element slightly over the art.
-- **How big the fix is:** small, medium or large.
+  hidden pad, the wrong control named, obviously wrong art. *Looks a little
+  off*: a lone word on a line, an element slightly over the art.
+- **How big the fix is:** small, medium or large. **Making a picture again is
+  a small fix,** even for a whole set of them: usually cents a try, and no
+  code to change. Call it bigger only from a real estimate (how many pictures,
+  times what one costs: "Budget" in asset-guide.md).
+
+**Obviously wrong art is a bug, not polish:** people too big for the doors, a
+character in another style, a hand with six fingers, anything a player sees at
+a glance is wrong. The more obvious it is, the more the whole game feels
+unfinished, and it's among the cheapest things to put right. So it goes near
+the top, straight after what breaks the game, and is fixed early. Never rank
+it low because "it needs new art": work out the cost first, and say it.
 
 A suggested improvement is weighed the same way: how many players gain, and
 how much. In a design review, judge the game the design would produce: a
@@ -227,6 +237,14 @@ The polish checklist:
   win or ending screen, or the preview pictures (the social card, the GitHub
   preview image). The credit belongs on the Credits screen only, unless the
   person asked for it somewhere else.
+- **Characters that don't fit their places:** doors up to someone's chest,
+  tiny beds, seats and counters at the wrong height. Looking at each screen
+  alone misses this, so make the sheet of the character on every background
+  ("Characters fit their places" in asset-guide.md, with the heights and
+  places from the game's own code or data), and look at every picture on it.
+- **Art that looks wrong at a glance:** a style, line or palette that doesn't
+  match the rest, things in one picture at different scales, extra limbs,
+  garbled signs, a cut-off or stretched picture.
 - **Anything else that looks unfinished.**
 
 Use the same finding format, with the screen, the size and a screenshot for

@@ -40,7 +40,9 @@ counts here most of all: only what clears it is reported as worth fixing.
    reproduce or doesn't clear the bar. The reviewers don't see what's
    already known (fresh eyes); you match their findings against it. A known
    one is reported as still open, not as new, and one judged below the bar
-   before stays there unless the game changed.
+   before stays there unless the game changed. For wrong art, work out what
+   making it again would cost (how many pictures, times what one costs), and
+   size the fix by that, as the bar says.
 5. **Stop the server.**
 
 ## The report
@@ -49,7 +51,9 @@ Short and plain, in words a player would use:
 
 - **Worth fixing,** most important first: what goes wrong, where (the
   screen, the size, the steps), how often a player would meet it, and how
-  big the fix is (small, medium or large). A screenshot path for anything
+  big the fix is (small, medium or large), with about what any new art would
+  cost. Obviously wrong art comes straight after what breaks the game (the
+  bar says why). A screenshot path for anything
   visual.
 - **Also noticed,** in one line: anything that didn't clear the bar but the
   person might care about, or nothing.

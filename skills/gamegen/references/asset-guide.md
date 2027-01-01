@@ -17,6 +17,8 @@ generated assets at all: draw everything in code.
 assets to agents (one for audio, one or two for images), and have them look at
 their own results. Each agent's prompt must carry: the style line and the path
 to the style anchor; the exact asset list it owns, with sizes and file names;
+for backgrounds, how tall the main character stands on screen ("Characters fit
+their places", below);
 its share of the budget; the note above that spending is pre-approved (it
 can't ask the person anything); the rule to work in the candidates folder
 (below); and what to return: for each asset, the final file, the tool, the
@@ -74,7 +76,9 @@ poses, or animate them in code (bobbing, squash and stretch, rotation).
   stray pixels.
 - **No text or logos in images.** Generators misspell words, and text can't be
   translated or resized. Draw it in code.
-- **Backgrounds.** Make them wider than the screen when the game scrolls, and
+- **Backgrounds.** Where characters stand in them, draw them to the
+  characters' size ("Characters fit their places", below). Make them wider
+  than the screen when the game scrolls, and
   check they tile or extend cleanly. Separate layers (far, middle, near) make
   parallax easy and cheap.
 - **Tiles.** Ask for seamless tiles and check them repeated side by side
@@ -180,6 +184,38 @@ images (upright and tipped, in play and in a story picture, before and
 after) is the same object in each: make the later ones with the first as a
 reference, and look at them side by side. A story picture of something the
 player then sees in play shows it the same way, in the same place.
+
+**Characters fit their places.** A door that reaches a character's chest makes
+the whole place look like a miniature, and everyone who plays sees it. It
+doesn't show in the background alone, so never accept one without a character
+on it.
+
+- **Before making one,** settle how tall the main character stands on screen.
+  Say it in each background's prompt as a share of the picture ("a grown
+  person standing on this street is 40% of the picture's height, so its doors
+  are a little taller than that; draw no people"), and give the character's
+  picture as a reference, for size only.
+- **Before accepting any,** put the character on all of them, at in-game size,
+  standing where the game stands them, and look at them together:
+
+  ```bash
+  python3 "${CLAUDE_SKILL_DIR}/scripts/scale-sheet.py" .gamegen/scale.jpg \
+    --sprite game/assets/sprites/bo/idle.webp --height 0.4 --ground 0.85 \
+    game/assets/bg/street.webp game/assets/bg/cellar.webp@0.55,0.9
+  ```
+
+  `--height` and `--ground` (where the feet are) are shares of the background's
+  height as the game draws it; `@height,ground` after a background gives it its
+  own, and more than one shows a character nearer and farther away. Use the
+  game's own numbers, or the design's until it's built. If nobody walks around, use
+  the people who stand in each place, or the fighters.
+- **What must fit them:** doors they could walk through, beds they could lie
+  in, stairs they could climb, seats, tables and counters at the right height.
+  Judge each against someone standing beside it: a door far down the street is
+  rightly smaller. Make a wrong one again, unless the design wants it that way
+  (a mouse in a kitchen, a giant's house).
+- **Places built from tiles, or in 3D or isometric:** look at a screenshot of
+  each place with the character beside its doors and furniture instead.
 
 ## Budget
 

@@ -699,6 +699,44 @@ test('--unlisted <name>: a page for a few games that nothing leads to (#113)', (
   assert.doesNotMatch(page, /GALLERY_URL|PLANS_TITLE|https?:/, 'and it leads nowhere else');
 });
 
+test('the plans page links each game\'s repo, and asks search engines to leave it out (#116)', () => {
+  const plans = read(`${REFS}/plans.md`), page = read('skills/gamegen/templates/plans.html');
+  for (const f of ['plans.html', 'unlisted.html']) {
+    const h = read(`skills/gamegen/templates/${f}`);
+    assert.match(h, /<a href="GAME_URL">Play<\/a>\s+<a href="REPO_URL">GitHub<\/a>\s+<\/nav>/, f);
+    assert.match(h, /GitHub when it has a repo of its own \(private too\)/, f);
+  }
+  assert.match(page, /<meta name="robots" content="noindex, nofollow, noarchive">\n<title>/);
+  assert.doesNotMatch(page, /name="gamegen" content="unlisted"/, 'the plans page is never taken for an unlisted one');
+  assert.match(plans, /\*\*GitHub\*\*, last, once the game has a repo of its\s+own: the repo itself/);
+  assert.match(plans, /public or\s+private\. A private one opens only for people with access/);
+  assert.match(plans, /Keep it, and them, out of `sitemap\.xml`, and out of\s+`robots\.txt` too/);
+  assert.match(plans, /\*\*A plans page made before\*\*[^]*?so a rebuild keeps it\)[^]*?GitHub link on each\s+card whose Plan opens a game's own repo/, 'older pages get both');
+  assert.match(plans, /--font <the page's font file> --unlisted\n/, 'the design page asks too');
+  assert.match(plans, /`"unlisted": true` in the art sheet's\s+`share`/);
+  assert.match(plans, /Trailer and Walkthrough pages can be listed/);
+  assert.match(read(`${REFS}/art-sheet.md`), /`"unlisted": true`, which asks search engines not to\s+list it/);
+  assert.match(read(`${REFS}/unlisted.md`), /\*\*GitHub\*\* is on the card too/);
+  assert.match(read(`${REFS}/help.md`).split('\n## --plans\n')[1].split('\n## ')[0], /search engines are asked not\s+to list it/);
+});
+
+test('characters fit their places, and obviously wrong art is an early, small fix (#115)', () => {
+  const art = read(`${REFS}/asset-guide.md`), roles = read(`${REFS}/review-roles.md`);
+  const bug = read(`${REFS}/bugcheck.md`), change = read(`${REFS}/change.md`);
+  assert.match(art, /\*\*Characters fit their places\.\*\*/);
+  assert.match(art, /as a share of the picture/, 'the prompt says how tall the character is');
+  assert.match(art, /scripts\/scale-sheet\.py" \.gamegen\/scale\.jpg/);
+  assert.ok(skill.includes('scripts/scale-sheet.py *)'), 'it runs without asking');
+  const polish = roles.split('\n## Polish reviewer')[1].split('\n## ')[0], bar = roles.split('\n## The bar\n')[1].split('\n## ')[0];
+  assert.match(polish, /\*\*Characters that don't fit their places:\*\*[^]*?sheet of the character on every background/);
+  assert.match(polish, /\*\*Art that looks wrong at a glance:\*\*/);
+  assert.match(bar, /\*\*Making a picture again is\s+a small fix,\*\*/);
+  assert.match(bar, /\*\*Obviously wrong art is a bug, not polish:\*\*/);
+  assert.match(bar, /Never rank\s+it low because "it needs new art": work out the cost first/);
+  for (const [name, text] of [['bugcheck', bug], ['change', change]]) assert.match(text, /Obviously wrong art comes straight after what breaks the game/, name);
+  assert.match(bug, /what\s+making it again would cost/);
+});
+
 test('issues labelled "on hold" are left out of "all" (--fix all, and in this repo)', () => {
   assert.match(read(`${REFS}/change.md`), /`all`: every open issue\s+except those labelled `on hold` \(say which were left out/);
   assert.match(read(`${REFS}/help.md`), /every\s+open one except any you've labelled `on hold`/);

@@ -19,7 +19,12 @@ address adds to the gallery's own address (`gh api repos/<gallery>/pages
 address isn't on the gallery's site, is the gallery's own address, or no
 gallery is set, say so and carry on. It's a page of its
 own: the gallery page never links to it (the plans page links to the
-gallery, from the template).
+gallery, from the template). Anyone with the address can open it, but
+search engines are asked not to list it, or the Design and Art pages on it,
+which only it leads to. Keep it, and them, out of `sitemap.xml`, and out of
+`robots.txt` too: a search engine that can't read a page can't see that it's
+asked not to list it. Trailer and Walkthrough pages can be listed: the
+gallery and the trailers page lead to them.
 
 It only ever puts up a plan the game already has (its `design/` folder); it
 never writes one. A game without one gets "there's no plan for this game".
@@ -95,11 +100,22 @@ repo's `design/` folder, or
 `https://github.com/<gallery repo>/tree/main/<plans folder>/<game-slug>`;
 GitHub shows the README and lets anyone download the files, however the
 gallery site is built), **Design**, **Art**, **Walkthrough** and **Trailer** when it has those pages
-(below, or their claude.ai links if they're shared there), and **Play**
-once it's published. Check each link whenever the card is updated (a
+(below, or their claude.ai links if they're shared there), **Play**
+once it's published, and **GitHub**, last, once the game has a repo of its
+own: the repo itself (`https://github.com/<owner>/<repo>`), public or
+private. A private one opens only for people with access to it, so check it
+with `gh repo view <owner>/<repo>`, and say so in the report when its link is
+new. A game whose plan is only copied here has no repo, so no GitHub link.
+Check each link whenever the card is updated (a
 `--publish` without `--making-of` takes `design/` out of a game repo not
 made with `--repo`: then the plan is copied as above). Newest first; a game already there gets its card
 updated, not a second one. Never change the gallery's own page.
+
+**A plans page made before** v2027.1.1 gets what it lacks whenever a card on
+it is updated: the template's `<meta name="robots" ...>` line, in its head;
+that line in each Design and Art page here that has none (for an art sheet,
+`"unlisted": true` in its manifest's `share` too, so a rebuild keeps it); and a
+GitHub link on each card whose Plan opens a game's own repo.
 
 ## Design and art pages
 
@@ -150,12 +166,16 @@ Chat apps and social sites read them from tags in the page, and
   ```bash
   python3 "${CLAUDE_SKILL_DIR}/scripts/share.py" add .gamegen/gallery/<plans folder>/<game-slug>/design \
     --url https://<this site>/<plans folder>/<game-slug>/design/ --about "<one line>" \
-    --picture design/mockups/<title picture>.png --name "<Game>" --font <the page's font file>
+    --picture design/mockups/<title picture>.png --name "<Game>" --font <the page's font file> --unlisted
   ```
 
   A page that loads its font from the web (Google Fonts) has no file to give:
   download the font's `.ttf` or `.woff2` first. Without `--font`, the name is in
   a plain one.
+
+- **The design page and the art sheet ask search engines not to list them:**
+  `--unlisted` with `share.py add`, and `"unlisted": true` in the art sheet's
+  `share`.
 
 - **The picture:** once the game has its own `game/social-card.jpg`, that one,
   as it is. Before that, the title mock picture (or the best one of the main
@@ -180,8 +200,11 @@ After pushing, once the site has updated, check each page that changed. It loads
 the page and its picture from the address in the tags:
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/share.py" check https://<this site>/<plans folder>/<game-slug>/design/
+python3 "${CLAUDE_SKILL_DIR}/scripts/share.py" check https://<this site>/<plans folder>/<game-slug>/design/ --unlisted
 ```
+
+(`--unlisted` for a Design or Art page: it checks for the search engine line
+too.)
 
 ## Sending it
 

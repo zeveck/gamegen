@@ -43,7 +43,8 @@ and ask. The same goes for `--fix`. Then:
    `design/STATUS.md`. Update the design with the change, and follow it
    through: a new title also means the title screen, logo, app name and icon
    labels, social card, GitHub preview image and README; new art matches the
-   style anchor and style line.
+   style anchor and style line, and a new background or character is checked
+   on the scale sheet ("Characters fit their places" in asset-guide.md).
 2. For anything that changes how the game plays, run one short design review
    round on the change.
 3. Make only the assets the change needs (and if the game has an art sheet,
@@ -93,6 +94,12 @@ and ask. The same goes for `--fix`. Then:
    changed, and report what changed and how to play it. If the game is published, end
    with "Run `/gamegen --publish` to put this version online." Never publish
    without being asked.
+
+**What to do first, and what to suggest next:** with several changes, or a list
+of what's still worth doing, order them by "The bar" in review-roles.md.
+Obviously wrong art comes straight after what breaks the game: making it again
+is a small, cheap fix, so give its cost, and never put it last because it needs
+new art.
 
 ## Fixing GitHub issues (`--fix`)
 
@@ -144,7 +151,8 @@ and stop.
      fresh agent review the fix, given
      the code and the issue, not your conclusion.
    - **A design or art change:** the full path above (a design review round
-     for anything that changes how it plays, matching art, the README).
+     for anything that changes how it plays, matching art, the README). Art
+     that's obviously wrong is done early, with the bugs.
    - **Not something to do** (step 2): say so and leave it.
 
    Then go on, unless it's `all` with more than a handful, or anything
