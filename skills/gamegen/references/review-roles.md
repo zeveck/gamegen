@@ -133,8 +133,9 @@ missing.
 - **One look.** Will images from different tools (nanogen, imagegen2,
   anim8gen) match? Is there a style anchor, and is it made first and reused as
   a reference? Are the palette and resolution settled?
-- **Made once.** Which objects appear in more than one image (a prop in
-  play and in a story picture, before and after)? Each is designed once,
+- **Made once.** Which people, creatures, objects and places appear in more
+  than one image (in play and in a story picture, before and after)? Each is
+  designed once, with the ways it changes,
   and the asset list says to make the others from it as a reference.
 - **Complete list.** Does the asset list cover every character, animation,
   background, tile, item, UI piece, icon and sound the design mentions?
@@ -242,6 +243,12 @@ The polish checklist:
   alone misses this, so make the sheet of the character on every background
   ("Characters fit their places" in asset-guide.md, with the heights and
   places from the game's own code or data), and look at every picture on it.
+  Props and other characters go beside the main one the same way.
+- **Pictures that don't match the words about them,** and **the same thing
+  drawn differently** where the game doesn't mean it: read every name,
+  description and line beside what's on screen with it, and put all the
+  pictures of each main character, creature, object and place side by side
+  ("Look at everything" in asset-guide.md).
 - **Art that looks wrong at a glance:** a style, line or palette that doesn't
   match the rest, things in one picture at different scales, extra limbs,
   garbled signs, a cut-off or stretched picture.

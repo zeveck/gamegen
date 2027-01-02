@@ -720,6 +720,32 @@ test('the plans page links each game\'s repo, and asks search engines to leave i
   assert.match(read(`${REFS}/help.md`).split('\n## --plans\n')[1].split('\n## ')[0], /search engines are asked not\s+to list it/);
 });
 
+test('pictures match their words, good art is not left out by accident, and things fit beside people (#117, #118, #120)', () => {
+  const art = read(`${REFS}/asset-guide.md`), play = read(`${REFS}/playtest-guide.md`);
+  const polish = read(`${REFS}/review-roles.md`).split('\n## Polish reviewer')[1].split('\n## ')[0];
+  // Everything the game describes, not only story scenes.
+  const words = art.split('**Pictures match the words about them,**')[1].split('\n**')[0];
+  for (const w of ['an item', 'an enemy', 'a place', 'an icon', 'a story scene', 'with its words showing']) assert.ok(words.replace(/\s+/g, ' ').includes(w), w);
+  assert.match(polish, /\*\*Pictures that don't match the words about them,\*\*/);
+  assert.match(art, /\*\*The same thing looks the same everywhere\.\*\*[^]*?Only differences the\s+game means are right/);
+  assert.match(polish, /\*\*the same thing\s+drawn differently\*\*/);
+  // Leaving a picture out is fine; forgetting it isn't.
+  assert.match(art, /\*\*An accepted picture you later decide against\*\*[^]*?`originals\/set-aside\/`/);
+  const never = play.split("\n## Art that's never shown\n")[1].split('\n## ')[0];
+  for (const f of ['seen-art.js', 'unseen-art.py']) assert.ok(never.includes(`scripts/${f}`), f);
+  assert.match(never, /Don't use a picture just because it exists/);
+  assert.match(never, /never a score to bring to zero/);
+  assert.ok(skill.includes('scripts/unseen-art.py *)'), 'it runs without asking');
+  assert.match(read(`${REFS}/bugcheck.md`), /"Art\s+that's never shown"/);
+  assert.match(art, /scale-sheet\.py" \.gamegen\/beside\.jpg [^`]*--beside/);
+});
+
+test('a boss is free to fight its own way, but never takes free hits (#119)', () => {
+  const tactics = read(`${REFS}/genres/tactics.md`);
+  assert.doesNotMatch(tactics, /a boss holds\s+its ground/);
+  assert.match(tactics, /\*\*Each boss fights its own way,\*\*[^]*?never free and easy: something answers/);
+});
+
 test('characters fit their places, and obviously wrong art is an early, small fix (#115)', () => {
   const art = read(`${REFS}/asset-guide.md`), roles = read(`${REFS}/review-roles.md`);
   const bug = read(`${REFS}/bugcheck.md`), change = read(`${REFS}/change.md`);

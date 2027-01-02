@@ -33,7 +33,10 @@ counts here most of all: only what clears it is reported as worth fixing.
    slots. They take fresh
    screenshots into `design/bugcheck/` (not `design/screenshots/`, which
    may be out of date), and ideas for making it more fun go under "Also
-   noticed", not as bugs. Each runs a browser: start them as
+   noticed", not as bugs. The Playtester also runs the recorder in "Art
+   that's never shown" (playtest-guide.md) and reports good art that was
+   never used; its run may not reach everything, so check before believing
+   it. Each runs a browser: start them as
    `browsers.sh` allows ("Running helpers" in SKILL.md).
 4. **Check each finding yourself** before reporting it: reproduce it (or
    confirm it in the code), merge duplicates, and drop anything that doesn't

@@ -4,6 +4,30 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2027.1.2
+
+- **Pictures match the words about them.** Items, enemies, places, icons and
+  story scenes are now checked in the game beside their names, descriptions
+  and lines: the picture agrees with the words, and what they point at can be
+  seen and isn't under the text (#117).
+- **The same thing looks the same everywhere.** Every picture of a person,
+  creature, object or place (in play, as a portrait, in a story scene) is
+  compared side by side, so it only changes when the game means it to (#117).
+- **Good art isn't left out by accident.** The play-test and `--bugcheck` now
+  list the pictures a game never showed. gamegen looks at each one and uses
+  it, or sets it aside with the reason. Art it decides against is still left
+  out (#118).
+- **Names on cut-up sheets.** When one picture of several people or poses is
+  cut up, the check picture shows each name under its picture, so a mix-up is
+  easy to see (#118).
+- **Things are the right size beside people.** Props, furniture and the rest
+  of the cast are now lined up next to the main character, in every kind of
+  game. A marker that says "use this" points at the thing itself (#120).
+- **Tactics games:** each boss fights in its own way, and hitting one from
+  out of its reach always gets an answer. A battle about reaching a place
+  can end once nobody is left to stop you (#119).
+- **Isometric games:** rooms have walls along the back (#120).
+
 ## v2027.1.1
 
 - **Characters fit their places.** Before a background is accepted, gamegen

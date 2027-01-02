@@ -84,6 +84,35 @@ audiogen plugins for art and sound, and meshgen for 3D games.
   `plugin.json`'s `dependencies`: a companion that's behind would stop
   gamegen from loading at all.
 
+## What belongs in the skill
+
+These are for judgment, not a checklist: when one would make the games worse,
+say so and do the better thing.
+
+- **A lesson holds for more than the game it came from.** One game's slips go
+  in that game's issues. One game can be evidence enough when the cause would
+  clearly be there in others, or when our own guidance caused it; otherwise
+  wait until it's been seen again. The issue says which. Before calling
+  something common or rare, look at other games, in a way that could have
+  found it.
+- **Say what goes wrong and why, and leave the game its choices.** "Hitting a
+  boss from out of its reach always gets an answer" suits any boss; "a boss
+  holds its ground" doesn't. Still be concrete: numbers and examples that
+  worked are useful as a place to start, and vague advice helps nobody. Keep
+  flat rules for what has no good exception (lost saves, soft-locks, secrets).
+- **Each run reads what it needs, when it needs it.** What only some games
+  need goes in a reference file they're pointed to, and how to use a script
+  goes in its opening comment. What every game needs stays in the guide for
+  that phase, kept short: a pointer costs a read and can be missed, so don't
+  split off a few lines, or hide a rule that matters. Cut what's said twice,
+  not what's needed.
+- **A script for what a script does reliably,** and is done again and again:
+  measuring, comparing, laying things side by side. It has a test, and says
+  what it can't see, so a clean result isn't taken for more than it is. A
+  one-off is a command in the guide. Whether something looks right, is fun or
+  should be used is judgment: a script can show or list what to look at, and
+  the agent decides.
+
 ## Rules
 
 - Versions are CalVer (`YYYY.M.D`). A release updates `plugin.json` and adds a

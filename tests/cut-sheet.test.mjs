@@ -76,3 +76,15 @@ test('cut-sheet.py warns of a pose at the edge, or made larger than drawn', { sk
   assert.doesNotMatch(r.stdout, /pose 2 touches/);
   assert.match(r.stdout, /2\.0 times larger/);
 });
+
+test('cut-sheet.py --check writes each name under its picture, with room for a long one (#118)', { skip }, (t) => {
+  const s = sheet(t, `d.rectangle((50, 50, 59, 249), fill=(${RED}))\nd.rectangle((300, 50, 309, 249), fill=(${GREEN}))`, '(400, 300)');
+  assert.equal(s.cut('--names', 'the-tall-sister-asleep,b', '--check', 'check.png').status, 0);
+  const r = spawnSync('python3', ['-c', `from PIL import Image
+i = Image.open('check.png').convert('RGB'); w, h = i.size
+dark = lambda a, b: sum(sum(i.getpixel((x, y))) < 150 for x in range(a, b) for y in range(h - 24, h))
+print(w, dark(0, w // 2), dark(w // 2, w), dark(0, 8) + dark(w // 2 - 8, w // 2 + 8))`], { cwd: s.dir, encoding: 'utf8' });
+  const [w, first, second, edges] = r.stdout.trim().split(' ').map(Number);
+  assert.ok(first > second && second > 0, `a name under each: ${r.stdout}${r.stderr}`);
+  assert.ok(edges === 0 && w > 200, 'the long name has room');
+});

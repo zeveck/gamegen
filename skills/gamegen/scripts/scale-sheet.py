@@ -16,7 +16,15 @@ than one spot, for a game that draws people smaller farther away:
   scale-sheet.py scale.jpg --sprite bo.webp --height 0.4 --ground 0.85 \\
     bg/street.webp bg/cellar.webp@0.55,0.9 bg/quay.webp@0.4,0.9,0.3@0.2,0.6,0.7
 
-Up to 20 backgrounds go on a sheet; more go on <out>-2.jpg, and so on.
+With --beside, the pictures aren't backgrounds but things and other people,
+each standing next to the character. Its number is the height the game draws
+it at, divided by the character's (one drawn 90 tall beside someone 160 tall is
+0.56), not the height it ought to have:
+
+  scale-sheet.py beside.jpg --sprite bo.webp --beside counter.webp@0.56 \\
+    door.webp@1.2 nesh.webp@0.95
+
+Up to 20 pictures go on a sheet; more go on <out>-2.jpg, and so on.
 """
 import argparse
 import os
@@ -47,7 +55,7 @@ def load(path):
         raise ValueError(f"can't read {path}: {e.strerror or 'not a picture'}")
 
 
-def figure(path, crop=None):
+def figure(path, crop=None, solid=False):
     """The character, trimmed to what's drawn, so a height is head to feet."""
     im = load(path)
     if crop:
@@ -60,6 +68,8 @@ def figure(path, crop=None):
         im = im.crop((x, y, x + w, y + h))
     alpha = im.getchannel("A")
     if alpha.getextrema()[0] > 0:
+        if solid:
+            return im
         raise ValueError(f"{path} has no transparent background: give the character's own sprite")
     box = alpha.point(lambda v: 255 if v > 40 else 0).getbbox()
     if not box:
@@ -79,6 +89,23 @@ def stand(path, who, spots):
         one = who.resize((max(1, round(who.width * h / who.height)), h), Image.LANCZOS)
         page.paste(one, (round(across * im.width - one.width / 2), round(ground * im.height) - h), one)
     return page.convert("RGB")
+
+
+def beside(path, who, share):
+    """The character and one thing on the same ground, at the same scale, with lines at the character's head and waist."""
+    thing = figure(path, solid=True)  # a door or a crate may fill its picture
+    tall = min(200, (TALL - 20) / max(1, share))  # the character's height here
+    size = lambda im, h: im.resize((max(1, round(im.width * h / im.height)), max(1, round(h))), Image.LANCZOS)
+    wide = (who.width / who.height + thing.width / thing.height * share) * tall
+    tall *= min(1, (CELL - 40) / wide)
+    one, other = size(who, tall), size(thing, tall * share)
+    page = Image.new("RGB", (CELL, max(one.height, other.height) + 20), "#8a93a0")
+    pen, ground = ImageDraw.Draw(page), page.height - 10
+    for up in (0, tall / 2, tall):
+        pen.line((0, ground - up, CELL, ground - up), fill="#fff" if up == 0 else "#a9b1bc")
+    page.paste(one, (10, ground - one.height), one)
+    page.paste(other, (one.width + 30, ground - other.height), other)
+    return page
 
 
 def sheet(cells):
@@ -104,11 +131,21 @@ def main():
     p.add_argument("--ground", type=float)
     p.add_argument("--across", type=float, default=0.5)
     p.add_argument("--crop")
+    p.add_argument("--beside", action="store_true")
     a = p.parse_args()
     try:
         who, cells = figure(a.sprite, a.crop), []
         for given in a.backgrounds:
             path, *own = given.split("@") if not os.path.isfile(given) else [given]
+            if a.beside:
+                try:
+                    share = float(own[0]) if len(own) == 1 else 0
+                except ValueError:
+                    share = 0
+                if not 0 < share <= 20:
+                    raise ValueError(f"{given} needs its height as a share of the character's: {path}@0.55 is a little over half as tall")
+                cells.append((beside(path, who, share), f"{os.path.basename(path)}  ({share:.0%} of the character's height)"))
+                continue
             if own:
                 spots = [spot(s, a.across) for s in own]
             elif a.height is None or a.ground is None:
@@ -125,10 +162,14 @@ def main():
             name = f"{base}-{n // EACH + 1}{ext}" if n else a.out
             sheet(cells[n:n + EACH]).save(name, quality=88)
             some = len(cells[n:n + EACH])
-            print(f"{name}: the character on {some} background{'' if some == 1 else 's'}")
+            what = ("beside", "picture") if a.beside else ("on", "background")
+            print(f"{name}: the character {what[0]} {some} {what[1]}{'' if some == 1 else 's'}")
     except ValueError as e:
         sys.exit(f"scale-sheet: {e}")
-    print("Look at each: could they walk through the doors, lie in the beds, climb the stairs, sit on the seats and reach the counters?")
+    if a.beside:
+        print("Look at each: is it the right size for them to use, hold, sit on or stand beside, and drawn in the same style?")
+    else:
+        print("Look at each: could they walk through the doors, lie in the beds, climb the stairs, sit on the seats and reach the counters?")
 
 
 if __name__ == "__main__":

@@ -169,6 +169,10 @@ higher, from every side the map turns to.
 
 ## Buildings and props
 
+**Indoors, walls stand along the two back edges,** whichever those are when
+the map turns, and doorways sit in them. Without walls, a room looks like a
+floor floating in space.
+
 Draw a plain grey block of the exact footprint and height, in the game's own
 angle, and give it to imagegen2 as the first image: "Image 1 is a geometry
 guide. Replace the block with a cottage whose outline and walls follow its

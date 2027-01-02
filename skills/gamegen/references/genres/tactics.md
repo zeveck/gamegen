@@ -118,8 +118,17 @@ from behind, or reviving a friend.
   hurting its own side, not wasting the action. Add one only after watching it
   do something stupid. Too clever looks random: players must see why.
 - **Behaviours make battles differ, not cleverness.** Some charge; some wake
-  when someone is within two turns' reach; some wake together; a boss holds
-  its ground. Lone guards who wait get lured out one by one.
+  when someone is within two turns' reach; some wake together. Lone guards who
+  wait get lured out one by one.
+- **Each boss fights its own way,** picked for who they are and what the
+  battle is about: one hunts you down, one guards a place, one keeps its
+  distance, one can't move at all (it *is* the reactor). Whichever it is,
+  hitting it from out of its reach is never free and easy: something answers.
+  It comes after you, takes cover or wakes its guards; one fixed in place
+  might have a long shot, a shield to bring down first, or help that keeps
+  arriving. In one game a boss who never left her spot was shot for five
+  rounds, with two guards asleep beside her. Ordinary enemies who are shot
+  wake, and react if they can.
 - **Its whole turn takes 15 seconds at most,** about one per unit that acts,
   with no camera trip for those who don't. Holding a button speeds it up, and
   a setting keeps it fast. With VS scenes it takes longer, about two seconds a
@@ -141,7 +150,9 @@ Without pressure, the best play is to creep forward and let them come.
 - Reinforcements are announced a turn ahead, with the place marked, and never
   act on the turn they arrive.
 - **Decided battles end.** With two enemies left, or when nobody has fallen
-  for a long time, the rest charge, flee or give up. (Not "no damage": in one
+  for a long time, the rest charge, flee or give up. If the goal is to get
+  somewhere, and nobody is left or still coming to stop you, offer to finish
+  there and then: no walking across an empty map. (Not "no damage": in one
   test every wound was healed, and a battle ran 286 turns.)
 - End Turn asks only when someone can still act, and says who.
 
@@ -225,7 +236,8 @@ With the rules alone, in the game's `tools/`:
    far better than sensible, the battle rewards waiting. One enemy more took a
    last battle from 98% won to 51%, and a boss's health hardly moved it.
 3. **The computer's play:** no attack that does nothing, nobody awake standing
-   idle with somewhere to go, no pacing back and forth.
+   idle with somewhere to go, no pacing back and forth, and no safe spot from
+   which a boss can be hit turn after turn with nothing in return.
 4. **Length:** nothing over twice the usual number of turns, and none that
    never ends.
 

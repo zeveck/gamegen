@@ -139,7 +139,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/cut-sheet.py" .gamegen/candidates/bo-sheet.
 
 It finds each pose by its shape, keeps them all at one scale, and writes
 `sprites.json` with the foot of each: the point to stand on the ground, so
-nobody slides when the pose changes. Look at the check picture. If it finds the
+nobody slides when the pose changes. Look at the check picture: is each name
+under the right pose, or the right person if the sheet holds several? If it finds the
 wrong number of poses it says so and writes nothing: usually two touch, so make
 the sheet again with wider gaps. For something that floats, or has fallen, set
 the foot by eye.
@@ -179,11 +180,35 @@ version, another tool, or drawn in code. Drop it only if nothing works, and
 say so.
 
 **Check that things fit.** Within an image, parts are in proportion: a lid
-fits its cup, a held item fits the hand. An object that appears in several
-images (upright and tipped, in play and in a story picture, before and
-after) is the same object in each: make the later ones with the first as a
-reference, and look at them side by side. A story picture of something the
-player then sees in play shows it the same way, in the same place.
+fits its cup, a held item fits the hand.
+
+**The same thing looks the same everywhere.** A person, creature, object or
+place often has several pictures: in play, as a portrait, an icon, in a fight,
+in a story scene. Each shows the same one: shape, colours, markings, clothes,
+what they carry, and size beside other things. Make the later ones with the
+first as a reference, and look at them all side by side. Only differences the
+game means are right (a torn coat, a jar now full, a simpler drawing for a
+small icon), and then every picture from that moment on has them. A story
+picture of something the player then sees in play shows it the same way, in
+the same place.
+
+**Pictures match the words about them,** everywhere the game says what
+something is: an item and its description, an enemy and its name, a place and
+what people say about it, an icon and what its button does, a story scene and
+its lines. A picture can be lovely and still wrong, and it doesn't show in the
+picture alone.
+
+- **Before making one,** find the words the game has for it, and put what they
+  say in the prompt: what it is, how many, what colour and size, and how it is
+  at that moment (awake or asleep, full or empty).
+- **Before accepting it,** see it in the game with its words showing, or
+  beside them until it's built. Nothing in it contradicts them, and what they
+  point at can be seen. It needn't show everything they mention.
+- **If words are drawn over it** (a text box, a title), the prompt says where,
+  so what matters stays clear of them.
+
+When they disagree, change whichever is easier to put right well, the picture
+or the words.
 
 **Characters fit their places.** A door that reaches a character's chest makes
 the whole place look like a miniature, and everyone who plays sees it. It
@@ -205,26 +230,39 @@ on it.
   ```
 
   `--height` and `--ground` (where the feet are) are shares of the background's
-  height as the game draws it; `@height,ground` after a background gives it its
-  own, and more than one shows a character nearer and farther away. Use the
-  game's own numbers, or the design's until it's built. If nobody walks around, use
-  the people who stand in each place, or the fighters.
+  height; its opening comment has the rest. Use the game's own numbers, or the
+  design's until it's built. If nobody walks around, use the people who stand
+  in each place, or the fighters.
+- **Things and other people too:** anything drawn as its own picture (a
+  counter, a door, a vehicle, the rest of the cast) goes next to the main
+  character, with the height the game draws it at, divided by theirs. Don't
+  type the height it should have: the sheet would always look right.
+
+  ```bash
+  python3 "${CLAUDE_SKILL_DIR}/scripts/scale-sheet.py" .gamegen/beside.jpg \
+    --sprite game/assets/sprites/bo/idle.webp --beside \
+    game/assets/items/counter.webp@0.56 game/assets/items/door.webp@1.2
+  ```
+
 - **What must fit them:** doors they could walk through, beds they could lie
   in, stairs they could climb, seats, tables and counters at the right height.
   Judge each against someone standing beside it: a door far down the street is
   rightly smaller. Make a wrong one again, unless the design wants it that way
   (a mouse in a kitchen, a giant's house).
 - **Places built from tiles, or in 3D or isometric:** look at a screenshot of
-  each place with the character beside its doors and furniture instead.
+  each place with the character beside its doors and furniture, in place of the
+  backgrounds' sheet.
 
 ## Budget
 
 Keep `design/ASSETS.md` as you go:
 
-| ID | File | Tool | Prompt (short) | Tries | Est. cost |
-|---|---|---|---|---|---|
+| ID | File | Where it's shown | Tool | Prompt (short) | Tries | Est. cost |
+|---|---|---|---|---|---|---|
 
-with a running total. These are estimates, so round up:
+with a running total. **An accepted picture you later decide against** (wrong,
+doesn't fit, replaced) is fine: move it to `originals/set-aside/`, and write why in place
+of where it's shown, while you know. The prices are estimates, so round up:
 
 - **nanogen** lists its prices in its skill (roughly 2 to 24 cents an image,
   depending on model and size).

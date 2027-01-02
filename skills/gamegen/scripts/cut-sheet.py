@@ -11,7 +11,8 @@ nearest pose. All keep one scale: --height is how tall the first comes out.
 
 Writes <folder>/<name>.webp for each, and <folder>/sprites.json with each one's
 size and foot, the point that stands on the ground: draw at x - foot[0],
-y - foot[1]. --check draws them all standing on one line, to look at.
+y - foot[1]. --check draws them all standing on one line, each with its name
+under it, to see that every name is under the right picture.
 
 The background must be transparent. If the number of poses found isn't the
 number of names, it says what it found and writes nothing.
@@ -22,7 +23,7 @@ import os
 import re
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 SOLID = 40  # alpha that counts as drawn
 BIG = 0.2  # a pose is at least this much of the largest one
@@ -183,12 +184,16 @@ def main():
         json.dump(sprites, f, indent=1)
         f.write("\n")
     if args.check:
-        half = max(max(s["foot"][0], s["w"] - s["foot"][0]) for _, s in done) + 10
+        font = ImageFont.load_default()
+        half = max(max(s["foot"][0], s["w"] - s["foot"][0], font.getlength(n) / 2) for n, (_, s) in zip(names, done)) + 10
         tall = max(s["h"] for _, s in done)
-        page = Image.new("RGB", (round(half * 2 * len(done)), tall + 30), "#8a93a0")
-        ImageDraw.Draw(page).line((0, tall + 10, page.width, tall + 10), fill="#fff")
+        page = Image.new("RGB", (round(half * 2 * len(done)), tall + 40), "#8a93a0")
+        pen = ImageDraw.Draw(page)
+        pen.line((0, tall + 10, page.width, tall + 10), fill="#fff")
         for i, (picture, s) in enumerate(done):
-            page.paste(picture, (round(half * (2 * i + 1) - s["foot"][0]), tall + 10 - s["h"]), picture)
+            middle = half * (2 * i + 1)
+            page.paste(picture, (round(middle - s["foot"][0]), tall + 10 - s["h"]), picture)
+            pen.text((middle - font.getlength(names[i]) / 2, tall + 18), names[i], fill="#000", font=font)
         page.save(args.check)
     for w in warnings:
         print("warning:", w)

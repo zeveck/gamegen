@@ -238,7 +238,32 @@ play-test replays a few seeds.
 
 Prove the whole game can be finished, too: at least once, after the last
 fixes, play from New Game to the win screen in one run, with real input and
-no jumps. Other endings can start from a save made along the way.
+no jumps. Other endings can start from a save made along the way. Have the
+next section's recorder on for it.
+
+## Art that's never shown
+
+A finished picture that nobody wired in looks to a player like missing art,
+and nothing fails. Load the recorder before the game in the sessions that play
+it through, and save what it saw at the end of each:
+
+```bash
+mkdir -p .gamegen && rm -f .gamegen/seen-*.txt   # once, before the first session
+playwright-cli -s=desktop run-code "async page => { await page.addInitScript({ path: '${CLAUDE_SKILL_DIR}/scripts/seen-art.js' }); await page.reload(); }"
+playwright-cli -s=desktop eval "window.__artSeen()" > .gamegen/seen-desktop.txt
+python3 "${CLAUDE_SKILL_DIR}/scripts/unseen-art.py" game .gamegen/seen-*.txt
+```
+
+The list is for looking into, never a score to bring to zero, and it's only as
+good as the run: one that skips half the game lists half its art. For each
+picture, check the asset list, then look at it beside what's shown in its
+place now:
+
+- On a path the run didn't take: go there and see.
+- It makes its moment better: wire it in.
+- It was replaced, or doesn't fit: set it aside, with the reason ("Budget" in
+  asset-guide.md). Don't use a picture just because it exists.
+- You can't tell: leave it, and say so in the report.
 
 ## What to check
 
@@ -257,7 +282,9 @@ Work through the design's definition of done. At minimum:
 5. **Controls.** Every action on the keyboard; on the phone, every on-screen
    control, holding a button, and two at once. Click every on-screen button
    (pause, mute, map, settings) with a real press ("Clicks like a
-   person's" above), and check it does what it says.
+   person's" above), and check it does what it says. A mark that says "use
+   this" (an arrow, a glow, a line) points at the thing itself, where it's
+   drawn.
 6. **Audio.** After the first input, `eval "JSON.stringify(window.__game.audioState())"`
    shows the audio context `running`, and it shows muted after the M key and
    after clicking the mute button on screen (each one, on its own). Then

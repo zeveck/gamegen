@@ -71,3 +71,22 @@ test('scale-sheet.py says what is wrong, and writes nothing', { skip }, (t) => {
   }
   assert.ok(!existsSync(join(s.dir, 'scale.jpg')));
 });
+
+test('scale-sheet.py --beside stands things next to the character, at a share of their height (#120)', { skip }, (t) => {
+  const s = folder(t);
+  s.py("i = Image.new('RGBA', (300, 300)); ImageDraw.Draw(i).rectangle((100, 100, 199, 199), fill=(0, 255, 0)); i.save('counter.png')");
+  const r = s.run('beside.png', '--sprite', 'bo.png', '--beside', 'counter.png@0.5', 'counter.png@1.5');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /beside 2 pictures/);
+  const green = 'g > 200 and r < 90'; const red = 'r > 200 and b < 90';
+  const tall = (box) => box[3] - box[1];
+  for (const [i, share] of [[0, 0.5], [1, 1.5]]) {
+    const x = 12 + i * 492; const part = `(${x}, 34, ${x + 480}, 400)`;
+    const bo = s.where('beside.png', part, red); const thing = s.where('beside.png', part, green);
+    assert.ok(Math.abs(tall(thing) / tall(bo) - share) < 0.03, `${share}: ${bo} and ${thing}; empty edges don't count`);
+    assert.equal(bo[3], thing[3], 'both on the ground');
+  }
+  assert.equal(s.run('door.png', '--sprite', 'bo.png', '--beside', 'tower.png@1.2').status, 0, 'a door that fills its picture');
+  for (const bad of ['counter.png', 'counter.png@tall', 'counter.png@0', 'counter.png@1,0.5']) assert.match(s.run('no.png', '--sprite', 'bo.png', '--beside', bad).stderr, /needs its height as a share of the character's/, bad);
+  assert.ok(!existsSync(join(s.dir, 'no.png')));
+});
