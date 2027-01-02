@@ -4,6 +4,35 @@ gamegen uses the release date as its version: `vYYYY.M.D` (for example
 `v2026.10.20`). A second release on the same day adds `.2`, a third `.3`, and
 so on (`v2026.10.20.2`).
 
+## v2027.1.2.2
+
+- **Detailed mock pictures show the game being played.** `--mockups detailed`
+  now pictures each area in play, boss fights, the special move and the cast
+  side by side, so people can tell what you do in the game and what makes it
+  different (#121).
+- **Your plans page shows the whole plan.** gamegen treats it as your own
+  page, so it no longer trims or warns about a plan because the page is on the
+  web. Keys and prices still stay off, and so does anything you ask to keep
+  off.
+- **Design notes stay out when you didn't ask for them.** Publishing for the
+  first time without `--making-of` put the plan, costs and review notes in the
+  game's repo. They're now taken out, and gamegen tells you if older commits
+  still have them.
+- **A better search for keys before publishing.** It looks through every commit
+  that would go online, not just the latest changes.
+- **Offline copies finish more often.** When the host refuses a file, the game
+  asks again instead of giving up, and it no longer says "You're up to date"
+  when an update didn't arrive. Two games on the same `github.io` address no
+  longer delete each other's copies. Published games get this the next time
+  you publish them.
+- **Small changes don't need every key.** `--change` and `--fix` stop for a
+  missing key only if they'll make art or sound with it.
+- **Clay models are kept** in `design/clay/`, so a later change can start from
+  them.
+- **Smaller fixes:** a game made inside another project no longer adds its
+  publishing workflow to that project, a space after a value in `.env` is
+  ignored, and gamegen stops less often to ask before running its own scripts.
+
 ## v2027.1.2
 
 - **Pictures match the words about them.** Items, enemies, places, icons and

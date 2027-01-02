@@ -7,7 +7,7 @@ description: >-
   web game for desktop and phones unless asked otherwise), play-tests every
   part of it, and reports when it's ready to play.
 argument-hint: "<your game idea> [--scope small|medium|large] [--3d] | --change <what> | --continue | --fix | --publish | help"
-allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/arcade.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/share.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/scale-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/unseen-art.py *), Bash(playwright-cli *)"
+allowed-tools: "Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check-setup.sh --3d --stop-motion), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/prepare-env.sh --3d), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/package.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/first-load.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/browsers.sh *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/watch-progress.sh *), Bash(python3 -m http.server *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/serve.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/arcade.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/art-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/walkthrough.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/video.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/share.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/scale-sheet.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/unseen-art.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/cut-sheet.py *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/stamp-copy.sh *), Bash(node ${CLAUDE_SKILL_DIR}/scripts/refuse-check.cjs *), Bash(node ${CLAUDE_SKILL_DIR}/scripts/feedback-check.cjs *), Bash(node ${CLAUDE_SKILL_DIR}/scripts/rules-version.mjs *), Bash(node ${CLAUDE_SKILL_DIR}/scripts/online-bots.mjs *), Bash(node ${CLAUDE_SKILL_DIR}/scripts/lag-proxy.mjs *), Bash(playwright-cli *)"
 ---
 
 # /gamegen — make a game from a description
@@ -304,8 +304,8 @@ the game or making any page for it (design, art, walkthrough, trailer).
 fresh reviewers and reports what's worth fixing: follow
 `references/bugcheck.md`, and do nothing else (no setup check: nothing is
 generated). It changes nothing until the person picks what to fix. It only
-runs alone: with a description or any other option, say so and ask which to
-do first.
+runs alone (`--out` and `--no-confirm` are fine): with a description or any
+other option, say so and ask which to do first.
 
 **The plans page, on its own.** `--plans` alone puts the plan a game already
 has (finished, or planned with `--plan-only`) on the plans page: follow
@@ -346,6 +346,8 @@ missing or refused, stop right there, before any design work or spending, and
 tell the person in plain words: which service, what the check said, and how
 to fix it (`references/setup.md` covers making a `.env` for their keys, and
 when a key isn't needed). Don't quietly fall back to something worse.
+A `--change` or `--fix` needs only the keys for what it will make: with no new
+art or sound, a missing or refused key doesn't stop it.
 
 With `--trailer` or `--video`, also run
 `python3 "${CLAUDE_SKILL_DIR}/scripts/video.py" check`. If ffmpeg is
@@ -496,7 +498,8 @@ Follow `references/asset-guide.md`. In short:
    reference, so the game looks like one game.
 2. **Make the asset list, most important first,** with the right tool for each
    job, through the plugins' own skills and following their instructions.
-   Characters that move get anim8gen animations.
+   Characters that move get anim8gen animations, unless the guide for this
+   kind of game says otherwise (isometric.md does).
 3. **Re-plan with real prices.** Once the style anchor and the first assets
    show what things actually cost, look at the asset list again and add what
    would make the game look and feel more finished.
@@ -639,18 +642,13 @@ video described and make the mp4 (`references/video.md`).
    `publish.sh credit` gave (in `design/STATUS.md`), or leave the line out if
    it gave none. Never put the credit on the title screen, the win or ending
    screen, or the preview pictures unless the person asks for it there.
-3. **Add the GitHub Pages workflow** (web games) from
-   `references/web-target.md`, so publishing is just a push and a switch. If
-   the game folder is inside a git repository, put it at that repository's
-   root, unless the repository already has a Pages site or workflow that
-   gamegen didn't add: then skip it and say so. Skip it too for a game
-   put on GitHub early with `--repo` and not yet published: pushes there
-   would start a deploy with no site to go to, and publishing adds it. If the game folder is that
-   repository's root, say that publishing will ask before switching that
-   site over to the game; if it's a subfolder, say the site is left alone and
-   the game gets its own repo when published. If it isn't in a repository,
-   put it at the game folder's root, which becomes the repository's root
-   when they push it.
+3. **Add the GitHub Pages workflow** (web games) to the game folder, as
+   "Publishing on GitHub Pages" in `references/web-target.md` says, so
+   publishing is just a push and a switch. Skip it for a game put on GitHub
+   early with `--repo` and not yet published: pushes there would start a
+   deploy with no site to go to, and publishing adds it. If the game folder
+   is the root of a repository with a site of its own, say that publishing
+   will ask before switching that site over to the game.
 4. **Leave no server running** unless the person asked for one (web games):
    a server left in the background uses memory, and its link dies with the
    session. Stop the play-test's server. If they ask to play it now ("start

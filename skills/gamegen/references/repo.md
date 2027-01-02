@@ -42,8 +42,8 @@ planned or half-built game is fine).
    - **The record:** write "Repo: <account>/<name> (<public or private>)"
      in `design/STATUS.md` now, so it goes up too.
    - **The check:** stage only the game's own files, run publish.md step
-     3.9's check on what's staged, and, if there are earlier commits, on
-     `git log -p` too (pushing sends all of it). Commit.
+     3.9's check (`publish.sh secrets` looks through the earlier commits too).
+     Commit.
 5. **Make it:** `gh repo create <account>/<name> --private` (or
    `--public`) `--source . --remote origin --push` (`github` if `origin` is
    taken); for an existing empty repo, add it as the remote and push

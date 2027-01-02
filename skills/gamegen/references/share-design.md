@@ -41,8 +41,8 @@ optionally the most it may cost, in dollars:
 | Level | The question it answers | What gets a picture | Cap unless they give one |
 |---|---|---|---|
 | `casual` (the default) | Is this the right mood? | 3 or 4 pictures: the main character, and a key place or two | $5 |
-| `detailed` | Is this the right game? | every area, the whole cast, the key objects and the main screens | $10 |
-| `complete` | Is everything right? | everything in the design, every item and each place's changed states too: close to a first draft of all the art | $30 |
+| `detailed` | Is this the right game? | the game being played: each area mid-play, each boss fight beside the hero, the signature move, a stretch of level with its obstacles, the whole cast to scale, and the main screens. A game without bosses or levels pictures its own equivalents | $10 |
+| `complete` | Is everything right? | all of `detailed`, then everything else in the design, every item and each place's changed states too: close to a first draft of all the art | $30 |
 
 `--mockups detailed 20` is `detailed` with a $20 cap. A number alone is
 `casual` with that cap. `--mockups 0` makes none.
@@ -55,8 +55,9 @@ optionally the most it may cost, in dollars:
   `complete` can need more than the default $20 budget: say so before
   starting, and that `--budget 40`, say, would cover it.
 - **If the list won't fit,** say what will be left out, and make the most
-  important first: the main character, one picture of each area, the rest of
-  the cast, the main screens, key objects, then items and changed states.
+  important first: the main character, one picture of each area (being played,
+  for `detailed` and up), the signature move and bosses, the rest of the cast,
+  the main screens, key objects, then items and changed states.
 - **Say it before making them:** the level, about how many pictures and the
   expected cost ("Detailed mock pictures: about 25, roughly $5, and never
   more than $10"). Even with `--plan-only`, they're the only thing spent
@@ -65,8 +66,13 @@ optionally the most it may cost, in dollars:
   person count what the mock pictures are expected to cost, not the cap.
 
 Make them with the image tools and rules in asset-guide.md (the style line
-from the design, one subject per picture, no text in images; a mock of a
+from the design, one moment or subject per picture, no text in images; a mock of a
 screen may show its panels and buttons, with the words left blank).
+
+**For `detailed` and up, before sharing,** look at only the pictures: could a
+stranger say what you do, how big things are, and what makes this game
+different? If not, picture what's missing. Putting pictures you already have
+together into a layout or a screen costs nothing.
 
 Keep them in `design/mockups/`, record each in `design/ASSETS.md` as a
 mockup with its cost, and put them in the shared design beside the parts
@@ -82,9 +88,10 @@ the asset list), in readable sections, with the mock pictures. **Leave out
 prices and dollar figures** unless the person asks for them; include the
 effort instead (from the design's "Effort and cost estimate": how many
 areas, characters and pieces of art and music, and the biggest and riskiest
-work). Leave out file paths and internal notes. Keep the person's words
-where the design quotes their request. Nothing secret goes in: no keys, no
-`.env` values, no private paths.
+work). Leave out keys, `.env` values, file paths, and notes about the run
+itself (helpers, tools, retries). Keep the person's words where the design
+quotes their request. Everything about the game goes in, its ending and
+secrets too: reviewers can't judge what they can't see.
 
 ## The picture its link shows
 
@@ -98,7 +105,7 @@ only the title and a `description` are needed.)
 
 - Put the link (or both links) in `design/STATUS.md` ("Design shared:
   <link>, as a page") and in the report, and say who can see it: on the plans page,
-  anyone, at its address; on claude.ai, only them until they share it
+  whoever has its address; on claude.ai, only them until they share it
   there (gamegen can't change who sees it).
 - **Comments:** at the start of any later `--continue` or `--change` on this
   game, read the comments on the shared design first. Treat them like the

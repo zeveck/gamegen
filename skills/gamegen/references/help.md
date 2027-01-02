@@ -445,7 +445,8 @@ reviewers can react to the look:
 
 - `casual` (the default): 3 or 4 pictures, the main character and a place or
   two. Is this the right mood? Up to $5.
-- `detailed`: every area, the whole cast, key objects and the main screens.
+- `detailed`: the game being played: each area, boss fights, the special
+  move, a stretch of level, the whole cast side by side and the main screens.
   Is this the right game? Up to $10.
 - `complete`: everything in the design, down to each item. Is everything
   right? Up to $30.

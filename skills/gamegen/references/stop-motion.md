@@ -80,12 +80,13 @@ other picture, so the cast matches. Pictures cost a few cents each; record
 them in `design/ASSETS.md` as usual. Remake a picture that's off before
 sculpting from it: a picture costs cents, a round of sculpting costs minutes.
 
-**Sculpting.** Write each model file in the game's `.gamegen/` folder (for
-example `.gamegen/clay/hero.model.js`, with `meta.reference` pointing at its
+**Sculpting.** Write each model file in `design/clay/`, where it's kept (a
+later change starts from it; for
+example `design/clay/hero.model.js`, with `meta.reference` pointing at its
 picture) and make it with `--dir` pointing at the game's candidates folder:
 
 ```bash
-node <claygen skill folder>/claygen.cjs make .gamegen/clay/hero.model.js --height 1.2 \
+node <claygen skill folder>/claygen.cjs make design/clay/hero.model.js --height 1.2 \
   --dir <game>/.gamegen/candidates/models --draft
 ```
 

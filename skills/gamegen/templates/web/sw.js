@@ -26,13 +26,27 @@ const CACHE = PREFIX + VERSION;
 //   can't mix in an old file. An old copy without __files.json is fetched
 //   again in full. (Pages' ETag and Last-Modified are the deploy time for
 //   every file, so they can't tell what changed.)
-// Any file that can't be fetched fails the install, and the half-filled new
-// cache is deleted (as cache.addAll did).
+// A file the host refuses (a 5xx: GitHub Pages does it to about 1 in 100 just
+// after an update) or that gets lost on the way is asked for up to 3 more
+// times. One that still can't be fetched fails the install, and the
+// half-filled new cache is deleted (as cache.addAll did).
 const AT_ONCE = 6;
 const MANIFEST = '__files.json';
 const hashOf = url => FILES[url === './' ? 'index.html' : url] || null;
+// This game's other copies. On a shared address (you.github.io) the games share
+// their caches' names, so 'frog-' must not match 'frog-2-<version>'.
+const older = keys => keys.filter(k => k !== CACHE && k.startsWith(PREFIX) && /^([0-9a-f]{7,40}|local-\d+|_+BUILD_+)$/.test(k.slice(PREFIX.length)));
+const pause = ms => new Promise(ok => setTimeout(ok, ms));
+async function get(url, how) {
+  for (let tries = 1; ; tries++) {
+    const res = await fetch(url, how).catch(e => { if (tries > 3) throw e; });
+    if (res && res.ok) return res;
+    if (res && (res.status < 500 || tries > 3)) throw new Error(`${url}: ${res.status}`);
+    await pause(tries * 500);
+  }
+}
 async function fill() {
-  const olds = (await caches.keys()).filter(k => k.startsWith(PREFIX) && k !== CACHE).reverse(); // the newest first
+  const olds = older(await caches.keys()).reverse(); // the newest first
   let old = null, oldHashes = {};
   for (const k of olds) {
     const c = await caches.open(k), m = await c.match(MANIFEST);
@@ -49,9 +63,7 @@ async function fill() {
     }
     // A first install revalidates what the browser has (a cheap 304), so a file cached just before a deploy
     // can't be stored under the new deploy's hash.
-    const res = await fetch(url, { cache: olds.length ? 'reload' : 'no-cache' });
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
-    return cache.put(url, res);
+    return cache.put(url, await get(url, { cache: olds.length ? 'reload' : 'no-cache' }));
   };
   let next = 0, stop = false;
   const worker = async () => { try { while (next < list.length && !stop) await one(list[next++]); } catch (e) { stop = true; throw e; } };
@@ -71,7 +83,7 @@ self.addEventListener('message', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(older(keys).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

@@ -167,8 +167,9 @@ to 45 KB with none. Pixel art stays lossless (PNG, or WebP with
 image keep the formats they need. Keep each full-quality original in
 `originals/`, beside `game/`: it's never published, and never cleaned away.
 
-Delete `.gamegen/` when the game is finished, or keep it out of
-git.
+Keep `.gamegen/` out of git. When the game is finished, `.gamegen/candidates/`
+can go. Leave the rest: the art sheet, walkthrough and trailer are updated
+from what's in there.
 
 ## Look at everything
 

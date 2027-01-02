@@ -36,6 +36,17 @@
 #                                          issues on and adds the bug and
 #                                          player-report labels if missing
 #                                          (never changes an existing label)
+#   publish.sh secrets [remote]            would a push from this repository put
+#                                          a key online? Looks through what's
+#                                          staged and every commit (given the
+#                                          remote it goes to, such as origin:
+#                                          those it doesn't have yet), for the
+#                                          keys in .env and the environment, and
+#                                          anything shaped like one; says where,
+#                                          never the key. Also says if design/
+#                                          is in there. Read-only. It can't see
+#                                          into pictures, zips or other files
+#                                          git calls binary
 #   publish.sh preview <owner/name>        has the repo a custom social preview
 #                                          picture? ("set" or "none")
 #
@@ -194,7 +205,7 @@ SHARED_KEYS='CLOUDFLARE_[A-Z_]+|FEEDBACK_APP_(ID|SLUG|KEY)'
 
 env_line() { # name file -> the value on that line (only that line is read)
   grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" "$2" | tail -1 | tr -d '\r' \
-    | sed -E "s/^[^=]*=[[:space:]]*//; s/^#.*$//; s/[[:space:]]+#.*$//; s/^[\"']//; s/[\"'][[:space:]]*$//"
+    | sed -E "s/^[^=]*=[[:space:]]*//; s/^#.*$//; s/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^[\"']//; s/[\"']$//"
 }
 
 # A setting from the environment, or else the nearest .env, or else (for the
@@ -681,6 +692,76 @@ case "$cmd" in
     add_label player-report c5def5 "Reported from the game"
     ;;
 
+  secrets)
+    git rev-parse --git-dir >/dev/null 2>&1 || die "secrets: not a git repository yet (run it after git init and git add)"
+    [ -z "${1:-}" ] || git remote get-url "$1" >/dev/null 2>&1 || die "secrets: there's no remote called $1 here"
+    dir="$PWD"; while [ ! -f "$dir/.env" ] && [ "$dir" != / ]; do dir="$(dirname "$dir")"; done
+    python3 - "${1:-}" "$dir/.env" "$SHARED_ENV" <<'PY'
+import os, re, subprocess, sys
+
+remote = sys.argv[1]
+NAME = r"\w*(?:KEY|TOKEN|SECRET|PASSWORD)\w*"
+known = {v.strip(): n for n, v in os.environ.items() if re.fullmatch(NAME, n) and len(v.strip()) >= 16 and "\n" not in v.strip()}  # a key's value -> its name
+for path in sys.argv[2:]:
+    if not os.path.isfile(path):
+        continue
+    for line in open(path, encoding="utf-8", errors="replace"):
+        m = re.match(r"\s*(?:export\s+)?(" + NAME + r")\s*=\s*(.*)", line)
+        value = re.sub(r"\s+#.*$", "", m[2]).strip().strip("\"'") if m else ""
+        if len(value) >= 16:
+            known[value] = m[1]
+SHAPES = [("an OpenAI or Anthropic key", r"sk-[\w-]{32,}"), ("an ElevenLabs key", r"sk_[0-9a-f]{40,}"), ("a Google key", r"AIza[\w-]{35}"),
+          ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{40,}"), ("a Meshy key", r"msy_\w{20,}"),
+          ("an AWS key", r"AKIA[0-9A-Z]{16}"), ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----")]
+SHAPES = [(name, re.compile(r"(?<![\w-])(?:" + shape + ")")) for name, shape in SHAPES]
+def git(*a):
+    r = subprocess.run(["git", *a], capture_output=True)
+    if r.returncode:
+        print(f"secrets: couldn't look ({r.stderr.decode(errors='replace').strip().splitlines()[-1:] or ['git ' + a[0] + ' failed']})")
+        sys.exit(1)
+    return r.stdout.decode(errors="replace")
+
+
+found, design, file, commit = {}, set(), "", ""
+def look(diff, where=None):
+    global file, commit
+    commit = where
+    header = False
+    for line in diff.split("\n"):
+        if line.startswith("\x01"):
+            commit = line[1:8]
+        elif line.startswith("diff --git "):
+            header = True
+        elif header and line.startswith("+++ "):
+            file, header = re.sub(r"^b/", "", line[4:].strip('"')).rstrip("\t"), False
+            if file.startswith("design/"):
+                design.add(commit)
+        elif line.startswith("+") and not header:
+            names = [name for value, name in known.items() if value in line]
+            names += [] if names else [f"what looks like {n}" for n, shape in SHAPES for m in shape.finditer(line)
+                                       if m and (not m[0].startswith("sk-") or re.search(r"\d", m[0]) and re.search("[A-Z]", m[0]))]
+            for name in names:
+                found.setdefault((name, file), commit)
+
+born = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], capture_output=True).returncode == 0
+which = ("HEAD", "--not", f"--remotes={remote}") if remote else ("HEAD",)
+commits = git("rev-list", *which).split() if born else []
+show = ("--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", "-U0")
+if commits:
+    look(git("log", "-p", "-m", "--format=%x01%H", *show, *which))
+look(git("diff", "--cached", *show), "staged")
+for (name, where), at in found.items():
+    print(f"secret: {name} in {where} ({'staged' if at == 'staged' else 'commit ' + at})")
+if not found:
+    print(f"secrets: none in what's staged or in {len(commits)} commit{'' if len(commits) == 1 else 's'}{f' {remote} does not have yet' if remote else ''}")
+if git("ls-files", "--", ":/design"):
+    print("design: in the repo now")
+if design - {"staged"}:
+    print(f"design: in {len(design - {'staged'})} of those commits")
+sys.exit(1 if found else 0)
+PY
+    ;;
+
   preview)
     full="${1:?preview needs owner/name}"
     custom="$(gh api graphql -f query="{repository(owner:\"${full%%/*}\",name:\"${full#*/}\"){usesCustomOpenGraphImage}}" \
@@ -1110,5 +1191,5 @@ PY
     esac
     ;;
 
-  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <code> | feedback-app-key <pem file> [app ID] | feedback-ready <owner/name> [...] | feedback-server <owner/name> [--new-key] | keys-everywhere" ;;
+  *) die "usage: publish.sh settings | credit | check | repo <owner/name> | dns <host> <owner|target> | dns-provider [domain] | dns-add <host> <owner|target> | pages <owner/name> [host] | gallery-pages <owner/name> | https <owner/name> | labels <owner/name> | preview <owner/name> | secrets [remote] | cf-check [game dir] | cf-project <name> | cf-create <name> | cf-domain <project> <host> | cf-https <project> <host> | cf-repo <owner/name> <url> | online-check [worker] | online-worker <name> | online-subdomain <name> | online-repo <owner/name> | online-files [game dir] [server dir] | feedback-check | feedback-app-setup \"<name>\" [homepage] | feedback-app-code <code> | feedback-app-key <pem file> [app ID] | feedback-ready <owner/name> [...] | feedback-server <owner/name> [--new-key] | keys-everywhere" ;;
 esac

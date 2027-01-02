@@ -41,7 +41,9 @@ file).
 
 ## When a key isn't needed
 
-Only when the person has said so:
+A `--change` or `--fix` needs only the keys for the art or sound it will
+make: one that makes none needs none. Otherwise, only when the person has
+said so:
 
 - `--budget 0`, or a request like "draw the art in code": no image keys.
 - "No music", "no sound", "silent": no ElevenLabs key. ("Make the sounds in

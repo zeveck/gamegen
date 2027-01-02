@@ -1,6 +1,6 @@
 {
   "name": "gamegen",
-  "version": "2027.1.2",
+  "version": "2027.1.2.2",
   "description": "/gamegen: make a complete, playable game from a description: designed, reviewed, illustrated, animated, scored, built and play-tested.",
   "author": {
     "name": "zeveck"

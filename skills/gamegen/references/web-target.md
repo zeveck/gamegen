@@ -480,23 +480,24 @@ result for the same inputs (seed any randomness per level).
 
 ## Publishing on GitHub Pages
 
-When the game is in a git repository, copy
-`${CLAUDE_SKILL_DIR}/templates/web/pages.yml` to `.github/workflows/pages.yml`
-at the **repository's root** (GitHub ignores workflows anywhere else), with
-`GAME_DIR` replaced by the game's folder relative to that root (`game`, or for example
-`hoard-hopper/game`). Skip this if the repository already has a Pages workflow
-or a Pages site that gamegen didn't add: don't replace someone's existing site.
-gamegen's own site is built by this workflow (`gh api repos/<owner>/<repo>/pages --jq .build_type`
-says `workflow`, and this `pages.yml`, with its "Stamp service worker" step,
-is at the repository's root). Any other site is the person's. When the game
-folder is that repository's root, publishing (publish.md, step 1.2) says so
-and asks before switching it to this workflow, even with `--no-confirm`;
-when the game is in a subfolder, the site is left alone and the game gets
-its own repo when published. After the repository is on GitHub,
-turning on Pages (Settings, Pages, Source: GitHub Actions) publishes the game
-on every push to `main`.
+Copy `${CLAUDE_SKILL_DIR}/templates/web/pages.yml` to
+`.github/workflows/pages.yml` **in the game folder** (beside `game/`), with
+`GAME_DIR` replaced by `game`. That's the root of the game's own repository,
+now or once it's published. Inside somebody's bigger repository it does
+nothing there (GitHub runs workflows only at the root), which is what's
+wanted: never put it at that repository's root, where every push to their
+project would try to publish the game.
+Skip this if the game folder is the root of a repository that already has a
+Pages workflow or site that gamegen didn't add: don't replace someone's
+existing site. gamegen's own site is built by this workflow (`gh api
+repos/<owner>/<repo>/pages --jq .build_type` says `workflow`, and this
+`pages.yml`, with its "Stamp service worker" step, is at the repository's
+root). Any other site is the person's: publishing (publish.md, step 1.2) says
+so and asks before switching it to this workflow, even with `--no-confirm`. Once the game's
+repository is on GitHub, turning on Pages (Settings, Pages, Source: GitHub
+Actions) publishes the game on every push to `main`.
 Publishing on Cloudflare Pages (`--publish cloudflare`) swaps this
 `pages.yml` for `templates/web/cloudflare.yml`, which stamps the service
-worker the same way (publish.md, "Cloudflare Pages"); a game has one or the
+worker the same way (publish-cloudflare.md); a game has one or the
 other, never both.
 

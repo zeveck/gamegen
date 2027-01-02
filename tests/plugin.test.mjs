@@ -926,8 +926,9 @@ test('publishing: never takes over a Pages site gamegen didn\'t set up', () => {
   assert.match(pub, /ask before switching it to the workflow\s+\(`publish\.sh pages`\) and adding `pages\.yml`\. This is a safety stop, even\s+with `--no-confirm`\./);
   assert.match(pub, /switching a Pages site gamegen didn't set up over to the game/, 'in the --no-confirm list');
   assert.match(skill, /switching a Pages site gamegen didn't set up over to the game/);
-  assert.match(skill, /Pages site or workflow that\s+gamegen didn't add/, 'Phase 9 agrees');
-  assert.match(skill, /if it's a subfolder, say the site is left alone/);
+  assert.match(skill, /a repository with a site of its own, say that publishing\s+will ask before switching that site/, 'Phase 9 agrees');
+  assert.match(read(`${REFS}/web-target.md`), /Pages workflow or site that gamegen didn't add: don't replace someone's\s+existing site/);
+  assert.match(read(`${REFS}/web-target.md`), /never put it at that repository's root/, "never in somebody's bigger project");
   assert.match(read(`${REFS}/web-target.md`), /asks before switching it to this\s+workflow, even with `--no-confirm`/);
   assert.match(read(`${REFS}/help.md`), /a merge that\s+isn't a plain fast-forward/);
 });
@@ -936,6 +937,61 @@ test('publishing: the gallery waits for HTTPS on a custom address (#31)', () => 
   const pub = read(`${REFS}/publish.md`);
   assert.match(pub, /\*\*On a custom address, only once HTTPS works\*\*/);
   assert.match(pub, /the gallery is waiting for HTTPS, update its entry/);
+});
+
+test('publish.sh secrets finds keys in every commit a push would send, and design notes, and never prints a key', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-secrets-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'init.defaultBranch=main', ...a], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const run = (...a) => spawnSync('bash', [join(ROOT, 'skills/gamegen/scripts/publish.sh'), 'secrets', ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, XDG_CONFIG_HOME: join(dir, 'none'), ONLY_HERE_TOKEN: 'another-made-up-value-2' } });
+  const put = (f, text) => { mkdirSync(join(dir, f, '..'), { recursive: true }); writeFileSync(join(dir, f), text); };
+  assert.match(run().stdout, /not a git repository yet/);
+  git('init', '-q'); put('.gitignore', '.env\n'); put('.env', 'MADEUP_API_KEY = "plain-made-up-value-0001" \nGAMEGEN_DOMAIN=a-long-address.example.com\n');
+  put('game/a.js', 'const sk = "sk-a-long-css-name-that-is-not-a-key-at-all"; // a-long-address.example.com\n'); put('design/STATUS.md', 'notes\n');
+  git('add', '-A'); git('commit', '-qm', 'one');
+  const clean = run();
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.equal(clean.stdout, "secrets: none in what's staged or in 1 commit\ndesign: in the repo now\ndesign: in 1 of those commits\n");
+  // Committed, then taken out: a push would still send it.
+  put('game/my notes.js', 'x = "plain-made-up-value-0001"\n'); git('add', '-A'); git('commit', '-qm', 'two');
+  git('rm', '-q', 'game/my notes.js'); git('rm', '-rq', '--cached', 'design'); git('commit', '-qm', 'three');
+  put('game/b.js', `k = "AIza${'aB3'.repeat(11)}cd"\n`); git('add', 'game/b.js');
+  // Minified, after a look-alike; after a line break only some tools see; and a key that's only in the environment.
+  put('game/c.js', `a="sk-a-long-css-name-that-is-not-a-key-at-all",b="sk-proj-${'aB3'.repeat(12)}"\n`); put('game/d.js', '"\u2028another-made-up-value-2"\n'); git('add', 'game');
+  const r = run();
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^secret: MADEUP_API_KEY in game\/my notes\.js \(commit [0-9a-f]{7}\)\nsecret: what looks like a Google key in game\/b\.js \(staged\)\nsecret: what looks like an OpenAI or Anthropic key in game\/c\.js \(staged\)\nsecret: ONLY_HERE_TOKEN in game\/d\.js \(staged\)\ndesign: in 1 of those commits\n$/);
+  assert.ok(!r.stdout.includes('plain-made-up') && !r.stdout.includes('AIza') && !r.stdout.includes('sk-'), 'never the key');
+  // Another remote having it (--finish calls the original project's one that) doesn't make it online here.
+  git('remote', 'add', 'original', 'https://example.com/old.git'); git('update-ref', 'refs/remotes/original/main', 'HEAD'); git('reset', '-q');
+  assert.match(run().stdout, /^secret: MADEUP_API_KEY/);
+  git('remote', 'add', 'origin', 'https://example.com/new.git');
+  assert.match(run('origin').stdout, /^secret: MADEUP_API_KEY/);
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.match(run('origin').stdout, /^secrets: none in what's staged or in 0 commits origin does not have yet/);
+  assert.match(run('nope').stdout, /there's no remote called nope/);
+  assert.match(read(`${REFS}/publish.md`), /`git rm -r -q -f --cached --ignore-unmatch design tools`/, 'a first publish takes out what the build committed');
+  assert.match(read(`${REFS}/publish.md`), /`\/design\/` and `\/tools\/`, with the first slash/);
+  assert.match(read(`${REFS}/publish.md`), /run `publish\.sh secrets`/);
+});
+
+test('a space after a value in .env is not part of it', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gamegen-env-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, '.env'), 'GAMEGEN_DOMAIN=example.com  \nGAMEGEN_GALLERY="me/games" \r\nGAMEGEN_CREDIT=Ann Lee # me\n');
+  const r = spawnSync('bash', [join(ROOT, 'skills/gamegen/scripts/publish.sh'), 'settings'], { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir } });
+  for (const v of ['example.com', 'me/games', 'Ann Lee']) assert.match(r.stdout, new RegExp(`[:=] ?${v}$`, 'm'), r.stdout);
+});
+
+test('a plan goes up whole, mock pictures show the game being played, and later work is kept (#121)', () => {
+  const plans = read(`${REFS}/plans.md`), share = read(`${REFS}/share-design.md`);
+  assert.match(plans, /\*\*Treat it as the person's own page, not as going public\.\*\*/);
+  assert.doesNotMatch(plans, /A plan goes public/);
+  assert.match(share, /Everything about the game goes in, its ending and\s+secrets too/);
+  assert.match(share, /^\| `detailed`.*the game being played: each area mid-play, each boss fight beside the hero/m);
+  assert.match(share, /could a\s+stranger say what you do, how big things are, and what makes this game\s+different\?/);
+  assert.match(read(`${REFS}/asset-guide.md`), /`\.gamegen\/candidates\/`\s+can go\. Leave the rest/);
+  assert.match(read(`${REFS}/stop-motion.md`), /make design\/clay\/hero\.model\.js/);
+  assert.match(read(`${REFS}/web-target.md`), /`\.github\/workflows\/pages\.yml` \*\*in the game folder\*\*/);
+  assert.match(skill, /A `--change` or `--fix` needs only the keys for what it will make/);
 });
 
 test('publishing: `pages` with an address runs with a long Bash timeout', () => {
@@ -1662,27 +1718,29 @@ test('the Pages workflow stamps the service worker template', { skip: process.pl
 });
 
 // Run the service worker template in Node with a fake browser: caches, fetch, Response.
-async function runWorker(files, { old = null } = {}) {
+async function runWorker(files, { old = null, others = [], refuse = () => 0 } = {}) {
   const store = new Map(), fetched = [];
   const cacheOf = (name) => {
     if (!store.has(name)) store.set(name, new Map());
     const m = store.get(name);
     return { match: async (k) => m.get(typeof k === 'string' ? k : k.url) || undefined, put: async (k, v) => { m.set(typeof k === 'string' ? k : k.url, v); } };
   };
-  if (old) { const c = cacheOf('t-old'); for (const [k, v] of Object.entries(old.files)) await c.put(k, { body: `old ${k}` }); await c.put('__files.json', { json: async () => old.hashes }); }
+  if (old) { const c = cacheOf('t-0123456789ff'); for (const [k, v] of Object.entries(old.files)) await c.put(k, { body: `old ${k}` }); await c.put('__files.json', { json: async () => old.hashes }); }
+  for (const n of others) await cacheOf(n).put('game.js', { body: n });
   const Response = function (body) { this.body = body; this.json = async () => JSON.parse(body); };
   const handlers = {};
   const self = { addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting: () => { self.skipped = true; } };
   const ctx = vm.createContext({
     self, Response, console,
     caches: { keys: async () => [...store.keys()], open: async (n) => cacheOf(n), delete: async (n) => store.delete(n) },
-    fetch: async (url, opts) => { fetched.push([url, opts && opts.cache]); return { ok: true, body: `new ${url}` }; },
+    setTimeout: (f) => f(),
+    fetch: async (url, opts) => { fetched.push([url, opts && opts.cache]); const status = refuse(url, fetched.filter(([u]) => u === url).length); if (status < 0) throw new Error('lost'); return status ? { ok: false, status } : { ok: true, body: `new ${url}` }; },
   });
   const src = read('skills/gamegen/templates/web/sw.js').replace("'GAME-SLUG-'", "'t-'").replace("'__BUILD__'", "'new'").replace('/*__FILES__*/', Object.entries(files).map(([k, v]) => `"${k}":"${v}"`).join(','));
   vm.runInContext(src, ctx);
   let done; handlers.install({ waitUntil: (p) => { done = p; } }); await done;
   const cache = store.get('t-new');
-  return { fetched, skipped: !!self.skipped, cached: Object.fromEntries([...cache].map(([k, v]) => [k, v.body ?? 'manifest'])), handlers };
+  return { fetched, store, self, skipped: !!self.skipped, cached: Object.fromEntries([...cache].map(([k, v]) => [k, v.body ?? 'manifest'])), handlers };
 }
 
 test('the service worker: a first install reuses the browser cache, an update fetches only what changed, and it waits (#62, #58)', async () => {
@@ -1698,6 +1756,22 @@ test('the service worker: a first install reuses the browser cache, an update fe
   let answered = null;
   upd.handlers.message({ data: { type: 'VERSION' }, ports: [{ postMessage: (m) => { answered = JSON.stringify(m); } }] });
   assert.equal(answered, JSON.stringify({ version: 'new', built: '__BUILT__' }));
+});
+
+test('the service worker leaves another game\'s offline copy alone, and asks again for a file the host refuses', async () => {
+  // On one github.io address, t's worker sees t-2's copies too.
+  const r = await runWorker({ 'index.html': 'aaa', 'game.js': 'bbb' }, { others: ['t-2-0123456789ab', 't-two-0123456789ab', 't-ba9876543210', 't-local-1700000000'], refuse: (url, n) => (url === 'game.js' && n < 4 ? [503, -1, 500][n - 1] : 0) });
+  assert.equal(r.fetched.filter(([u]) => u === 'game.js').length, 4, 'three more tries');
+  assert.equal(r.cached['game.js'], 'new game.js');
+  r.self.clients = { claim: async () => {} };
+  let done; r.handlers.activate({ waitUntil: (p) => { done = p; } }); await done;
+  assert.deepEqual([...r.store.keys()].sort(), ['t-2-0123456789ab', 't-new', 't-two-0123456789ab'], 'only its own old copies go');
+  for (const [status, tries] of [[503, 4], [404, 1]]) {
+    let asked = 0;
+    await assert.rejects(runWorker({ 'index.html': 'aaa', 'game.js': 'bbb' }, { refuse: (url) => (url === 'game.js' ? (asked++, status) : 0) }), new RegExp(`game\\.js: ${status}`));
+    assert.equal(asked, tries, `${status}`);
+  }
+  assert.match(read('skills/gamegen/templates/web/pwa.js'), /w\.state === 'redundant'\) next = 'failed'/, 'a new version that did not arrive is not "up to date"');
 });
 
 test('installing and updates: pwa.js and the instructions (#58)', () => {
@@ -2656,7 +2730,7 @@ test('cloudflare: the custom domain is added to the project first, then HTTPS is
   assert.equal(stuck.status, 1);
   assert.match(stuck.stdout, /^https: stuck \(Cloudflare says the domain is error: CNAME record not found;/);
   // publish.md adds the domain to the project before the CNAME (or it's a 522).
-  const pub = read(`${REFS}/publish.md`);
+  const pub = read(`${REFS}/publish-cloudflare.md`);
   assert.ok(pub.indexOf('publish.sh cf-domain') < pub.indexOf('publish.sh dns-add <host> <pages.dev'), 'cf-domain comes before dns-add');
   assert.match(pub, /522/);
 });
@@ -2732,7 +2806,8 @@ test('cloudflare: the workflow stamps the service worker exactly as pages.yml do
   assert.match(cf, /branches: \[main\]/);
   // One workflow or the other, never both.
   const pub = read(`${REFS}/publish.md`);
-  assert.match(pub, /never both/);
+  const onCf = read(`${REFS}/publish-cloudflare.md`);
+  assert.match(onCf, /never both/);
   // A game already on Cloudflare stays there, whatever the flag says: a plain
   // --publish later never turns on GitHub Pages or adds pages.yml beside it.
   const known = pub.slice(pub.indexOf('2. **Already published?**'), pub.indexOf('**A Pages site gamegen didn\'t set up**'));
@@ -2740,8 +2815,8 @@ test('cloudflare: the workflow stamps the service worker exactly as pages.yml do
   assert.match(known, /`--publish github`[\s\S]*can't move a game between hosts yet/);
   assert.match(known, /no Pages site \(and no\s+`cloudflare\.yml`\), publish into that repo/);
   // The pages.dev name is a guess until cf-create gives the real one.
-  assert.match(pub, /or a close variant if\s+(> )?Cloudflare gives one/);
-  assert.match(pub, /only against the address\s+`cf-create`\s+prints/);
+  assert.match(onCf, /or a close variant if\s+(> )?Cloudflare gives one/);
+  assert.match(onCf, /only against the address\s+`cf-create`\s+prints/);
 });
 
 test('--publish cloudflare is documented everywhere the flag is, with its setting', () => {
@@ -2755,15 +2830,15 @@ test('--publish cloudflare is documented everywhere the flag is, with its settin
     assert.match(doc, /CLOUDFLARE_API_TOKEN/);
     assert.match(doc, /CLOUDFLARE_ACCOUNT_ID/);
   }
-  const pub = read(`${REFS}/publish.md`);
-  assert.match(pub, /^## Cloudflare Pages$/m);
+  const pub = read(`${REFS}/publish.md`), cf = read(`${REFS}/publish-cloudflare.md`);
+  assert.match(pub, /^## Cloudflare Pages$[^#]*read publish-cloudflare\.md before step 1/m, 'only games on Cloudflare read it');
+  assert.ok(!pub.includes('cf-create'));
   for (const c of ['cf-check', 'cf-project', 'cf-create', 'cf-domain', 'cf-https', 'cf-repo']) {
-    assert.ok(pub.includes(`publish.sh ${c}`), `publish.md uses ${c}`);
+    assert.ok(cf.includes(`publish.sh ${c}`), `publish-cloudflare.md uses ${c}`);
     assert.ok(read('skills/gamegen/scripts/publish.sh').includes(`publish.sh ${c}`), `publish.sh documents ${c}`);
   }
   // Found in the live test: an older game's offline worker stops the upload, and Pages
   // answers a range request with the whole file, which Safari can refuse for streamed media.
-  const cf = pub.slice(pub.indexOf('## Cloudflare Pages'));
   assert.match(cf, /older offline worker/i);
   assert.match(cf, /Safari/);
   assert.match(cf, /decodeAudioData/);

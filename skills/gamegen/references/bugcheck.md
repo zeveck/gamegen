@@ -30,7 +30,8 @@ counts here most of all: only what clears it is reported as worth fixing.
    game and `references/3d.md` for a 3D one, and
    `references/gamepad.md`, `references/feedback.md` or `references/saves.md`
    when the settings say the game has a controller, "Report a bug" or save
-   slots. They take fresh
+   slots, and any other guide this game uses (isometric.md, its kind's in
+   `genres/`, online.md). They take fresh
    screenshots into `design/bugcheck/` (not `design/screenshots/`, which
    may be out of date), and ideas for making it more fun go under "Also
    noticed", not as bugs. The Playtester also runs the recorder in "Art

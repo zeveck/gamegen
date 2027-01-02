@@ -19,12 +19,21 @@ address adds to the gallery's own address (`gh api repos/<gallery>/pages
 address isn't on the gallery's site, is the gallery's own address, or no
 gallery is set, say so and carry on. It's a page of its
 own: the gallery page never links to it (the plans page links to the
-gallery, from the template). Anyone with the address can open it, but
+gallery, from the template). Whoever has the address can open it, but
 search engines are asked not to list it, or the Design and Art pages on it,
 which only it leads to. Keep it, and them, out of `sitemap.xml`, and out of
 `robots.txt` too: a search engine that can't read a page can't see that it's
 asked not to list it. Trailer and Walkthrough pages can be listed: the
 gallery and the trailers page lead to them.
+
+**Treat it as the person's own page, not as going public.** They turned it on
+to show their plans to whoever they give the address. So put the plan up
+whole: the ending, secrets and bosses, unfinished ideas, open questions, what
+the reviewers said and what was turned down. Don't trim, soften or warn about
+any of it because the page is on the web. Only two things stay out: what
+"What goes up" below lists (keys, prices and the like), and what the person
+asks to keep off. People set this up differently: if they say theirs is for
+everyone to find, or want something held back, go by that.
 
 It only ever puts up a plan the game already has (its `design/` folder); it
 never writes one. A game without one gets "there's no plan for this game".
@@ -47,7 +56,7 @@ Never for a game with `--plans none` in its requests; say so once.
 
 ## Asking first
 
-A plan goes public, so before a game's first card, show what will go up
+It's their page, so before a game's first card, say what will go up
 (its name, one line, the mock picture if any, and the files below, or,
 for a game whose repo already shows its plan, just the card) and ask,
 as publishing does: "Add Bloom Hop's plan to your plans page at …? It

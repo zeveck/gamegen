@@ -98,6 +98,7 @@
         const w = reg.installing;
         if (w) await new Promise((res) => { const done = () => { if (w.state !== 'installing') res(); }; w.addEventListener('statechange', done); setTimeout(res, 30000); });
         if (reg.waiting && navigator.serviceWorker.controller) next = 'ready';
+        else if (w && w.state === 'redundant') next = 'failed'; // a new version is there, and didn't all arrive
       } catch { next = navigator.onLine === false ? 'offline' : 'failed'; }
       // "Checking..." stays up long enough to read
       if (manual) await new Promise((r) => setTimeout(r, Math.max(0, 700 - (performance.now() - t0))));
